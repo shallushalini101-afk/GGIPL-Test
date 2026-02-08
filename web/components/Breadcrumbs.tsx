@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid,
   User,
@@ -13,6 +14,7 @@ import {
   Plane,
 } from "lucide-react";
 import { breadcrumbLabelMap } from "../lib/breadcrumbs";
+import { apiFetch } from "../lib/api";
 
 function titleize(segment: string) {
   const override = breadcrumbLabelMap[segment];
@@ -26,6 +28,62 @@ function titleize(segment: string) {
 export function Breadcrumbs() {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
+  const [labelOverrides, setLabelOverrides] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const lastSegment = segments[segments.length - 1];
+    const parentSegment = segments[segments.length - 2];
+    if (!lastSegment || !parentSegment) return;
+
+    const uuidLike = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(lastSegment);
+    if (!uuidLike) return;
+
+    const pathKey = `/${segments.join("/")}`;
+    if (labelOverrides[pathKey]) return;
+
+    const fetchLabel = async () => {
+      try {
+        if (parentSegment === "invoices") {
+          const inv = await apiFetch<any>(`/invoices/${lastSegment}`);
+          if (inv?.invoiceNumber) {
+            setLabelOverrides((prev) => ({ ...prev, [pathKey]: inv.invoiceNumber }));
+          }
+          return;
+        }
+        if (parentSegment === "credit-notes") {
+          const note = await apiFetch<any>(`/credit-notes/${lastSegment}`);
+          if (note?.creditNoteNumber) {
+            setLabelOverrides((prev) => ({ ...prev, [pathKey]: note.creditNoteNumber }));
+          }
+          return;
+        }
+        if (parentSegment === "debit-notes") {
+          const note = await apiFetch<any>(`/debit-notes/${lastSegment}`);
+          if (note?.debitNoteNumber) {
+            setLabelOverrides((prev) => ({ ...prev, [pathKey]: note.debitNoteNumber }));
+          }
+          return;
+        }
+        if (parentSegment === "purchase-orders") {
+          const po = await apiFetch<any>(`/purchase-orders/${lastSegment}`);
+          if (po?.poNumber) {
+            setLabelOverrides((prev) => ({ ...prev, [pathKey]: po.poNumber }));
+          }
+          return;
+        }
+        if (parentSegment === "travel-invoices") {
+          const tr = await apiFetch<any>(`/travel-invoices/${lastSegment}`);
+          if (tr?.trNumber) {
+            setLabelOverrides((prev) => ({ ...prev, [pathKey]: tr.trNumber }));
+          }
+        }
+      } catch {
+        // noop: keep default breadcrumb label
+      }
+    };
+
+    fetchLabel();
+  }, [segments, labelOverrides]);
 
   const iconMap: Record<string, any> = {
     dashboard: LayoutGrid,
@@ -49,7 +107,8 @@ export function Breadcrumbs() {
     if (segment === "dashboard" && crumbs.length === 1) {
       return;
     }
-    crumbs.push({ href: currentPath, label: titleize(segment), isLast });
+    const override = labelOverrides[currentPath];
+    crumbs.push({ href: currentPath, label: override || titleize(segment), isLast });
   });
 
   return (

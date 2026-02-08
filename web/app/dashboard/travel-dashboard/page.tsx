@@ -53,12 +53,12 @@ export default function TravelDashboardPage() {
           columns={[
             { key: "po", header: "PO #", render: (r) => highlight(r.poNumber || "-", search) },
             { key: "employee", header: "Employee", render: (r) => highlight(r.employeeName || "-", search) },
-            { key: "allowed", header: "Total Allowed", render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
-            { key: "advance", header: "Advance Paid", render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
-            { key: "submitted", header: "Bills Submitted", render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
-            { key: "pending", header: "Bills Pending", render: (r) => formatCurrency(r.billsPending), className: "amount-cell" },
-            { key: "raised", header: "Invoices Raised", render: (r) => formatCurrency(r.invoicesRaised), className: "amount-cell" },
-            { key: "balance", header: "Remaining Balance", render: (r) => formatCurrency(r.remainingBalance), className: "amount-cell" },
+            { key: "allowed", header: <span className="amount-cell block w-full">Total Allowed</span>, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
+            { key: "advance", header: <span className="amount-cell block w-full">Advance Paid</span>, render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
+            { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
+            { key: "pending", header: <span className="amount-cell block w-full">Bills Pending</span>, render: (r) => formatCurrency(r.billsPending), className: "amount-cell" },
+            { key: "raised", header: <span className="amount-cell block w-full">Invoices Raised</span>, render: (r) => formatCurrency(r.invoicesRaised), className: "amount-cell" },
+            { key: "balance", header: <span className="amount-cell block w-full">Remaining Balance</span>, render: (r) => formatCurrency(r.remainingBalance), className: "amount-cell" },
           ]}
           data={filtered}
         />
