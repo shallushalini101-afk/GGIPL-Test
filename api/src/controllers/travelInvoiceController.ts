@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma";
 import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateTravelNumber } from "../utils/numbering";
-import { applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
+import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
 import { MockIrnService } from "../services/irnService";
 import { buildTravelInvoiceIrnPayload } from "../services/irnPayloadBuilder";
@@ -92,7 +92,20 @@ export async function createTravelInvoice(req: Request, res: Response) {
     employeeIds: [data.employeeId],
     totalAllowedAmount: poTotal,
   });
-  await applyTravelInvoice({ poId: po.id, employeeId: data.employeeId, amount: Number(invoice.total || 0) });
+  const advancePaid = Number(data.advancePaid ?? 0);
+  const billsSubmitted = Number(data.billsSubmitted ?? 0);
+  const invoicesRaised = Number(data.invoicesRaised ?? invoice.total ?? 0);
+  const effectiveBillsSubmitted = billsSubmitted > 0 ? billsSubmitted : invoicesRaised;
+
+  if (advancePaid > 0) {
+    await applyAdvancePayment({ poId: po.id, employeeId: data.employeeId, amount: advancePaid });
+  }
+  if (effectiveBillsSubmitted > 0) {
+    await applyTravelBill({ poId: po.id, employeeId: data.employeeId, amount: effectiveBillsSubmitted });
+  }
+  if (invoicesRaised > 0) {
+    await applyTravelInvoice({ poId: po.id, employeeId: data.employeeId, amount: invoicesRaised });
+  }
 
   await logAudit({
     entityType: "TravelInvoice",

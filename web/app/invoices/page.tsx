@@ -134,10 +134,14 @@ export default function InvoicesPage() {
   const estimatedGst = Math.max(0, Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0) - totalAppliedGst);
   const estimatedTotal = Math.max(0, Number(form.total || 0) - totalAppliedGst);
 
-  async function onDelete(id: string) {
+  async function onDelete(inv: any) {
+    if (inv.status !== "DRAFT" || inv.irnRecord) {
+      toast.push("Cannot delete issued invoices. Cancel IRN instead.", "error");
+      return;
+    }
     if (!confirm("Delete this invoice?")) return;
     try {
-      await apiFetch(`/invoices/${id}`, { method: "DELETE" });
+      await apiFetch(`/invoices/${inv.id}`, { method: "DELETE" });
       toast.push("Invoice deleted.", "success");
       await load();
     } catch (err: any) {
@@ -413,8 +417,7 @@ export default function InvoicesPage() {
                       <button
                         className="btn-delete"
                         type="button"
-                        onClick={() => onDelete(inv.id)}
-                        disabled={!canDelete}
+                        onClick={() => onDelete(inv)}
                         title={canDelete ? "" : "Submitted documents cannot be deleted. Cancel if required."}
                       >
                         <Trash2 className="h-4 w-4" />

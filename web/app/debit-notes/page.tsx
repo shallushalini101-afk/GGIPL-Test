@@ -34,10 +34,14 @@ export default function DebitNotesPage() {
     load();
   }, []);
 
-  async function issueNote(id: string) {
+  async function issueNote(note: any) {
+    if (note.status !== "DRAFT") {
+      toast.push("Cannot issue: not in draft.", "error");
+      return;
+    }
     if (!confirm("Issue this debit note? This will generate IRN.")) return;
     try {
-      await apiFetch(`/debit-notes/${id}/issue`, { method: "POST" });
+      await apiFetch(`/debit-notes/${note.id}/issue`, { method: "POST" });
       toast.push("Debit note issued.", "success");
       await load();
     } catch (err: any) {
@@ -94,7 +98,7 @@ export default function DebitNotesPage() {
               },
               {
                 key: "total",
-                header: "Total",
+                header: <span className="amount-cell block w-full">Total</span>,
                 render: (note) => formatCurrency(note.total || 0),
                 className: "amount-cell",
               },
@@ -109,11 +113,9 @@ export default function DebitNotesPage() {
                     <button className="btn-view" type="button" onClick={() => openPdf(note.id)}>
                       Download PDF
                     </button>
-                    {note.status === "DRAFT" && (
-                      <button className="btn-view" type="button" onClick={() => issueNote(note.id)}>
-                        Issue
-                      </button>
-                    )}
+                    <button className="btn-view" type="button" onClick={() => issueNote(note)}>
+                      Issue
+                    </button>
                   </div>
                 ),
               },

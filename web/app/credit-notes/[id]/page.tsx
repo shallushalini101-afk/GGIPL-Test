@@ -79,6 +79,10 @@ export default function CreditNoteDetailPage() {
   }
 
   async function onIssue() {
+    if (!canIssue) {
+      toast.push("Cannot issue: not in draft.", "error");
+      return;
+    }
     try {
       setSaving(true);
       const updated = await apiFetch(`/credit-notes/${id}/issue`, { method: "POST" });
@@ -257,12 +261,10 @@ export default function CreditNoteDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            {canIssue && (
-              <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                Issue
-              </button>
-            )}
+            <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
+              {saving ? <div className="spinner" /> : null}
+              Issue
+            </button>
             {canCancel && (
               <button className="btn-warn" type="button" onClick={onCancelIrn} disabled={saving}>
                 Cancel IRN

@@ -32,7 +32,7 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     const poAmount = po.items.reduce((sum, item) => sum + Number(item.total || 0), 0);
     const invoicedAmount = po.invoices
       .filter((inv) => inv.irnStatus !== "CANCELLED")
-      .reduce((sum, inv) => sum + Number(inv.total || 0), 0);
+      .reduce((sum, inv) => sum + Number(inv.subtotal || 0), 0);
     const balanceAmount = Math.max(0, poAmount - invoicedAmount);
     return { ...po, poAmount, invoicedAmount, balanceAmount };
   });

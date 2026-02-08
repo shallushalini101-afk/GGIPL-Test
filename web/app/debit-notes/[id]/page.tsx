@@ -40,6 +40,10 @@ export default function DebitNoteDetailPage() {
   }, [id]);
 
   async function onIssue() {
+    if (!isDraft) {
+      toast.push("Cannot issue: not in draft.", "error");
+      return;
+    }
     if (!confirm("Issue this debit note? This will generate IRN.")) return;
     try {
       setSaving(true);
@@ -167,12 +171,10 @@ export default function DebitNoteDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            {isDraft && (
-              <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                Issue
-              </button>
-            )}
+            <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
+              {saving ? <div className="spinner" /> : null}
+              Issue
+            </button>
             {canCancel && (
               <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
                 {saving ? <div className="spinner" /> : null}

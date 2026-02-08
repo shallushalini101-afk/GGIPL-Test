@@ -377,7 +377,7 @@ export default function PurchaseOrdersPage() {
               },
               {
                 key: "amounts",
-                header: <span className="amount-cell">PO Amount</span>,
+                header: <span className="amount-cell block w-full">PO Amount</span>,
                 render: (po) => (
                   <div className="text-sm amount-cell">
                     <div>{formatCurrency(po.poAmount || 0)}</div>
@@ -388,11 +388,11 @@ export default function PurchaseOrdersPage() {
               },
               {
                 key: "balance",
-                header: <span className="amount-cell">Balance Due</span>,
+                header: <span className="amount-cell block w-full">Balance Due</span>,
                 render: (po) => (
                   <div className="cell-stack amount-cell">
                     <span className="cell-title">{formatCurrency(po.balanceAmount || 0)}</span>
-                    <span className="cell-subtle">Paid: {formatCurrency(po.invoicedAmount || 0)}</span>
+                    <span className="cell-subtle">Invoiced: {formatCurrency(po.invoicedAmount || 0)}</span>
                   </div>
                 ),
                 className: "amount-cell",

@@ -15,6 +15,11 @@ import { createCreditNote, issueCreditNoteWithIrn, updateCreditNoteWithGuard } f
 // TODO: Gate MockIrnService behind an environment flag (e.g., IRN_MODE=MOCK) for production safety.
 const irnService = new MockIrnService();
 
+function withTotals(note: any) {
+  const total = Number(note.taxableAmount || 0) + Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0);
+  return { ...note, total: Number(total.toFixed(2)) };
+}
+
 function withRemaining(note: any) {
   const remainingTaxable = Number(note.taxableAmount) - Number(note.adjustedTaxableAmount || 0);
   const remainingCgst = Number(note.cgst) - Number(note.adjustedCgst || 0);
@@ -42,7 +47,7 @@ export async function listCreditNotes(req: Request, res: Response) {
     include: { items: true, invoice: { include: { irnRecord: true } }, irnRecord: true },
     orderBy: { creditNoteDate: "desc" },
   });
-  return res.json(notes.map(withRemaining));
+  return res.json(notes.map((note) => withRemaining(withTotals(note))));
 }
 
 export async function getCreditNote(req: Request, res: Response) {
@@ -79,7 +84,7 @@ export async function getCreditNote(req: Request, res: Response) {
     };
   });
 
-  return res.json({ ...withRemaining(note), adjustments });
+  return res.json({ ...withRemaining(withTotals(note)), adjustments });
 }
 
 export async function createCreditNoteHandler(req: Request, res: Response) {
@@ -104,7 +109,7 @@ export async function createCreditNoteHandler(req: Request, res: Response) {
     after: note,
   });
 
-  return res.status(201).json(withRemaining(note));
+  return res.status(201).json(withRemaining(withTotals(note)));
 }
 
 export async function updateCreditNote(req: Request, res: Response) {

@@ -68,7 +68,11 @@ export default function TravelInvoicesPage() {
     window.location.href = `/travel-invoices/${id}`;
   }
 
-  async function onDelete(id: string) {
+  async function onDelete(id: string, canDelete: boolean) {
+    if (!canDelete) {
+      toast.push("Cannot delete issued invoices. Cancel IRN instead.", "error");
+      return;
+    }
     if (!confirm("Delete this travel invoice?")) return;
     try {
       await apiFetch(`/travel-invoices/${id}`, { method: "DELETE" });
@@ -254,8 +258,7 @@ export default function TravelInvoicesPage() {
                       <button
                         className="btn-delete"
                         type="button"
-                        onClick={() => onDelete(inv.id)}
-                        disabled={!canDelete}
+                        onClick={() => onDelete(inv.id, canDelete)}
                         title={canDelete ? "" : "Submitted documents cannot be deleted. Cancel if required."}
                       >
                         <Trash2 className="h-4 w-4" />

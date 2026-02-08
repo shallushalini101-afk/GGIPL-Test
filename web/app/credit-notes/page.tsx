@@ -85,7 +85,7 @@ export default function CreditNotesPage() {
               },
               {
                 key: "total",
-                header: "Total",
+                header: <span className="amount-cell block w-full">Total</span>,
                 render: (note) => formatCurrency(note.total || 0),
                 className: "amount-cell",
               },

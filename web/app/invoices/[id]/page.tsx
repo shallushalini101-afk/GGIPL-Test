@@ -55,6 +55,10 @@ export default function InvoiceDetailPage() {
   }
 
   async function onSubmitIrn() {
+    if (invoice?.status !== "DRAFT") {
+      toast.push("Cannot issue: not in draft.", "error");
+      return;
+    }
     try {
       setSaving(true);
       const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
@@ -75,7 +79,6 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const canSubmit = invoice.status === "DRAFT";
   const canCancel = invoice.status === "IRN_GENERATED" && invoice.irnRecord?.irnNumber;
 
   return (
@@ -144,12 +147,10 @@ export default function InvoiceDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            {canSubmit && (
-              <button className="btn-save" type="button" onClick={onSubmitIrn} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                Submit IRN
-              </button>
-            )}
+            <button className="btn-save" type="button" onClick={onSubmitIrn} disabled={saving}>
+              {saving ? <div className="spinner" /> : null}
+              Submit IRN
+            </button>
             {canCancel && (
               <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
                 {saving ? <div className="spinner" /> : null}

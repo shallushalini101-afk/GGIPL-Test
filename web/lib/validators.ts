@@ -23,7 +23,7 @@ export const registerSchema = z
 export const userSchema = z.object({
   name: z.string().min(1).regex(NAME_REGEX, "Name must not include numbers or special characters"),
   email: z.string().email(),
-  password: z.string().min(6).optional(),
+  password: z.union([z.string().min(6), z.literal("")]).optional(),
   role: z.enum(["SUPER_ADMIN", "ADMIN"]),
   phone: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number").optional(),
   label: z.string().min(1).optional(),

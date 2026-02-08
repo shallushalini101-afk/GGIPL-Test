@@ -40,6 +40,10 @@ export default function TravelInvoiceDetailPage() {
   }
 
   async function onIssue() {
+    if (!canIssue) {
+      toast.push("Cannot issue: not in draft.", "error");
+      return;
+    }
     if (!confirm("Issue this travel invoice? This will generate IRN.")) return;
     try {
       setSaving(true);
@@ -138,7 +142,7 @@ export default function TravelInvoiceDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            <button className="btn-save" type="button" onClick={onIssue} disabled={!canIssue || saving}>
+            <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
               {saving ? <div className="spinner" /> : null}
               Issue
             </button>
