@@ -18,15 +18,21 @@ export default function DebitNoteDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const [note, setNote] = useState<any>(null);
+  const [form, setForm] = useState<any>({ taxableAmount: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const toast = useToast();
 
   async function load() {
     setLoading(true);
     const data = await apiFetch<any>(`/debit-notes/${id}`);
     setNote(data);
+    setForm({ taxableAmount: Number(data.taxableAmount || 0) });
     setLoading(false);
+    if (data.status === "DRAFT") {
+      setShowEdit(false);
+    }
   }
 
   useEffect(() => {
@@ -56,6 +62,19 @@ export default function DebitNoteDetailPage() {
       toast.push("IRN cancelled.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveDraft() {
+    try {
+      setSaving(true);
+      const updated = await apiFetch(`/debit-notes/${id}`, { method: "PUT", body: JSON.stringify({ taxableAmount: Number(form.taxableAmount || 0) }) });
+      setNote(updated);
+      toast.push("Debit note updated.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to update debit note.", "error");
     } finally {
       setSaving(false);
     }
@@ -148,10 +167,12 @@ export default function DebitNoteDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            <button className="btn-save" type="button" onClick={onIssue} disabled={!isDraft || saving}>
-              {saving ? <div className="spinner" /> : null}
-              Issue
-            </button>
+            {isDraft && (
+              <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
+                {saving ? <div className="spinner" /> : null}
+                Issue
+              </button>
+            )}
             {canCancel && (
               <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
                 {saving ? <div className="spinner" /> : null}
@@ -160,6 +181,38 @@ export default function DebitNoteDetailPage() {
             )}
           </div>
         </div>
+
+        {isDraft && (
+          <div className="section-card space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="form-section-title">Edit Draft</div>
+              <button className="btn-ghost" type="button" onClick={() => setShowEdit((v) => !v)}>
+                {showEdit ? "Hide" : "Edit"}
+              </button>
+            </div>
+            {showEdit && (
+              <>
+                <div className="form-grid">
+                  <div>
+                    <label className="text-sm text-textMuted">Taxable Amount</label>
+                    <input
+                      className="input mt-2"
+                      type="number"
+                      value={form.taxableAmount || 0}
+                      onChange={(e) => setForm({ ...form, taxableAmount: Number(e.target.value) })}
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <button className="btn-save" type="button" onClick={onSaveDraft} disabled={saving}>
+                    {saving ? <div className="spinner" /> : null}
+                    Save Draft
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </AppShell>
   );

@@ -24,6 +24,7 @@ export default function CreditNoteDetailPage() {
   const [item, setItem] = useState<any>({ description: "", quantity: 1, rate: 0, hsnSac: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const toast = useToast();
 
   async function load() {
@@ -45,6 +46,9 @@ export default function CreditNoteDetailPage() {
     const invoiceData = await apiFetch<any>(`/invoices/${data.invoiceId}`);
     setInvoice(invoiceData);
     setLoading(false);
+    if (data.status === "DRAFT") {
+      setShowEdit(false);
+    }
   }
 
   useEffect(() => {
@@ -253,10 +257,12 @@ export default function CreditNoteDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            <button className="btn-save" type="button" onClick={onIssue} disabled={!canIssue || saving}>
-              {saving ? <div className="spinner" /> : null}
-              Issue
-            </button>
+            {canIssue && (
+              <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
+                {saving ? <div className="spinner" /> : null}
+                Issue
+              </button>
+            )}
             {canCancel && (
               <button className="btn-warn" type="button" onClick={onCancelIrn} disabled={saving}>
                 Cancel IRN
@@ -276,7 +282,14 @@ export default function CreditNoteDetailPage() {
 
         {canEdit && (
           <div className="section-card space-y-4">
-            <div className="form-section-title">Edit Draft</div>
+            <div className="flex items-center justify-between">
+              <div className="form-section-title">Edit Draft</div>
+              <button className="btn-ghost" type="button" onClick={() => setShowEdit((v) => !v)}>
+                {showEdit ? "Hide" : "Edit"}
+              </button>
+            </div>
+            {showEdit && (
+              <>
             <div className="form-grid">
               <div>
                 <label className="text-sm text-textMuted">Credit Note Date</label>
@@ -342,6 +355,8 @@ export default function CreditNoteDetailPage() {
                 Save Draft
               </button>
             </div>
+              </>
+            )}
           </div>
         )}
 

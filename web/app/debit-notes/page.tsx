@@ -109,9 +109,11 @@ export default function DebitNotesPage() {
                     <button className="btn-view" type="button" onClick={() => openPdf(note.id)}>
                       Download PDF
                     </button>
-                    <button className="btn-view" type="button" onClick={() => issueNote(note.id)} disabled={note.status !== "DRAFT"}>
-                      Issue
-                    </button>
+                    {note.status === "DRAFT" && (
+                      <button className="btn-view" type="button" onClick={() => issueNote(note.id)}>
+                        Issue
+                      </button>
+                    )}
                   </div>
                 ),
               },
