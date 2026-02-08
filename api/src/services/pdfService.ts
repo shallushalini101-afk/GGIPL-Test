@@ -101,14 +101,24 @@ export async function generateCreditNotePdf(creditNoteId: string) {
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
     { label: "Adjusted Taxable", amount: Number(dto.adjustedTaxableAmount || 0) },
     { label: "Remaining Taxable", amount: Number(dto.remainingTaxableAmount || 0) },
-    { label: "CGST", amount: Number(dto.cgst || 0) },
-    { label: "Adjusted CGST", amount: Number(dto.adjustedCgst || 0) },
-    { label: "Remaining CGST", amount: Number(dto.remainingCgst || 0) },
-    { label: "SGST", amount: Number(dto.sgst || 0) },
-    { label: "Adjusted SGST", amount: Number(dto.adjustedSgst || 0) },
-    { label: "Remaining SGST", amount: Number(dto.remainingSgst || 0) },
     { label: "Credit Note Total", amount: Number(dto.total || 0), bold: true },
   ];
+  if (Number(dto.igst || 0) > 0) {
+    totals.splice(3, 0,
+      { label: "IGST", amount: Number(dto.igst || 0) },
+      { label: "Adjusted IGST", amount: Number(dto.adjustedIgst || 0) },
+      { label: "Remaining IGST", amount: Number(dto.remainingIgst || 0) }
+    );
+  } else {
+    totals.splice(3, 0,
+      { label: "CGST", amount: Number(dto.cgst || 0) },
+      { label: "Adjusted CGST", amount: Number(dto.adjustedCgst || 0) },
+      { label: "Remaining CGST", amount: Number(dto.remainingCgst || 0) },
+      { label: "SGST", amount: Number(dto.sgst || 0) },
+      { label: "Adjusted SGST", amount: Number(dto.adjustedSgst || 0) },
+      { label: "Remaining SGST", amount: Number(dto.remainingSgst || 0) }
+    );
+  }
 
   const doc: DocumentPdfDTO = {
     title: "CREDIT NOTE",

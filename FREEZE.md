@@ -30,3 +30,7 @@ Release Tag: v1.0-gst-irn-sim-complete
 - Only ISSUED documents are included in ledger calculations.
 - CANCELLED documents are excluded.
 - Travel Invoices are non-ledger for this release.
+
+## Derived-only Fields
+- Credit Note items: `cgstRate` and `sgstRate` are derived from the reference invoice.
+- Debit Note: `cgst`, `sgst`, and `igst` are derived from the reference invoice.

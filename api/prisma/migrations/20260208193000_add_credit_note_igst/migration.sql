@@ -1,0 +1,4 @@
+-- Add IGST support for credit notes
+ALTER TABLE "CreditNote" ADD COLUMN "igst" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE "CreditNote" ADD COLUMN "adjustedIgst" DECIMAL(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE "CreditNoteItem" ADD COLUMN "igstRate" DECIMAL(5, 2) NOT NULL DEFAULT 0;

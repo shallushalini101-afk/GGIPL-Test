@@ -59,6 +59,7 @@ export async function createInvoice(req: Request, res: Response) {
     accountId: po.accountId,
     status: data.status ?? "DRAFT",
     items: data.items,
+    taxType: data.taxType,
     creditNoteApplications: data.creditNoteApplications,
   });
   const invoice = result.invoice;
@@ -83,6 +84,7 @@ export async function createInvoice(req: Request, res: Response) {
         appliedTaxable: adj.appliedTaxable,
         appliedCgst: adj.appliedCgst,
         appliedSgst: adj.appliedSgst,
+        appliedIgst: adj.appliedIgst,
         appliedInvoiceId: invoice.id,
       },
     });
@@ -137,14 +139,19 @@ export async function submitInvoice(req: Request, res: Response) {
   const snapshot = await prisma.invoiceCompanySnapshot.findUnique({ where: { invoiceId: id } });
   if (!snapshot) return res.status(409).json({ message: "Invoice snapshot missing" });
 
-  const updated = await submitInvoiceWithIrn(id, async (snapshot, fullInvoice) => {
-    const payload = buildIrnPayload(snapshot, fullInvoice);
-    return await irnService.createDocumentIRN({
-      documentType: "INV",
-      documentNumber: fullInvoice.invoiceNumber,
-      payload,
+  let updated;
+  try {
+    updated = await submitInvoiceWithIrn(id, async (snapshot, fullInvoice) => {
+      const payload = buildIrnPayload(snapshot, fullInvoice);
+      return await irnService.createDocumentIRN({
+        documentType: "INV",
+        documentNumber: fullInvoice.invoiceNumber,
+        payload,
+      });
     });
-  });
+  } catch (err: any) {
+    return res.status(400).json({ message: err.message || "Failed to submit IRN" });
+  }
 
   await logAudit({
     entityType: "Invoice",
@@ -191,6 +198,15 @@ export async function cancelIrn(req: Request, res: Response) {
   await prisma.invoice.update({
     where: { id: invoice.id },
     data: { irnStatus: "CANCELLED", status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN_CANCELLED" },
+  });
+
+  await logAudit({
+    entityType: "IRNRecord",
+    entityId: updatedIrn.id,
+    action: AuditAction.UPDATE,
+    userId: req.user!.id,
+    before: invoice.irnRecord,
+    after: updatedIrn,
   });
 
   return res.json(updatedIrn);

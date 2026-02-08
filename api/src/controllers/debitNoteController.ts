@@ -54,9 +54,6 @@ export async function createDebitNoteHandler(req: Request, res: Response) {
     debitNoteNumber,
     referenceInvoiceId: data.referenceInvoiceId,
     taxableAmount: data.taxableAmount,
-    cgst: data.cgst,
-    sgst: data.sgst,
-    igst: data.igst,
   });
 
   await logAudit({

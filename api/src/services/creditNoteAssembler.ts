@@ -12,6 +12,9 @@ export type CreditNotePrintDTO = {
   sgst: number;
   adjustedSgst: number;
   remainingSgst: number;
+  igst: number;
+  adjustedIgst: number;
+  remainingIgst: number;
   total: number;
   reason: string;
   invoiceNumber: string;
@@ -23,6 +26,7 @@ export type CreditNotePrintDTO = {
     hsnSac: string;
     cgstRate: number;
     sgstRate: number;
+    igstRate: number;
     amount: number;
   }>;
   company: {
@@ -92,6 +96,9 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     sgst: Number(creditNote.sgst),
     adjustedSgst: Number(creditNote.adjustedSgst || 0),
     remainingSgst: Number((Number(creditNote.sgst) - Number(creditNote.adjustedSgst || 0)).toFixed(2)),
+    igst: Number(creditNote.igst || 0),
+    adjustedIgst: Number(creditNote.adjustedIgst || 0),
+    remainingIgst: Number((Number(creditNote.igst || 0) - Number(creditNote.adjustedIgst || 0)).toFixed(2)),
     total: Number(creditNote.total),
     reason: creditNote.reason,
     invoiceNumber: creditNote.invoice.invoiceNumber,
@@ -103,6 +110,7 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
       hsnSac: item.hsnSac,
       cgstRate: Number(item.cgstRate),
       sgstRate: Number(item.sgstRate),
+      igstRate: Number(item.igstRate || 0),
       amount: Number(item.amount),
     })),
     company: {

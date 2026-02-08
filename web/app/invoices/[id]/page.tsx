@@ -54,6 +54,19 @@ export default function InvoiceDetailPage() {
     }
   }
 
+  async function onSubmitIrn() {
+    try {
+      setSaving(true);
+      const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
+      setInvoice(updated);
+      toast.push("IRN submitted.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to submit IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (loading || !invoice) {
     return (
       <AppShell>
@@ -62,6 +75,7 @@ export default function InvoiceDetailPage() {
     );
   }
 
+  const canSubmit = invoice.status === "DRAFT";
   const canCancel = invoice.status === "IRN_GENERATED" && invoice.irnRecord?.irnNumber;
 
   return (
@@ -130,6 +144,12 @@ export default function InvoiceDetailPage() {
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
+            {canSubmit && (
+              <button className="btn-save" type="button" onClick={onSubmitIrn} disabled={saving}>
+                {saving ? <div className="spinner" /> : null}
+                Submit IRN
+              </button>
+            )}
             {canCancel && (
               <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
                 {saving ? <div className="spinner" /> : null}

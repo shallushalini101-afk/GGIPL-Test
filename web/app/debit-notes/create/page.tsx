@@ -8,7 +8,8 @@ import { Plus, AlertTriangle } from "lucide-react";
 
 export default function CreateDebitNotePage() {
   const [invoices, setInvoices] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({ taxableAmount: 0, cgst: 0, sgst: 0, igst: 0 });
+  const [form, setForm] = useState<any>({ taxableAmount: 0 });
+  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -21,6 +22,35 @@ export default function CreateDebitNotePage() {
   useEffect(() => {
     load();
   }, []);
+
+  function onInvoiceChange(id: string) {
+    const invoice = invoices.find((inv) => inv.id === id) || null;
+    setSelectedInvoice(invoice);
+    setForm({ ...form, referenceInvoiceId: id });
+  }
+
+  function getInvoiceSlab() {
+    const items = selectedInvoice?.items || [];
+    const slabSet = new Map<string, string>();
+    for (const it of items) {
+      const key = `${Number(it.cgstRate || 0)}|${Number(it.sgstRate || 0)}|${Number(it.igstRate || 0)}`;
+      slabSet.set(key, key);
+    }
+    if (slabSet.size !== 1) return null;
+    const [cgstRate, sgstRate, igstRate] = Array.from(slabSet.keys())[0].split("|").map((v) => Number(v));
+    return { cgstRate, sgstRate, igstRate };
+  }
+
+  const slab = getInvoiceSlab();
+  const slabInvalid = selectedInvoice && !slab;
+  const taxable = Number(form.taxableAmount || 0);
+  const derived = slab
+    ? {
+        cgst: Number(((taxable * slab.cgstRate) / 100).toFixed(2)),
+        sgst: Number(((taxable * slab.sgstRate) / 100).toFixed(2)),
+        igst: Number(((taxable * slab.igstRate) / 100).toFixed(2)),
+      }
+    : { cgst: 0, sgst: 0, igst: 0 };
 
   async function onCreate() {
     setMessage(null);
@@ -61,7 +91,7 @@ export default function CreateDebitNotePage() {
               <select
                 className="input mt-2"
                 value={form.referenceInvoiceId || ""}
-                onChange={(e) => setForm({ ...form, referenceInvoiceId: e.target.value })}
+                onChange={(e) => onInvoiceChange(e.target.value)}
               >
                 <option value="">Select Invoice</option>
                 {invoices
@@ -77,22 +107,19 @@ export default function CreateDebitNotePage() {
               <label className="text-sm text-textMuted">Taxable Amount</label>
               <input className="input mt-2" type="number" value={form.taxableAmount || 0} onChange={(e) => setForm({ ...form, taxableAmount: Number(e.target.value) })} />
             </div>
-            <div>
-              <label className="text-sm text-textMuted">CGST</label>
-              <input className="input mt-2" type="number" value={form.cgst || 0} onChange={(e) => setForm({ ...form, cgst: Number(e.target.value) })} />
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">SGST</label>
-              <input className="input mt-2" type="number" value={form.sgst || 0} onChange={(e) => setForm({ ...form, sgst: Number(e.target.value) })} />
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">IGST</label>
-              <input className="input mt-2" type="number" value={form.igst || 0} onChange={(e) => setForm({ ...form, igst: Number(e.target.value) })} />
-            </div>
           </div>
+          <div className="mt-3 text-sm text-textMuted">
+            {slab && slab.igstRate > 0 && <>GST: {slab.igstRate}% IGST (Inherited from Invoice)</>}
+            {slab && slab.igstRate === 0 && <>GST: {slab.cgstRate}% CGST + {slab.sgstRate}% SGST (Inherited from Invoice)</>}
+            {!slab && <>GST: Mixed slabs (Inherited from Invoice)</>}
+          </div>
+          <div className="mt-1 text-sm text-textMuted">
+            Estimated GST: {derived.cgst} CGST + {derived.sgst} SGST + {derived.igst} IGST
+          </div>
+          {slabInvalid && <div className="form-error mt-2">Invoice has multiple GST slabs. Debit note requires a single slab.</div>}
           {message && <div className="form-error mt-3">{message}</div>}
           <div className="mt-4 flex gap-3">
-            <button className="btn-icon" onClick={onCreate} disabled={saving}>
+            <button className="btn-icon" onClick={onCreate} disabled={saving || slabInvalid}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Debit Note"}</span>
             </button>

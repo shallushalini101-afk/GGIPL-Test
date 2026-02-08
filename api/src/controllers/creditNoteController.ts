@@ -19,11 +19,15 @@ function withRemaining(note: any) {
   const remainingTaxable = Number(note.taxableAmount) - Number(note.adjustedTaxableAmount || 0);
   const remainingCgst = Number(note.cgst) - Number(note.adjustedCgst || 0);
   const remainingSgst = Number(note.sgst) - Number(note.adjustedSgst || 0);
+  const remainingIgst = Number(note.igst || 0) - Number(note.adjustedIgst || 0);
+  const taxType = Number(note.igst || 0) > 0 ? "IGST" : "CGST+SGST";
   return {
     ...note,
     remainingTaxable: Number(remainingTaxable.toFixed(2)),
     remainingCgst: Number(remainingCgst.toFixed(2)),
     remainingSgst: Number(remainingSgst.toFixed(2)),
+    remainingIgst: Number(remainingIgst.toFixed(2)),
+    taxType,
   };
 }
 
@@ -70,6 +74,7 @@ export async function getCreditNote(req: Request, res: Response) {
       appliedTaxable: Number(row.after.appliedTaxable || 0),
       appliedCgst: Number(row.after.appliedCgst || 0),
       appliedSgst: Number(row.after.appliedSgst || 0),
+      appliedIgst: Number(row.after.appliedIgst || 0),
       timestamp: row.entry.timestamp.toISOString(),
     };
   });
@@ -99,7 +104,7 @@ export async function createCreditNoteHandler(req: Request, res: Response) {
     after: note,
   });
 
-  return res.status(201).json(note);
+  return res.status(201).json(withRemaining(note));
 }
 
 export async function updateCreditNote(req: Request, res: Response) {

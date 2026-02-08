@@ -19,8 +19,9 @@ export default function CreditNoteDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const [note, setNote] = useState<any>(null);
+  const [invoice, setInvoice] = useState<any | null>(null);
   const [form, setForm] = useState<any>({ items: [] });
-  const [item, setItem] = useState<any>({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0 });
+  const [item, setItem] = useState<any>({ description: "", quantity: 1, rate: 0, hsnSac: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -33,8 +34,16 @@ export default function CreditNoteDetailPage() {
       invoiceId: data.invoiceId,
       creditNoteDate: data.creditNoteDate?.slice(0, 10),
       reason: data.reason,
-      items: data.items || [],
+      items: (data.items || []).map((i: any) => ({
+        description: i.description,
+        quantity: i.quantity,
+        rate: i.rate,
+        hsnSac: i.hsnSac,
+        amount: i.amount,
+      })),
     });
+    const invoiceData = await apiFetch<any>(`/invoices/${data.invoiceId}`);
+    setInvoice(invoiceData);
     setLoading(false);
   }
 
@@ -45,7 +54,7 @@ export default function CreditNoteDetailPage() {
   function addItem() {
     const amount = Number(item.quantity) * Number(item.rate);
     setForm({ ...form, items: [...(form.items || []), { ...item, amount }] });
-    setItem({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0 });
+    setItem({ description: "", quantity: 1, rate: 0, hsnSac: "" });
   }
 
   function removeItem(idx: number) {
@@ -112,6 +121,29 @@ export default function CreditNoteDetailPage() {
   const canIssue = isDraft && !note.irnRecord;
   const canCancel = note.status === "ISSUED" && note.irnRecord;
 
+  const invoiceItems = invoice?.items || [];
+  const slabSet = new Map<string, string>();
+  for (const it of invoiceItems) {
+    const key = `${Number(it.cgstRate || 0)}|${Number(it.sgstRate || 0)}|${Number(it.igstRate || 0)}`;
+    slabSet.set(key, key);
+  }
+  const slabs = Array.from(slabSet.keys()).map((key) => {
+    const [cgstRate, sgstRate, igstRate] = key.split("|").map((v) => Number(v));
+    return { cgstRate, sgstRate, igstRate };
+  });
+  const usedTaxable = (invoice?.creditNotes || [])
+    .filter((n: any) => n.status !== "CANCELLED")
+    .reduce((sum: number, n: any) => sum + Number(n.taxableAmount || 0), 0);
+  const remainingTaxable = invoice ? Math.max(0, Number(invoice.subtotal || 0) - usedTaxable) : null;
+  const formTaxable = (form.items || []).reduce((sum: number, i: any) => sum + Number(i.amount || (Number(i.quantity) * Number(i.rate))), 0);
+  const exceedsRemaining = remainingTaxable != null && formTaxable > remainingTaxable;
+  const missingSlab = (form.items || []).some((it: any) => {
+    if (!it.hsnSac) return true;
+    const matched = invoiceItems.filter((inv: any) => inv.hsnSac === it.hsnSac);
+    const slabSet = new Set(matched.map((m: any) => `${Number(m.cgstRate || 0)}|${Number(m.sgstRate || 0)}|${Number(m.igstRate || 0)}`));
+    return slabSet.size !== 1;
+  });
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -155,18 +187,36 @@ export default function CreditNoteDetailPage() {
                 {formatCurrency(note.cgst || 0)} / {formatCurrency(note.sgst || 0)}
               </div>
             </div>
+            {Number(note.igst || 0) > 0 && (
+              <div>
+                <div className="text-sm text-textMuted">IGST</div>
+                <div className="text-base">{formatCurrency(note.igst || 0)}</div>
+              </div>
+            )}
             <div>
               <div className="text-sm text-textMuted">Adjusted GST</div>
               <div className="text-base">
                 {formatCurrency(note.adjustedCgst || 0)} / {formatCurrency(note.adjustedSgst || 0)}
               </div>
             </div>
+            {Number(note.adjustedIgst || 0) > 0 && (
+              <div>
+                <div className="text-sm text-textMuted">Adjusted IGST</div>
+                <div className="text-base">{formatCurrency(note.adjustedIgst || 0)}</div>
+              </div>
+            )}
             <div>
               <div className="text-sm text-textMuted">Remaining GST</div>
               <div className="text-base">
                 {formatCurrency(note.remainingCgst || 0)} / {formatCurrency(note.remainingSgst || 0)}
               </div>
             </div>
+            {Number(note.remainingIgst || 0) > 0 && (
+              <div>
+                <div className="text-sm text-textMuted">Remaining IGST</div>
+                <div className="text-base">{formatCurrency(note.remainingIgst || 0)}</div>
+              </div>
+            )}
           </div>
 
           {note.irnRecord && (
@@ -240,6 +290,17 @@ export default function CreditNoteDetailPage() {
 
             <div>
               <div className="form-section-title">Update Items</div>
+              <div className="text-sm text-textMuted mt-1">
+                {slabs.length === 1 && slabs[0].igstRate > 0 && (
+                  <>GST: {slabs[0].igstRate}% IGST (Inherited from Invoice)</>
+                )}
+                {slabs.length === 1 && slabs[0].igstRate === 0 && (
+                  <>GST: {slabs[0].cgstRate}% CGST + {slabs[0].sgstRate}% SGST (Inherited from Invoice)</>
+                )}
+                {slabs.length > 1 && (
+                  <>GST: Mixed slabs (Inherited from Invoice)</>
+                )}
+              </div>
               <div className="grid grid-cols-6 gap-2 mt-3">
                 <div className="col-span-2">
                   <label className="text-sm text-textMuted">Item Description</label>
@@ -257,14 +318,6 @@ export default function CreditNoteDetailPage() {
                   <label className="text-sm text-textMuted">HSN/SAC</label>
                   <input className="input mt-2" value={item.hsnSac} onChange={(e) => setItem({ ...item, hsnSac: e.target.value })} />
                 </div>
-                <div>
-                  <label className="text-sm text-textMuted">CGST %</label>
-                  <input className="input mt-2" type="number" value={item.cgstRate} onChange={(e) => setItem({ ...item, cgstRate: Number(e.target.value) })} />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">SGST %</label>
-                  <input className="input mt-2" type="number" value={item.sgstRate} onChange={(e) => setItem({ ...item, sgstRate: Number(e.target.value) })} />
-                </div>
               </div>
               <button className="btn mt-2" onClick={addItem} type="button">Add Item</button>
               <ul className="mt-2 text-sm text-textMuted">
@@ -275,10 +328,16 @@ export default function CreditNoteDetailPage() {
                   </li>
                 ))}
               </ul>
+              {missingSlab && (
+                <div className="form-error mt-2">Invoice GST slab missing for one or more HSN/SAC.</div>
+              )}
+              {exceedsRemaining && (
+                <div className="form-error mt-2">Exceeds invoice taxable balance</div>
+              )}
             </div>
 
             <div className="flex gap-3">
-              <button className="btn-save" onClick={onSave} disabled={saving}>
+              <button className="btn-save" onClick={onSave} disabled={saving || exceedsRemaining || missingSlab}>
                 {saving ? <div className="spinner" /> : null}
                 Save Draft
               </button>
@@ -308,7 +367,7 @@ export default function CreditNoteDetailPage() {
                       <td>{adj.invoiceNumber}</td>
                       <td>{adj.invoiceDate}</td>
                       <td className="amount-cell">{formatCurrency(adj.appliedTaxable || 0)}</td>
-                      <td className="amount-cell">{formatCurrency(Number(adj.appliedCgst || 0) + Number(adj.appliedSgst || 0))}</td>
+                      <td className="amount-cell">{formatCurrency(Number(adj.appliedCgst || 0) + Number(adj.appliedSgst || 0) + Number(adj.appliedIgst || 0))}</td>
                     </tr>
                   ))}
                 </tbody>

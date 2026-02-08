@@ -267,12 +267,14 @@ model CreditNote {
   taxableAmount    Decimal          @db.Decimal(12, 2)
   cgst             Decimal          @db.Decimal(12, 2)
   sgst             Decimal          @db.Decimal(12, 2)
+  igst             Decimal          @db.Decimal(12, 2) @default(0)
   total            Decimal          @db.Decimal(12, 2)
   reason           String
   status           CreditNoteStatus @default(DRAFT)
   adjustedTaxableAmount Decimal      @db.Decimal(12, 2) @default(0)
   adjustedCgst     Decimal          @db.Decimal(12, 2) @default(0)
   adjustedSgst     Decimal          @db.Decimal(12, 2) @default(0)
+  adjustedIgst     Decimal          @db.Decimal(12, 2) @default(0)
   immutableAt     DateTime?
   immutableReason String?
   createdAt        DateTime         @default(now())
@@ -295,6 +297,7 @@ model CreditNoteItem {
   hsnSac       String
   cgstRate     Decimal  @db.Decimal(5, 2)
   sgstRate     Decimal  @db.Decimal(5, 2)
+  igstRate     Decimal  @db.Decimal(5, 2) @default(0)
   amount       Decimal  @db.Decimal(12, 2)
 
   creditNote CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)

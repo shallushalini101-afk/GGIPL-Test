@@ -16,6 +16,7 @@ export const invoiceSchema = z.object({
   invoiceId: z.string().uuid().optional(),
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
+  taxType: z.enum(["CGST_SGST", "IGST"]).optional(),
   subtotal: z.number().optional(),
   cgst: z.number().optional(),
   sgst: z.number().optional(),

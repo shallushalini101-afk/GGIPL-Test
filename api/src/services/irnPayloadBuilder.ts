@@ -42,8 +42,9 @@ export function buildIrnPayload(
       cgstRate: any;
       sgstRate: any;
       igstRate: any;
-      amount: any;
-    }>;
+    amount: any;
+    igstRate?: any;
+  }>;
     employee?: { name: string; department: string; contact: string };
   }
 ): IrnPayloadDTO {
@@ -138,6 +139,7 @@ export function buildCreditNoteIrnPayload(
     total: any;
     cgst: any;
     sgst: any;
+    igst?: any;
     items: Array<{
       description: string;
       hsnSac: string;
@@ -145,6 +147,7 @@ export function buildCreditNoteIrnPayload(
       rate: any;
       cgstRate: any;
       sgstRate: any;
+      igstRate?: any;
       amount: any;
     }>;
   },
@@ -161,21 +164,23 @@ export function buildCreditNoteIrnPayload(
   const buyerName = invoice.employee?.name || "Internal";
   const buyerAddress = invoice.employee?.department || "";
 
-  const items = creditNote.items.map((item) => ({
-    description: item.description,
-    hsnSac: item.hsnSac,
-    quantity: item.quantity,
-    rate: Number(item.rate),
-    cgstRate: Number(item.cgstRate),
-    sgstRate: Number(item.sgstRate),
-    amount: Number(item.amount),
-  }));
+    const items = creditNote.items.map((item) => ({
+      description: item.description,
+      hsnSac: item.hsnSac,
+      quantity: item.quantity,
+      rate: Number(item.rate),
+      cgstRate: Number(item.cgstRate),
+      sgstRate: Number(item.sgstRate),
+      igstRate: Number((item as any).igstRate || 0),
+      amount: Number(item.amount),
+    }));
 
   const taxSummary = {
     taxableValue: Number(creditNote.taxableAmount),
     cgst: Number(creditNote.cgst),
     sgst: Number(creditNote.sgst),
-    totalTax: Number(creditNote.cgst) + Number(creditNote.sgst),
+    igst: Number((creditNote as any).igst || 0),
+    totalTax: Number(creditNote.cgst) + Number(creditNote.sgst) + Number((creditNote as any).igst || 0),
   };
 
   return {

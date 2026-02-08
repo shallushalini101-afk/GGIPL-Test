@@ -18,8 +18,8 @@ export default function InvoicesPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
-  const [form, setForm] = useState<any>({ items: [] });
-  const [item, setItem] = useState<any>({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0, amount: 0 });
+  const [form, setForm] = useState<any>({ items: [], taxType: "CGST_SGST" });
+  const [item, setItem] = useState<any>({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0, igstRate: 0, amount: 0 });
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,7 +55,7 @@ export default function InvoicesPage() {
   function addItem() {
     const amount = Number(item.quantity) * Number(item.rate);
     setForm({ ...form, items: [...(form.items || []), { ...item, amount }] });
-    setItem({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0, amount: 0 });
+    setItem({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0, igstRate: 0, amount: 0 });
   }
 
   async function onCreate(close: () => void) {
@@ -115,7 +115,11 @@ export default function InvoicesPage() {
       note.remainingSgst != null
         ? Number(note.remainingSgst || 0)
         : Math.max(0, Number(note.sgst || 0) - Number(note.adjustedSgst || 0));
-    return { remainingTaxable, remainingCgst, remainingSgst };
+    const remainingIgst =
+      note.remainingIgst != null
+        ? Number(note.remainingIgst || 0)
+        : Math.max(0, Number(note.igst || 0) - Number(note.adjustedIgst || 0));
+    return { remainingTaxable, remainingCgst, remainingSgst, remainingIgst };
   }
 
   const totalAppliedGst = creditNotes.reduce((sum, note) => {
@@ -123,10 +127,11 @@ export default function InvoicesPage() {
     if (!selection?.selected) return sum;
     const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
     const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+    const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
     const appliedTaxable = Number(selection.applyTaxable || 0);
-    return sum + appliedTaxable * (cgstRate + sgstRate);
+    return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
   }, 0);
-  const estimatedGst = Math.max(0, Number(form.cgst || 0) + Number(form.sgst || 0) - totalAppliedGst);
+  const estimatedGst = Math.max(0, Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0) - totalAppliedGst);
   const estimatedTotal = Math.max(0, Number(form.total || 0) - totalAppliedGst);
 
   async function onDelete(id: string) {
@@ -171,16 +176,51 @@ export default function InvoicesPage() {
                   <input className="input mt-2" type="date" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
                 </div>
                 <div>
+                  <label className="text-sm text-textMuted">Tax Type</label>
+                  <select
+                    className="input mt-2"
+                    value={form.taxType || "CGST_SGST"}
+                    onChange={(e) => {
+                      const taxType = e.target.value;
+                      if (taxType === "IGST") {
+                        setItem({ ...item, cgstRate: 0, sgstRate: 0 });
+                        setForm({
+                          ...form,
+                          taxType,
+                          cgst: 0,
+                          sgst: 0,
+                          items: (form.items || []).map((i: any) => ({ ...i, cgstRate: 0, sgstRate: 0 })),
+                        });
+                      } else {
+                        setItem({ ...item, igstRate: 0 });
+                        setForm({
+                          ...form,
+                          taxType,
+                          igst: 0,
+                          items: (form.items || []).map((i: any) => ({ ...i, igstRate: 0 })),
+                        });
+                      }
+                    }}
+                  >
+                    <option value="CGST_SGST">CGST + SGST</option>
+                    <option value="IGST">IGST</option>
+                  </select>
+                </div>
+                <div>
                   <label className="text-sm text-textMuted">Subtotal</label>
                   <input className="input mt-2" type="number" value={form.subtotal || 0} onChange={(e) => setForm({ ...form, subtotal: Number(e.target.value) })} />
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">CGST Amount</label>
-                  <input className="input mt-2" type="number" value={form.cgst || 0} onChange={(e) => setForm({ ...form, cgst: Number(e.target.value) })} />
+                  <input className="input mt-2" type="number" value={form.cgst || 0} disabled={form.taxType === "IGST"} onChange={(e) => setForm({ ...form, cgst: Number(e.target.value) })} />
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">SGST Amount</label>
-                  <input className="input mt-2" type="number" value={form.sgst || 0} onChange={(e) => setForm({ ...form, sgst: Number(e.target.value) })} />
+                  <input className="input mt-2" type="number" value={form.sgst || 0} disabled={form.taxType === "IGST"} onChange={(e) => setForm({ ...form, sgst: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <label className="text-sm text-textMuted">IGST Amount</label>
+                  <input className="input mt-2" type="number" value={form.igst || 0} disabled={form.taxType !== "IGST"} onChange={(e) => setForm({ ...form, igst: Number(e.target.value) })} />
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Total Amount</label>
@@ -209,11 +249,15 @@ export default function InvoicesPage() {
                   </div>
                   <div>
                     <label className="text-sm text-textMuted">CGST %</label>
-                    <input className="input mt-2" type="number" value={item.cgstRate} onChange={(e) => setItem({ ...item, cgstRate: Number(e.target.value) })} />
+                    <input className="input mt-2" type="number" value={item.cgstRate} disabled={form.taxType === "IGST"} onChange={(e) => setItem({ ...item, cgstRate: Number(e.target.value) })} />
                   </div>
                   <div>
                     <label className="text-sm text-textMuted">SGST %</label>
-                    <input className="input mt-2" type="number" value={item.sgstRate} onChange={(e) => setItem({ ...item, sgstRate: Number(e.target.value) })} />
+                    <input className="input mt-2" type="number" value={item.sgstRate} disabled={form.taxType === "IGST"} onChange={(e) => setItem({ ...item, sgstRate: Number(e.target.value) })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">IGST %</label>
+                    <input className="input mt-2" type="number" value={item.igstRate} disabled={form.taxType !== "IGST"} onChange={(e) => setItem({ ...item, igstRate: Number(e.target.value) })} />
                   </div>
                 </div>
                 <button className="btn mt-2" onClick={addItem} type="button">Add Item</button>
@@ -235,13 +279,15 @@ export default function InvoicesPage() {
                 {creditNotes.length > 0 && (
                   <div className="space-y-3">
                     {creditNotes.map((note) => {
-                      const { remainingTaxable, remainingCgst, remainingSgst } = remainingBalances(note);
+                      const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
                       const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
                       const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
                       const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+                      const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
                       const appliedTaxable = Number(selection.applyTaxable || 0);
                       const appliedCgst = appliedTaxable * cgstRate;
                       const appliedSgst = appliedTaxable * sgstRate;
+                      const appliedIgst = appliedTaxable * igstRate;
                       return (
                         <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
                           <input
@@ -257,7 +303,7 @@ export default function InvoicesPage() {
                           <div className="flex-1">
                             <div className="text-sm font-semibold">{note.creditNoteNumber}</div>
                             <div className="text-xs text-textMuted">
-                              Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)}
+                              Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-2">
@@ -277,7 +323,7 @@ export default function InvoicesPage() {
                               }}
                             />
                             <div className="text-xs text-textMuted">
-                              CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)}
+                              CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)} | IGST: {formatCurrency(appliedIgst)}
                             </div>
                           </div>
                         </div>

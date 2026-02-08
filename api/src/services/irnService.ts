@@ -15,6 +15,7 @@ export type IrnItemDTO = {
   rate: number;
   cgstRate: number;
   sgstRate: number;
+  igstRate: number;
   amount: number;
 };
 
@@ -22,6 +23,7 @@ export type IrnTaxSummaryDTO = {
   taxableValue: number;
   cgst: number;
   sgst: number;
+  igst: number;
   totalTax: number;
 };
 
