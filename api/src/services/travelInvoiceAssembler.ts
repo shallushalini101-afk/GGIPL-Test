@@ -1,0 +1,115 @@
+import { prisma } from "../config/prisma";
+
+export type TravelInvoicePrintDTO = {
+  trNumber: string;
+  invoiceDate: string;
+  subtotal: number;
+  cgst: number;
+  sgst: number;
+  total: number;
+  employeeName: string;
+  poNumber: string;
+  items: Array<{
+    category: string;
+    description: string;
+    fromDate: string;
+    toDate: string;
+    receiptNumber: string;
+    amount: number;
+  }>;
+  company: {
+    companyName: string;
+    address: string;
+    city: string;
+    state: string;
+    pincode: string;
+    gstin: string;
+    pan: string;
+    gstRange: string;
+    gstDivision: string;
+    gstCommissionerate: string;
+    phone: string;
+    email: string;
+  };
+  account: {
+    companyName: string;
+    address: string;
+    city: string;
+    state: string;
+    stateCode: string;
+    pincode: string;
+    gstNumber: string;
+  };
+  irn?: {
+    ackNo: string;
+    ackDate: string;
+    irnNumber: string;
+    signedQr: string;
+  };
+};
+
+export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvoicePrintDTO> {
+  const invoice = await prisma.travelInvoice.findUnique({
+    where: { id },
+    include: {
+      items: true,
+      employee: true,
+      purchaseOrder: { include: { account: true } },
+    },
+  });
+  if (!invoice) throw new Error("Travel invoice not found");
+
+  const company = await prisma.companySettings.findFirst();
+  const invoiceSettings = await prisma.invoiceSettings.findFirst();
+  const account = invoice.purchaseOrder?.account;
+
+  return {
+    trNumber: invoice.trNumber,
+    invoiceDate: invoice.invoiceDate.toISOString().slice(0, 10),
+    subtotal: Number(invoice.subtotal),
+    cgst: Number(invoice.cgst),
+    sgst: Number(invoice.sgst),
+    total: Number(invoice.total),
+    employeeName: invoice.employee?.name || "-",
+    poNumber: invoice.purchaseOrder?.poNumber || "-",
+    items: invoice.items.map((item) => ({
+      category: item.category,
+      description: item.description,
+      fromDate: item.fromDate.toISOString().slice(0, 10),
+      toDate: item.toDate.toISOString().slice(0, 10),
+      receiptNumber: item.receiptNumber,
+      amount: Number(item.amount),
+    })),
+    company: {
+      companyName: company?.companyName || "GG Instruments Pvt Ltd",
+      address: company?.address || "No. 41, 1st Main, Industrial Town, Rajajinagar",
+      city: invoiceSettings?.invoiceCity || "Bengaluru",
+      state: company?.state || "Karnataka",
+      pincode: company?.pincode || "560010",
+      gstin: company?.gstin || "29AABCG1017F1ZZ",
+      pan: company?.pan || "AABCG1017F",
+      gstRange: invoiceSettings?.gstRange || "Bengaluru North Range",
+      gstDivision: invoiceSettings?.gstDivision || "Bengaluru North Division",
+      gstCommissionerate: invoiceSettings?.gstCommissionerate || "Bengaluru North Commissionerate",
+      phone: company?.phone || "+91-80-2314 7747",
+      email: company?.email || "ggipl@ggipl.com",
+    },
+    account: {
+      companyName: account?.companyName || "ABB India Ltd",
+      address: account?.address || "Plot No: 4A, 5 & 6, 2nd Phase, Peenya Industrial Area",
+      city: account?.city || "Bangalore",
+      state: account?.state || "Karnataka",
+      stateCode: account?.stateCode || "29",
+      pincode: account?.pincode || "560058",
+      gstNumber: account?.gstNumber || "29AAACA3834B1Z4",
+    },
+    irn: invoice.irn
+      ? {
+          ackNo: invoice.ackNo || "-",
+          ackDate: invoice.ackDate ? invoice.ackDate.toISOString().slice(0, 10) : "-",
+          irnNumber: invoice.irn,
+          signedQr: invoice.signedQr || invoice.irn,
+        }
+      : undefined,
+  };
+}

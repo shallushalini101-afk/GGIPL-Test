@@ -1,0 +1,17 @@
+export const breadcrumbLabelMap: Record<string, string> = {
+  dashboard: "Dashboard",
+  "company-settings": "Company Settings",
+  users: "Users",
+  employees: "Employees",
+  "purchase-orders": "Purchase Orders",
+  invoices: "Invoices",
+  "credit-notes": "Credit Notes",
+  "debit-notes": "Debit Notes",
+  "travel-invoices": "Travel Invoices",
+  "audit-logs": "Audit Logs",
+  accounts: "Accounts",
+  "service-types": "Service Types",
+  services: "Services",
+  "travel-dashboard": "Travel Dashboard",
+  profile: "Profile",
+};

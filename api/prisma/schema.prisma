@@ -1,0 +1,490 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum POStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  ACTIVE
+  CLOSED
+}
+
+enum POServiceType {
+  GOODS
+  SERVICES
+  TRAVEL
+}
+enum InvoiceStatus {
+  DRAFT
+  SUBMITTED
+  IRN_GENERATED
+  CANCELLED
+}
+
+enum CreditNoteStatus {
+  DRAFT
+  ISSUED
+  ADJUSTED
+  CANCELLED
+}
+
+enum DebitNoteStatus {
+  DRAFT
+  ISSUED
+  CANCELLED
+}
+
+enum TravelInvoiceStatus {
+  DRAFT
+  ISSUED
+  CANCELLED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum TaxCalculationMode {
+  TAX_EXCLUSIVE
+  TAX_INCLUSIVE
+}
+
+enum IrnStatus {
+  ACTIVE
+  CANCELLED
+  FAILED
+}
+
+enum InvoiceIrnStatus {
+  NOT_REQUESTED
+  GENERATED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole
+  phone     String?
+  label     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  auditLogs AuditLog[]
+}
+
+model CompanySettings {
+  id                String   @id @default(uuid())
+  companyName       String
+  legalName         String
+  address           String
+  state             String
+  country           String
+  pincode           String
+  phone             String
+  email             String
+  pan               String
+  gstin             String
+  invoiceFooterNotes String
+  logoUrl           String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Employee {
+  id           String   @id @default(uuid())
+  employeeCode String   @unique
+  name         String
+  department   String
+  contact      String
+  address      String?
+  email        String?
+  bankName     String?
+  ifscCode     String?
+  accountNumber String?
+  branchName   String?
+  dateOfBirth  DateTime?
+  aadharNumber String?
+  panNumber    String?
+  pfAccountNumber String?
+  uanNumber    String?
+  esiNumber    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  purchaseOrders PurchaseOrderEmployee[]
+  invoices       Invoice[]
+  travelInvoices TravelInvoice[]
+  travelRecords  TravelRecord[]
+}
+
+model PurchaseOrder {
+  id         String   @id @default(uuid())
+  poNumber   String   @unique
+  accountId  String
+  poDate     DateTime
+  validTill  DateTime
+  status     POStatus @default(DRAFT)
+  serviceType POServiceType @default(SERVICES)
+  isActive   Boolean  @default(true)
+  immutableAt DateTime?
+  immutableReason String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  account    Account  @relation(fields: [accountId], references: [id])
+  items      POItem[]
+  employees  PurchaseOrderEmployee[]
+  invoices   Invoice[]
+  travelInvoices TravelInvoice[]
+  travelRecords  TravelRecord[]
+
+  @@index([poDate])
+  @@index([status])
+}
+
+model PurchaseOrderEmployee {
+  poId       String
+  employeeId String
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  employee      Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@id([poId, employeeId])
+  @@index([employeeId])
+}
+
+model POItem {
+  id          String   @id @default(uuid())
+  poId        String
+  serviceId   String
+  description String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  total       Decimal  @db.Decimal(12, 2)
+  hsnSac      String
+  gstRate     Decimal  @db.Decimal(5, 2)
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  service       ServiceType   @relation(fields: [serviceId], references: [id])
+}
+
+model Invoice {
+  id            String        @id @default(uuid())
+  invoiceNumber String        @unique
+  invoiceDate   DateTime
+  poId          String
+  employeeId    String
+  accountId     String
+  subtotal      Decimal       @db.Decimal(12, 2)
+  cgst          Decimal       @db.Decimal(12, 2)
+  sgst          Decimal       @db.Decimal(12, 2)
+  igst          Decimal       @db.Decimal(12, 2)
+  total         Decimal       @db.Decimal(12, 2)
+  status        InvoiceStatus @default(DRAFT)
+  irnStatus     InvoiceIrnStatus @default(NOT_REQUESTED)
+  immutableAt  DateTime?
+  immutableReason String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  employee      Employee      @relation(fields: [employeeId], references: [id])
+  account       Account       @relation(fields: [accountId], references: [id])
+  items         InvoiceItem[]
+  irnRecord     IRNRecord?
+  companySnapshot InvoiceCompanySnapshot?
+  creditNotes   CreditNote[]
+  debitNotes    DebitNote[]
+
+  @@index([invoiceDate])
+  @@index([status])
+}
+
+model DebitNote {
+  id                 String         @id @default(uuid())
+  debitNoteNumber    String         @unique
+  referenceInvoiceId String
+  referenceInvoiceIrn String
+  taxableAmount      Decimal        @db.Decimal(12, 2)
+  cgst               Decimal        @db.Decimal(12, 2)
+  sgst               Decimal        @db.Decimal(12, 2)
+  igst               Decimal        @db.Decimal(12, 2)
+  status             DebitNoteStatus @default(DRAFT)
+  irn                String?
+  ackNo              String?
+  ackDate            DateTime?
+  signedQr           String?
+  immutableAt        DateTime?
+  immutableReason    String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  referenceInvoice   Invoice @relation(fields: [referenceInvoiceId], references: [id], onDelete: Cascade)
+
+  @@index([referenceInvoiceId])
+  @@index([status])
+}
+
+model InvoiceItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  description String
+  quantity    Int
+  rate        Decimal  @db.Decimal(12, 2)
+  hsnSac      String
+  cgstRate    Decimal  @db.Decimal(5, 2)
+  sgstRate    Decimal  @db.Decimal(5, 2)
+  igstRate    Decimal  @db.Decimal(5, 2)
+  amount      Decimal  @db.Decimal(12, 2)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model CreditNote {
+  id               String           @id @default(uuid())
+  creditNoteNumber String           @unique
+  invoiceId        String
+  creditNoteDate   DateTime
+  taxableAmount    Decimal          @db.Decimal(12, 2)
+  cgst             Decimal          @db.Decimal(12, 2)
+  sgst             Decimal          @db.Decimal(12, 2)
+  total            Decimal          @db.Decimal(12, 2)
+  reason           String
+  status           CreditNoteStatus @default(DRAFT)
+  adjustedTaxableAmount Decimal      @db.Decimal(12, 2) @default(0)
+  adjustedCgst     Decimal          @db.Decimal(12, 2) @default(0)
+  adjustedSgst     Decimal          @db.Decimal(12, 2) @default(0)
+  immutableAt     DateTime?
+  immutableReason String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  invoice   Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  items     CreditNoteItem[]
+  irnRecord IRNRecord?
+
+  @@index([creditNoteDate])
+  @@index([status])
+}
+
+model CreditNoteItem {
+  id           String   @id @default(uuid())
+  creditNoteId String
+  description  String
+  quantity     Int
+  rate         Decimal  @db.Decimal(12, 2)
+  hsnSac       String
+  cgstRate     Decimal  @db.Decimal(5, 2)
+  sgstRate     Decimal  @db.Decimal(5, 2)
+  amount       Decimal  @db.Decimal(12, 2)
+
+  creditNote CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+}
+
+model TravelInvoice {
+  id          String   @id @default(uuid())
+  trNumber    String   @unique
+  poId        String
+  employeeId  String
+  invoiceDate DateTime
+  subtotal    Decimal  @db.Decimal(12, 2)
+  cgst        Decimal  @db.Decimal(12, 2)
+  sgst        Decimal  @db.Decimal(12, 2)
+  total       Decimal  @db.Decimal(12, 2)
+  status      TravelInvoiceStatus @default(DRAFT)
+  advancePaid Decimal  @db.Decimal(12, 2) @default(0)
+  billsSubmitted Decimal @db.Decimal(12, 2) @default(0)
+  billsPendingSubmission Decimal @db.Decimal(12, 2) @default(0)
+  amendmentNeeded Decimal @db.Decimal(12, 2) @default(0)
+  invoicesRaised Decimal @db.Decimal(12, 2) @default(0)
+  billsNotYetInvoiced Decimal @db.Decimal(12, 2) @default(0)
+  poBalanceRemaining Decimal @db.Decimal(12, 2) @default(0)
+  irn         String?
+  ackNo       String?
+  ackDate     DateTime?
+  signedQr    String?
+  immutableAt DateTime?
+  immutableReason String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  items    TravelExpenseItem[]
+
+  @@index([invoiceDate])
+}
+
+model TravelRecord {
+  id                 String   @id @default(uuid())
+  poId               String
+  employeeId         String
+  totalAllowedAmount Decimal  @db.Decimal(12, 2)
+  advancePaid        Decimal  @db.Decimal(12, 2) @default(0)
+  totalBillsSubmitted Decimal @db.Decimal(12, 2) @default(0)
+  totalInvoiced      Decimal  @db.Decimal(12, 2) @default(0)
+  status             String   @default("ACTIVE")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  employee      Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([poId, employeeId])
+  @@index([poId])
+  @@index([employeeId])
+}
+
+model TravelExpenseItem {
+  id            String   @id @default(uuid())
+  travelInvoiceId String
+  category      String
+  description   String
+  fromDate      DateTime
+  toDate        DateTime
+  receiptNumber String
+  quantity      Int
+  rate          Decimal  @db.Decimal(12, 2)
+  gstRate       Decimal  @db.Decimal(5, 2)
+  amount        Decimal  @db.Decimal(12, 2)
+
+  travelInvoice TravelInvoice @relation(fields: [travelInvoiceId], references: [id], onDelete: Cascade)
+}
+
+model IRNRecord {
+  id         String    @id @default(uuid())
+  invoiceId  String?   @unique
+  creditNoteId String? @unique
+  irnNumber  String
+  ackNumber  String?
+  ackDate    DateTime?
+  signedQr   String
+  status     IrnStatus @default(ACTIVE)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  invoice    Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  creditNote CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+}
+
+model InvoiceCompanySnapshot {
+  id          String   @id @default(uuid())
+  invoiceId   String   @unique
+  companyName String
+  legalName   String
+  address     String
+  state       String
+  country     String
+  pincode     String
+  pan         String
+  gstin       String
+  footerNote  String
+  gstRange    String
+  gstDivision String
+  gstCommissionerate String
+  invoiceCity String
+  invoiceStateCode String
+  invoicePhone String
+  invoiceEmail String
+  taxCalculationMode TaxCalculationMode
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model InvoiceSettings {
+  id                  String             @id @default(uuid())
+  gstRange            String
+  gstDivision         String
+  gstCommissionerate  String
+  defaultCgstRate     Decimal            @db.Decimal(5, 2)
+  defaultSgstRate     Decimal            @db.Decimal(5, 2)
+  defaultIgstRate     Decimal            @db.Decimal(5, 2)
+  taxCalculationMode  TaxCalculationMode
+  invoiceCity         String
+  invoiceStateCode    String
+  invoicePhone        String
+  invoiceEmail        String
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+}
+
+model ServiceType {
+  id          String   @id @default(uuid())
+  name        String
+  code        String?  @unique
+  hsnSac      String
+  defaultGst  Decimal  @db.Decimal(5, 2)
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  poItems POItem[]
+
+  @@index([name])
+  @@index([hsnSac])
+}
+
+model Account {
+  id                String   @id @default(uuid())
+  companyName       String
+  pan               String
+  gstNumber         String
+  isActive          Boolean  @default(true)
+  email             String?
+  phoneNumber       String?
+  contactPerson     String?
+  address           String
+  city              String
+  state             String
+  stateCode         String
+  pincode           String
+  gstJurisdiction   String
+  gstRange          String
+  gstDivision       String
+  gstCommissionerate String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  purchaseOrders PurchaseOrder[]
+  invoices       Invoice[]
+
+  @@index([companyName])
+  @@index([gstNumber])
+  @@index([pan])
+}
+
+model AuditLog {
+  id        String      @id @default(uuid())
+  entityType String
+  entityId  String
+  action    AuditAction
+  userId    String
+  timestamp DateTime    @default(now())
+  before    Json?
+  after     Json?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([timestamp])
+}

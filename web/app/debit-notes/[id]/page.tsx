@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { AppShell } from "../../../components/AppShell";
+import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
+import { useToast } from "../../../components/ToastProvider";
+import { FileText } from "lucide-react";
+import { formatCurrency } from "../../../lib/formatCurrency";
+
+const statusBadge = (status: string) => {
+  if (status === "ISSUED") return "badge badge-success";
+  if (status === "CANCELLED") return "badge badge-danger";
+  return "badge badge-muted";
+};
+
+export default function DebitNoteDetailPage() {
+  const params = useParams();
+  const id = params?.id as string;
+  const [note, setNote] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+
+  async function load() {
+    setLoading(true);
+    const data = await apiFetch<any>(`/debit-notes/${id}`);
+    setNote(data);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (id) load();
+  }, [id]);
+
+  async function onIssue() {
+    if (!confirm("Issue this debit note? This will generate IRN.")) return;
+    try {
+      setSaving(true);
+      const updated = await apiFetch(`/debit-notes/${id}/issue`, { method: "POST" });
+      setNote(updated);
+      toast.push("Debit note issued.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to issue debit note.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onCancel() {
+    if (!confirm("Cancel IRN for this debit note?")) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/debit-notes/${id}/cancel`, { method: "POST" });
+      await load();
+      toast.push("IRN cancelled.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to cancel IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openPdf() {
+    const token = getToken();
+    const url = `${API_BASE_URL}/debit-notes/${id}/pdf`;
+    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  if (loading || !note) {
+    return (
+      <AppShell>
+        <div className="section-card">Loading...</div>
+      </AppShell>
+    );
+  }
+
+  const isDraft = note.status === "DRAFT";
+  const canCancel = note.status === "ISSUED" && note.irn;
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="section-card space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="section-title">{note.debitNoteNumber}</h2>
+              <div className="text-sm text-textMuted">Invoice: {note.referenceInvoice?.invoiceNumber || "-"}</div>
+            </div>
+            <span className={statusBadge(note.status)}>{note.status}</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-sm text-textMuted">Created Date</div>
+              <div className="text-base">{note.createdAt?.slice(0, 10)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Invoice IRN</div>
+              <div className="text-base">{note.referenceInvoice?.irnRecord?.irnNumber || note.referenceInvoiceIrn || "-"}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Taxable Amount</div>
+              <div className="text-base">{formatCurrency(note.taxableAmount || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total</div>
+              <div className="text-base">{formatCurrency(note.total || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">CGST / SGST</div>
+              <div className="text-base">
+                {formatCurrency(note.cgst || 0)} / {formatCurrency(note.sgst || 0)}
+              </div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">IGST</div>
+              <div className="text-base">{formatCurrency(note.igst || 0)}</div>
+            </div>
+          </div>
+
+          {note.irn && (
+            <div className="section-card bg-bgSubtle">
+              <div className="text-sm text-textMuted">IRN Details</div>
+              <div className="grid grid-cols-2 gap-4 mt-2">
+                <div>
+                  <div className="text-sm text-textMuted">IRN</div>
+                  <div className="text-base break-all">{note.irn}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-textMuted">Signed QR</div>
+                  <div className="text-base break-all">{note.signedQr || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-textMuted">Ack No</div>
+                  <div className="text-base">{note.ackNo || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-textMuted">Ack Date</div>
+                  <div className="text-base">{note.ackDate?.slice(0, 10) || "-"}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-3">
+            <button className="btn-view" type="button" onClick={openPdf} disabled={note.status === "CANCELLED"}>
+              <FileText className="h-4 w-4" />
+              Download PDF
+            </button>
+            <button className="btn-save" type="button" onClick={onIssue} disabled={!isDraft || saving}>
+              {saving ? <div className="spinner" /> : null}
+              Issue
+            </button>
+            {canCancel && (
+              <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
+                {saving ? <div className="spinner" /> : null}
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

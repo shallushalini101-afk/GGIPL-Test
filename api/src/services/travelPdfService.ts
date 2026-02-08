@@ -1,0 +1,103 @@
+import { assembleTravelInvoicePrint } from "./travelInvoiceAssembler";
+import { renderDocumentPdf, type DocumentPdfDTO } from "./documentPdfRenderer";
+
+const defaultNotes = [
+  "All disputes subject to Bangalore Jurisdiction only.",
+  "Interest @ 24% per annum will be charged if not paid on due date.",
+];
+
+export async function generateTravelInvoicePdf(id: string) {
+  const dto = await assembleTravelInvoicePrint(id);
+
+  const cgstRate = dto.subtotal ? (dto.cgst / dto.subtotal) * 100 : 0;
+  const sgstRate = dto.subtotal ? (dto.sgst / dto.subtotal) * 100 : 0;
+
+  const doc: DocumentPdfDTO = {
+    title: "SERVICE INVOICE",
+    copyLabel: "ORIGINAL COPY",
+    subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
+    sectionTitle: "e-Service Invoice details",
+    company: {
+      name: dto.company.companyName,
+      legalName: dto.company.companyName,
+      address: dto.company.address,
+      city: dto.company.city,
+      pincode: dto.company.pincode,
+      state: dto.company.state,
+      gstin: dto.company.gstin,
+      pan: dto.company.pan,
+      gstRange: dto.company.gstRange,
+      gstDivision: dto.company.gstDivision,
+      gstCommissionerate: dto.company.gstCommissionerate,
+      phone: dto.company.phone,
+      email: dto.company.email,
+    },
+    documentInfoLeft: [
+      { label: "GSTIN No", value: dto.company.gstin },
+      { label: "PAN No", value: dto.company.pan },
+      { label: "Invoice No", value: dto.trNumber },
+      { label: "P.O. No", value: dto.poNumber },
+    ],
+    documentInfoRight: [
+      { label: "Date", value: dto.invoiceDate },
+      { label: "Range", value: dto.company.gstRange },
+      { label: "Division", value: dto.company.gstDivision },
+      { label: "Commissionerate", value: dto.company.gstCommissionerate },
+    ],
+    buyer: {
+      name: dto.account.companyName,
+      address: dto.account.address,
+      city: dto.account.city,
+      state: dto.account.state,
+      stateCode: dto.account.stateCode,
+      pincode: dto.account.pincode,
+      gstin: dto.account.gstNumber,
+    },
+    items: [
+      {
+        description: "Travel Service Location",
+        hsnSac: "998719",
+        quantity: 1,
+        unit: "NOS",
+        rate: dto.subtotal,
+        taxableAmount: dto.subtotal,
+        cgstRate,
+        sgstRate,
+        igstRate: 0,
+      },
+    ],
+    totals: [
+      { label: "Taxable Value", amount: Number(dto.subtotal || 0) },
+      { label: "CGST Total", amount: Number(dto.cgst || 0) },
+      { label: "SGST Total", amount: Number(dto.sgst || 0) },
+      { label: "Invoice Total", amount: Number(dto.total || 0), bold: true },
+    ],
+    irn: dto.irn
+      ? {
+          irnNumber: dto.irn.irnNumber,
+          signedQr: dto.irn.signedQr,
+          ackNumber: dto.irn.ackNo,
+          ackDate: dto.irn.ackDate,
+        }
+      : undefined,
+    notes: defaultNotes,
+    extraTables: [
+      {
+        title: `Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`,
+        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"],
+        columnWidths: [110, 200, 80, 90, 90],
+        rows: dto.items.map((it) => [
+          `${it.fromDate} - ${it.toDate}`,
+          it.description,
+          it.category,
+          it.receiptNumber,
+          Number(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        ]).concat([
+          ["", "", "", "Total Expenses", Number(dto.subtotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+        ]),
+      },
+    ],
+  };
+
+  return renderDocumentPdf(doc);
+}

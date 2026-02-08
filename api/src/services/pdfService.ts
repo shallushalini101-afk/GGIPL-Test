@@ -1,0 +1,245 @@
+import { assembleInvoicePrint } from "./invoiceAssembler";
+import { assembleCreditNotePrint } from "./creditNoteAssembler";
+import { assembleDebitNotePrint } from "./debitNoteAssembler";
+import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem } from "./documentPdfRenderer";
+
+const defaultNotes = [
+  "All disputes subject to Bangalore Jurisdiction only.",
+  "No claim for damage of goods will be considered unless made within 24 hours.",
+  "Interest @24% per annum will be charged if not paid on due date.",
+];
+
+function toItems(items: Array<{ description: string; quantity: number; rate: number; hsnSac: string; cgstRate: number; sgstRate: number; igstRate?: number; amount: number }>): DocumentPdfItem[] {
+  return items.map((item) => ({
+    description: item.description,
+    hsnSac: item.hsnSac,
+    quantity: Number(item.quantity || 0),
+    unit: "Nos",
+    rate: Number(item.rate || 0),
+    taxableAmount: Number(item.amount || 0),
+    cgstRate: Number(item.cgstRate || 0),
+    sgstRate: Number(item.sgstRate || 0),
+    igstRate: Number(item.igstRate || 0),
+  }));
+}
+
+export async function generateInvoicePdf(invoiceId: string) {
+  const dto = await assembleInvoicePrint(invoiceId);
+
+  const totals = [
+    { label: "Taxable Value", amount: Number(dto.subtotal || 0) },
+    { label: "CGST Total", amount: Number(dto.cgst || 0) },
+    { label: "SGST Total", amount: Number(dto.sgst || 0) },
+  ];
+  if (Number(dto.igst || 0) > 0) {
+    totals.push({ label: "IGST Total", amount: Number(dto.igst || 0) });
+  }
+  totals.push({ label: "Invoice Total", amount: Number(dto.total || 0), bold: true });
+
+  const doc: DocumentPdfDTO = {
+    title: "SERVICE INVOICE",
+    copyLabel: "ORIGINAL COPY",
+    subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
+    sectionTitle: "e-Service Invoice details",
+    company: {
+      name: dto.company.companyName,
+      legalName: dto.company.legalName,
+      address: dto.company.address,
+      city: dto.company.invoiceCity,
+      pincode: dto.company.pincode,
+      state: dto.company.state,
+      stateCode: dto.company.invoiceStateCode,
+      gstin: dto.company.gstin,
+      pan: dto.company.pan,
+      gstRange: dto.company.gstRange,
+      gstDivision: dto.company.gstDivision,
+      gstCommissionerate: dto.company.gstCommissionerate,
+      phone: dto.company.invoicePhone,
+      email: dto.company.invoiceEmail,
+    },
+    documentInfoLeft: [
+      { label: "GSTIN No", value: dto.company.gstin },
+      { label: "PAN No", value: dto.company.pan },
+      { label: "Invoice No", value: dto.invoiceNumber },
+      { label: "P.O. No", value: dto.poNumber },
+    ],
+    documentInfoRight: [
+      { label: "Range", value: dto.company.gstRange },
+      { label: "Division", value: dto.company.gstDivision },
+      { label: "Commissionerate", value: dto.company.gstCommissionerate },
+      { label: "Date", value: dto.invoiceDate },
+    ],
+    buyer: {
+      name: dto.account.companyName,
+      address: dto.account.address,
+      city: dto.account.city,
+      state: dto.account.state,
+      stateCode: dto.account.stateCode,
+      pincode: dto.account.pincode,
+      gstin: dto.account.gstNumber,
+    },
+    items: toItems(dto.items),
+    totals,
+    irn: dto.irn
+      ? {
+          irnNumber: dto.irn.irnNumber,
+          signedQr: dto.irn.signedQr,
+          ackNumber: dto.irn.ackNumber,
+          ackDate: dto.irn.ackDate,
+        }
+      : undefined,
+    notes: defaultNotes,
+  };
+
+  return renderDocumentPdf(doc);
+}
+
+export async function generateCreditNotePdf(creditNoteId: string) {
+  const dto = await assembleCreditNotePrint(creditNoteId);
+
+  const totals = [
+    { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
+    { label: "Adjusted Taxable", amount: Number(dto.adjustedTaxableAmount || 0) },
+    { label: "Remaining Taxable", amount: Number(dto.remainingTaxableAmount || 0) },
+    { label: "CGST", amount: Number(dto.cgst || 0) },
+    { label: "Adjusted CGST", amount: Number(dto.adjustedCgst || 0) },
+    { label: "Remaining CGST", amount: Number(dto.remainingCgst || 0) },
+    { label: "SGST", amount: Number(dto.sgst || 0) },
+    { label: "Adjusted SGST", amount: Number(dto.adjustedSgst || 0) },
+    { label: "Remaining SGST", amount: Number(dto.remainingSgst || 0) },
+    { label: "Credit Note Total", amount: Number(dto.total || 0), bold: true },
+  ];
+
+  const doc: DocumentPdfDTO = {
+    title: "CREDIT NOTE",
+    sectionTitle: "Credit Note details",
+    company: {
+      name: dto.company.companyName,
+      legalName: dto.company.legalName,
+      address: dto.company.address,
+      city: dto.company.invoiceCity,
+      pincode: dto.company.pincode,
+      state: dto.company.state,
+      stateCode: dto.company.invoiceStateCode,
+      gstin: dto.company.gstin,
+      pan: dto.company.pan,
+      gstRange: dto.company.gstRange,
+      gstDivision: dto.company.gstDivision,
+      gstCommissionerate: dto.company.gstCommissionerate,
+      phone: dto.company.invoicePhone,
+      email: dto.company.invoiceEmail,
+    },
+    documentInfoLeft: [
+      { label: "Credit Note No", value: dto.creditNoteNumber },
+      { label: "Date", value: dto.creditNoteDate },
+      { label: "Invoice No", value: dto.invoiceNumber },
+    ],
+    documentInfoRight: [
+      { label: "Invoice IRN", value: dto.invoiceIrn || "-" },
+      { label: "GSTIN", value: dto.company.gstin },
+      { label: "PAN", value: dto.company.pan },
+    ],
+    buyer: {
+      name: dto.account.companyName,
+      address: dto.account.address,
+      city: dto.account.city,
+      state: dto.account.state,
+      stateCode: dto.account.stateCode,
+      pincode: dto.account.pincode,
+      gstin: dto.account.gstNumber,
+    },
+    items: toItems(dto.items),
+    totals,
+    irn: dto.irn
+      ? {
+          irnNumber: dto.irn.irnNumber,
+          signedQr: dto.irn.signedQr,
+          ackNumber: dto.irn.ackNumber,
+          ackDate: dto.irn.ackDate,
+        }
+      : undefined,
+    notes: defaultNotes,
+    reason: dto.reason,
+  };
+
+  return renderDocumentPdf(doc);
+}
+
+export async function generateDebitNotePdf(debitNoteId: string) {
+  const dto = await assembleDebitNotePrint(debitNoteId);
+
+  const totals = [
+    { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
+    { label: "CGST", amount: Number(dto.cgst || 0) },
+    { label: "SGST", amount: Number(dto.sgst || 0) },
+  ];
+  if (Number(dto.igst || 0) > 0) {
+    totals.push({ label: "IGST", amount: Number(dto.igst || 0) });
+  }
+  totals.push({ label: "Debit Note Total", amount: Number(dto.total || 0), bold: true });
+
+  const doc: DocumentPdfDTO = {
+    title: "DEBIT NOTE",
+    sectionTitle: "Debit Note details",
+    company: {
+      name: dto.company.companyName,
+      legalName: dto.company.legalName,
+      address: dto.company.address,
+      city: dto.company.invoiceCity,
+      pincode: dto.company.pincode,
+      state: dto.company.state,
+      stateCode: dto.company.invoiceStateCode,
+      gstin: dto.company.gstin,
+      pan: dto.company.pan,
+      gstRange: dto.company.gstRange,
+      gstDivision: dto.company.gstDivision,
+      gstCommissionerate: dto.company.gstCommissionerate,
+      phone: dto.company.invoicePhone,
+      email: dto.company.invoiceEmail,
+    },
+    documentInfoLeft: [
+      { label: "Debit Note No", value: dto.debitNoteNumber },
+      { label: "Date", value: dto.debitNoteDate },
+      { label: "Invoice No", value: dto.referenceInvoiceNumber },
+    ],
+    documentInfoRight: [
+      { label: "Invoice IRN", value: dto.referenceInvoiceIrn || "-" },
+      { label: "GSTIN", value: dto.company.gstin },
+      { label: "PAN", value: dto.company.pan },
+    ],
+    buyer: {
+      name: dto.account.companyName,
+      address: dto.account.address,
+      city: dto.account.city,
+      state: dto.account.state,
+      stateCode: dto.account.stateCode,
+      pincode: dto.account.pincode,
+      gstin: dto.account.gstNumber,
+    },
+    items: [
+      {
+        description: "Debit Note Adjustment",
+        hsnSac: "-",
+        quantity: 1,
+        unit: "Nos",
+        rate: Number(dto.taxableAmount || 0),
+        taxableAmount: Number(dto.taxableAmount || 0),
+        cgstRate: Number(dto.taxableAmount || 0) > 0 ? Number(dto.cgst || 0) / Number(dto.taxableAmount) * 100 : 0,
+        sgstRate: Number(dto.taxableAmount || 0) > 0 ? Number(dto.sgst || 0) / Number(dto.taxableAmount) * 100 : 0,
+        igstRate: Number(dto.taxableAmount || 0) > 0 ? Number(dto.igst || 0) / Number(dto.taxableAmount) * 100 : 0,
+      },
+    ],
+    totals,
+    irn: dto.irn
+      ? {
+          irnNumber: dto.irn.irnNumber,
+          signedQr: dto.irn.signedQr,
+          ackNumber: dto.irn.ackNumber,
+          ackDate: dto.irn.ackDate,
+        }
+      : undefined,
+    notes: defaultNotes,
+  };
+
+  return renderDocumentPdf(doc);
+}

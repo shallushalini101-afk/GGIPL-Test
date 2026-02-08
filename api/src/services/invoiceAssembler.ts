@@ -1,0 +1,138 @@
+import { prisma } from "../config/prisma";
+
+export type InvoicePrintDTO = {
+  invoiceNumber: string;
+  invoiceDate: string;
+  subtotal: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  total: number;
+  employeeName: string;
+  poNumber: string;
+  items: Array<{
+    description: string;
+    quantity: number;
+    rate: number;
+    hsnSac: string;
+    cgstRate: number;
+    sgstRate: number;
+    igstRate: number;
+    amount: number;
+  }>;
+  company: {
+    companyName: string;
+    legalName: string;
+    address: string;
+    state: string;
+    country: string;
+    pincode: string;
+    pan: string;
+    gstin: string;
+    footerNote: string;
+    gstRange: string;
+    gstDivision: string;
+    gstCommissionerate: string;
+    invoiceCity: string;
+    invoiceStateCode: string;
+    invoicePhone: string;
+    invoiceEmail: string;
+    taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
+  };
+  account: {
+    companyName: string;
+    address: string;
+    city: string;
+    state: string;
+    stateCode: string;
+    pincode: string;
+    gstNumber: string;
+    pan: string;
+    email?: string | null;
+    phoneNumber?: string | null;
+  };
+  irn?: {
+    irnNumber: string;
+    signedQr: string;
+    ackNumber?: string;
+    ackDate?: string;
+  };
+};
+
+export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePrintDTO> {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: {
+      items: true,
+      employee: true,
+      purchaseOrder: true,
+      irnRecord: true,
+      companySnapshot: true,
+      account: true,
+    },
+  });
+
+  if (!invoice) throw new Error("Invoice not found");
+  if (!invoice.companySnapshot) throw new Error("Invoice company snapshot missing");
+
+  return {
+    invoiceNumber: invoice.invoiceNumber,
+    invoiceDate: invoice.invoiceDate.toISOString().slice(0, 10),
+    subtotal: Number(invoice.subtotal),
+    cgst: Number(invoice.cgst),
+    sgst: Number(invoice.sgst),
+    igst: Number(invoice.igst),
+    total: Number(invoice.total),
+    employeeName: invoice.employee.name,
+    poNumber: invoice.purchaseOrder.poNumber,
+    items: invoice.items.map((item) => ({
+      description: item.description,
+      quantity: item.quantity,
+      rate: Number(item.rate),
+      hsnSac: item.hsnSac,
+      cgstRate: Number(item.cgstRate),
+      sgstRate: Number(item.sgstRate),
+      igstRate: Number(item.igstRate),
+      amount: Number(item.amount),
+    })),
+    company: {
+      companyName: invoice.companySnapshot.companyName,
+      legalName: invoice.companySnapshot.legalName,
+      address: invoice.companySnapshot.address,
+      state: invoice.companySnapshot.state,
+      country: invoice.companySnapshot.country,
+      pincode: invoice.companySnapshot.pincode,
+      pan: invoice.companySnapshot.pan,
+      gstin: invoice.companySnapshot.gstin,
+      footerNote: invoice.companySnapshot.footerNote,
+      gstRange: invoice.companySnapshot.gstRange,
+      gstDivision: invoice.companySnapshot.gstDivision,
+      gstCommissionerate: invoice.companySnapshot.gstCommissionerate,
+      invoiceCity: invoice.companySnapshot.invoiceCity,
+      invoiceStateCode: invoice.companySnapshot.invoiceStateCode,
+      invoicePhone: invoice.companySnapshot.invoicePhone,
+      invoiceEmail: invoice.companySnapshot.invoiceEmail,
+      taxCalculationMode: invoice.companySnapshot.taxCalculationMode,
+    },
+    account: {
+      companyName: invoice.account.companyName,
+      address: invoice.account.address,
+      city: invoice.account.city,
+      state: invoice.account.state,
+      stateCode: invoice.account.stateCode,
+      pincode: invoice.account.pincode,
+      gstNumber: invoice.account.gstNumber,
+      pan: invoice.account.pan,
+      email: invoice.account.email,
+      phoneNumber: invoice.account.phoneNumber,
+    },
+    irn: invoice.irnRecord
+      ? {
+          irnNumber: invoice.irnRecord.irnNumber,
+          signedQr: invoice.irnRecord.signedQr,
+          ackNumber: invoice.irnRecord.ackNumber || undefined,
+          ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
+        }
+      : undefined,
+  };
+}

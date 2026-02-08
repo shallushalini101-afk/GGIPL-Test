@@ -1,0 +1,16 @@
+# API ignores
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+.env*
+!.env.example
+*.log
+prisma/dev.db
+prisma/*.db
+coverage/
+.DS_Store
+*.local
+*.pem
+*.key

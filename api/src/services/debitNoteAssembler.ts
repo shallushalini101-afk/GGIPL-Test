@@ -1,0 +1,121 @@
+import { prisma } from "../config/prisma";
+
+export type DebitNotePrintDTO = {
+  debitNoteNumber: string;
+  debitNoteDate: string;
+  taxableAmount: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  total: number;
+  referenceInvoiceNumber: string;
+  referenceInvoiceIrn?: string;
+  company: {
+    companyName: string;
+    legalName: string;
+    address: string;
+    state: string;
+    country: string;
+    pincode: string;
+    pan: string;
+    gstin: string;
+    footerNote: string;
+    gstRange: string;
+    gstDivision: string;
+    gstCommissionerate: string;
+    invoiceCity: string;
+    invoiceStateCode: string;
+    invoicePhone: string;
+    invoiceEmail: string;
+    taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
+  };
+  account: {
+    companyName: string;
+    address: string;
+    city: string;
+    state: string;
+    stateCode: string;
+    pincode: string;
+    gstNumber: string;
+    pan: string;
+    email?: string | null;
+    phoneNumber?: string | null;
+  };
+  irn?: {
+    irnNumber: string;
+    signedQr: string;
+    ackNumber?: string;
+    ackDate?: string;
+  };
+};
+
+export async function assembleDebitNotePrint(debitNoteId: string): Promise<DebitNotePrintDTO> {
+  const note = await prisma.debitNote.findUnique({
+    where: { id: debitNoteId },
+    include: {
+      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true } },
+    },
+  });
+  if (!note) throw new Error("Debit note not found");
+
+  const referenceInvoice = note.referenceInvoice;
+  if (!referenceInvoice?.companySnapshot) throw new Error("Invoice company snapshot missing");
+  if (!referenceInvoice?.account) throw new Error("Invoice account missing");
+
+  const total =
+    Number(note.taxableAmount || 0) +
+    Number(note.cgst || 0) +
+    Number(note.sgst || 0) +
+    Number(note.igst || 0);
+
+  return {
+    debitNoteNumber: note.debitNoteNumber,
+    debitNoteDate: note.createdAt.toISOString().slice(0, 10),
+    taxableAmount: Number(note.taxableAmount || 0),
+    cgst: Number(note.cgst || 0),
+    sgst: Number(note.sgst || 0),
+    igst: Number(note.igst || 0),
+    total: Number(total.toFixed(2)),
+    referenceInvoiceNumber: referenceInvoice.invoiceNumber,
+    referenceInvoiceIrn: note.referenceInvoiceIrn || referenceInvoice.irnRecord?.irnNumber,
+    company: {
+      companyName: referenceInvoice.companySnapshot.companyName,
+      legalName: referenceInvoice.companySnapshot.legalName,
+      address: referenceInvoice.companySnapshot.address,
+      state: referenceInvoice.companySnapshot.state,
+      country: referenceInvoice.companySnapshot.country,
+      pincode: referenceInvoice.companySnapshot.pincode,
+      pan: referenceInvoice.companySnapshot.pan,
+      gstin: referenceInvoice.companySnapshot.gstin,
+      footerNote: referenceInvoice.companySnapshot.footerNote,
+      gstRange: referenceInvoice.companySnapshot.gstRange,
+      gstDivision: referenceInvoice.companySnapshot.gstDivision,
+      gstCommissionerate: referenceInvoice.companySnapshot.gstCommissionerate,
+      invoiceCity: referenceInvoice.companySnapshot.invoiceCity,
+      invoiceStateCode: referenceInvoice.companySnapshot.invoiceStateCode,
+      invoicePhone: referenceInvoice.companySnapshot.invoicePhone,
+      invoiceEmail: referenceInvoice.companySnapshot.invoiceEmail,
+      taxCalculationMode: referenceInvoice.companySnapshot.taxCalculationMode,
+    },
+    account: {
+      companyName: referenceInvoice.account.companyName,
+      address: referenceInvoice.account.address,
+      city: referenceInvoice.account.city,
+      state: referenceInvoice.account.state,
+      stateCode: referenceInvoice.account.stateCode,
+      pincode: referenceInvoice.account.pincode,
+      gstNumber: referenceInvoice.account.gstNumber,
+      pan: referenceInvoice.account.pan,
+      email: referenceInvoice.account.email,
+      phoneNumber: referenceInvoice.account.phoneNumber,
+    },
+    irn: note.irn
+      ? {
+          irnNumber: note.irn,
+          signedQr: note.signedQr || note.irn,
+          ackNumber: note.ackNo || undefined,
+          ackDate: note.ackDate ? note.ackDate.toISOString().slice(0, 10) : undefined,
+        }
+      : undefined,
+  };
+}
