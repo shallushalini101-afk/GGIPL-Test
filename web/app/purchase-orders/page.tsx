@@ -7,10 +7,37 @@ import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, ClipboardList, CalendarDays, Users as UsersIcon, BadgeCheck, Edit2, Trash2 } from "lucide-react";
+import { Plus, ClipboardList, CalendarDays, Users as UsersIcon, BadgeCheck, Edit2, Trash2, CheckCircle, FileText, RotateCcw, Clock } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
+import { IconButton } from "../../components/ui/IconButton";
+
+const renderPOIndicators = (po: any) => {
+  const hasFlags = Boolean(po.isAmended || po.hasTravelAdvance);
+  if (!hasFlags) {
+    return <span className="text-textMuted text-xs">-</span>;
+  }
+  return (
+    <div className="flex flex-wrap gap-1">
+      {po.isAmended && <span className="badge badge-warning">Amended</span>}
+      {po.hasTravelAdvance && <span className="badge badge-info">Advance</span>}
+    </div>
+  );
+};
+
+const renderServiceType = (po: any) => {
+  const type = String(po.serviceType || "SERVICES").toUpperCase();
+  const label =
+    type === "TRAVEL" ? "Travel" :
+    type === "GOODS" ? "Goods" :
+    "Services";
+  const cls =
+    type === "TRAVEL" ? "badge badge-info" :
+    type === "GOODS" ? "badge badge-warning" :
+    "badge badge-muted";
+  return <span className={cls}>{label}</span>;
+};
 
 export default function PurchaseOrdersPage() {
   const [pos, setPos] = useState<any[]>([]);
@@ -29,12 +56,20 @@ export default function PurchaseOrdersPage() {
     gstRate: 0,
   });
   const [message, setMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [metadataOnly, setMetadataOnly] = useState(false);
+  const [showAmendmentModal, setShowAmendmentModal] = useState(false);
+  const [amendTarget, setAmendTarget] = useState<any>(null);
+  const [amendmentStartDate, setAmendmentStartDate] = useState("");
+  const [newAmount, setNewAmount] = useState<number | "">("");
+  const [reason, setReason] = useState("");
+  const [amendLoading, setAmendLoading] = useState(false);
+  const [amendError, setAmendError] = useState<string | null>(null);
   const toast = useToast();
 
   const formatDate = (value?: string) => {
@@ -43,6 +78,12 @@ export default function PurchaseOrdersPage() {
     if (Number.isNaN(date.getTime())) return "-";
     return date.toLocaleDateString("en-GB");
   };
+  const canAmendPO = (po: any) =>
+    po?.serviceType === "TRAVEL" &&
+    ["APPROVED"].includes(po?.status);
+  const canCreateInvoice = (po: any) =>
+    ["APPROVED", "PARTIALLY_INVOICED", "AMENDED_ACTIVE"].includes(po?.status) &&
+    po?.status !== "SUPERSEDED";
 
   async function load() {
     setLoading(true);
@@ -72,6 +113,7 @@ export default function PurchaseOrdersPage() {
 
   async function onCreate(close: () => void) {
     setMessage(null);
+    setFieldErrors({});
     try {
       if (!metadataOnly && (!form.employeeIds || form.employeeIds.length === 0)) {
         toast.push("Please select at least one employee.", "error");
@@ -83,16 +125,16 @@ export default function PurchaseOrdersPage() {
           ? {
               poNumber: form.poNumber,
               poDate: form.poDate,
-              startDate: form.startDate,
-              endDate: form.endDate,
+              validFrom: form.validFrom,
+              validTo: form.validTo,
               isActive: form.isActive,
             }
           : form;
-        await apiFetch(`/purchase-orders/${editingId}`, { method: "PUT", body: JSON.stringify(payload) });
-        toast.push("Purchase order updated.", "success");
+      await apiFetch(`/purchase-orders/${editingId}`, { method: "PUT", body: JSON.stringify(payload) });
+      toast.push("Purchase order updated.", "success");
       } else {
-        await apiFetch("/purchase-orders", { method: "POST", body: JSON.stringify(form) });
-        toast.push("Purchase order created.", "success");
+      await apiFetch("/purchase-orders", { method: "POST", body: JSON.stringify(form) });
+      toast.push("Purchase order created.", "success");
       }
       setForm({ items: [], employeeIds: [], serviceType: "SERVICES", billingType: "ONE_TIME" });
       setEditingId(null);
@@ -101,6 +143,15 @@ export default function PurchaseOrdersPage() {
       close();
       setPanelOpen(false);
     } catch (err: any) {
+      if (err?.status === 400 && Array.isArray(err.errors)) {
+        const next: Record<string, string> = {};
+        err.errors.forEach((e: any) => {
+          if (e?.field && !next[e.field]) next[e.field] = e.message;
+        });
+        setFieldErrors(next);
+        setMessage(null);
+        return;
+      }
       setMessage(err.message);
       toast.push(err.message || "Failed to create PO.", "error");
     } finally {
@@ -119,17 +170,81 @@ export default function PurchaseOrdersPage() {
     }
   }
 
+  async function approvePo(poId: string) {
+    try {
+      await apiFetch(`/purchase-orders/${poId}/approve`, { method: "POST" });
+      setPos((prev) => prev.map((po) => (po.id === poId ? { ...po, status: "APPROVED" } : po)));
+      toast.push("PO Approved", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to approve PO", "error");
+    }
+  }
+
+  async function submitAmendment() {
+    setAmendError(null);
+    if (!amendTarget) return;
+    const today = new Date();
+    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const start = new Date(amendmentStartDate);
+    if (!amendmentStartDate || Number.isNaN(start.getTime())) {
+      setAmendError("Amendment start date is required.");
+      return;
+    }
+    const startDateOnly = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    if (startDateOnly < todayDate) {
+      setAmendError("Amendment start date cannot be in the past.");
+      return;
+    }
+    if (newAmount === "" || Number(newAmount) <= 0) {
+      setAmendError("New approved amount must be greater than 0.");
+      return;
+    }
+    if (!reason.trim()) {
+      setAmendError("Reason is required.");
+      return;
+    }
+    try {
+      setAmendLoading(true);
+      const result = await apiFetch<any>(`/purchase-orders/${amendTarget.id}/amend`, {
+        method: "POST",
+        body: JSON.stringify({
+          amendmentStartDate,
+          newApprovedAmount: Number(newAmount),
+          reason: reason.trim(),
+        }),
+      });
+      const newPoId = result?.amended?.id;
+      if (newPoId) {
+        setShowAmendmentModal(false);
+        setAmendTarget(null);
+        window.location.href = `/purchase-orders/${newPoId}`;
+        return;
+      }
+      setAmendError("Amendment created, but new PO could not be opened.");
+    } catch (err: any) {
+      setAmendError(err.message || "Failed to create amendment.");
+    } finally {
+      setAmendLoading(false);
+    }
+  }
+
   function startEdit(po: any) {
+    if (po.status === "SUPERSEDED") {
+      toast.push("Superseded POs cannot be edited.", "error");
+      return;
+    }
     setEditingId(po.id);
     setPanelOpen(true);
+    setFieldErrors({});
     setMetadataOnly(Boolean(po.immutableAt) || po.status !== "DRAFT");
     setForm({
       poNumber: po.poNumber,
       accountId: po.accountId,
       employeeIds: (po.employees || []).map((pe: any) => pe.employeeId),
       poDate: po.poDate?.slice(0, 10),
-      startDate: po.startDate?.slice(0, 10),
-      endDate: po.endDate?.slice(0, 10),
+      validFrom: po.validFrom?.slice(0, 10),
+      validTo: po.validTo?.slice(0, 10),
+      totalAmount: Number(po.totalAmount || 0),
       status: po.status,
       serviceType: po.serviceType || "SERVICES",
       billingType: po.billingType || "ONE_TIME",
@@ -163,6 +278,7 @@ export default function PurchaseOrdersPage() {
                 <div>
                   <label className="text-sm text-textMuted">PO Number</label>
                   <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+                  {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Account</label>
@@ -172,6 +288,7 @@ export default function PurchaseOrdersPage() {
                       <option key={a.id} value={a.id}>{a.companyName}</option>
                     ))}
                   </select>
+                  {fieldErrors.accountId && <div className="form-error mt-1">{fieldErrors.accountId}</div>}
                 </div>
                 <div className="col-span-2">
                   <label className="text-sm text-textMuted">Employees</label>
@@ -226,28 +343,33 @@ export default function PurchaseOrdersPage() {
                       })}
                     </div>
                   )}
+                  {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">PO Date</label>
                   <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                  {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Start Date</label>
-                  <input className="input mt-2" type="date" value={form.startDate || ""} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+                  <input className="input mt-2" type="date" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
+                  {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">End Date</label>
-                  <input className="input mt-2" type="date" value={form.endDate || ""} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+                  <input className="input mt-2" type="date" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+                  {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
                 </div>
                 <div>
-                  <label className="text-sm text-textMuted">Status</label>
-                  <select className="input mt-2" disabled={metadataOnly} value={form.status || "DRAFT"} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="SUBMITTED">SUBMITTED</option>
-                    <option value="APPROVED">APPROVED</option>
-                    <option value="ACTIVE">ACTIVE</option>
-                    <option value="CLOSED">CLOSED</option>
-                  </select>
+                  <label className="text-sm text-textMuted">Total Amount</label>
+                  <input
+                    className="input mt-2"
+                    type="number"
+                    disabled={metadataOnly}
+                    value={form.totalAmount ?? ""}
+                    onChange={(e) => setForm({ ...form, totalAmount: Number(e.target.value) })}
+                  />
+                  {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Service Type</label>
@@ -256,6 +378,7 @@ export default function PurchaseOrdersPage() {
                     <option value="SERVICES">SERVICES</option>
                     <option value="TRAVEL">TRAVEL</option>
                   </select>
+                  {fieldErrors.serviceType && <div className="form-error mt-1">{fieldErrors.serviceType}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Billing Type</label>
@@ -269,6 +392,7 @@ export default function PurchaseOrdersPage() {
                     <option value="MONTHLY_FEE">Monthly Fee</option>
                     <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
                   </select>
+                  {fieldErrors.billingType && <div className="form-error mt-1">{fieldErrors.billingType}</div>}
                 </div>
                 {form.billingType === "REIMBURSEMENT_LIMIT" && (
                   <div>
@@ -281,6 +405,7 @@ export default function PurchaseOrdersPage() {
                       value={form.reimbursementLimit ?? ""}
                       onChange={(e) => setForm({ ...form, reimbursementLimit: Number(e.target.value) })}
                     />
+                    {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
                   </div>
                 )}
                 <label className="flex items-center gap-2 text-sm text-textMuted">
@@ -387,8 +512,18 @@ export default function PurchaseOrdersPage() {
                       {highlight(po.poNumber, search)}
                     </button>
                     <span className="cell-subtle">{po.account?.companyName || "-"}</span>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {renderServiceType(po)}
+                    </div>
                   </div>
                 ),
+                className: "align-top",
+              },
+              {
+                key: "flags",
+                header: "Flags",
+                render: (po) => renderPOIndicators(po),
+                className: "align-top",
               },
               {
                 key: "employee",
@@ -399,13 +534,20 @@ export default function PurchaseOrdersPage() {
                   </span>
                 ),
                 render: (po) => (
-                  <div className="cell-stack">
-                    <span className="cell-title">
-                      {highlight((po.employees || []).map((pe: any) => pe.employee?.name).join(", "), search)}
-                    </span>
-                    <span className="cell-subtle">{(po.employees || []).length} selected</span>
+                  <div className="space-y-0.5">
+                    {(po.employees || []).length === 0 ? (
+                      <div className="text-xs text-textMuted">-</div>
+                    ) : (
+                      (po.employees || []).map((pe: any) => (
+                        <div key={pe.employeeId} className="text-xs leading-tight">
+                          {highlight(pe.employee?.name || "-", search)}
+                        </div>
+                      ))
+                    )}
+                    <div className="text-[11px] text-textMuted">{(po.employees || []).length} selected</div>
                   </div>
                 ),
+                className: "align-top",
               },
               {
                 key: "date",
@@ -420,6 +562,7 @@ export default function PurchaseOrdersPage() {
                     <span className="cell-title">{po.poDate?.slice(0, 10) || "-"}</span>
                   </div>
                 ),
+                className: "align-top",
               },
               {
                 key: "servicePeriod",
@@ -427,10 +570,11 @@ export default function PurchaseOrdersPage() {
                 render: (po) => (
                   <div className="cell-stack">
                     <span className="cell-title">
-                      {formatDate(po.startDate)} – {formatDate(po.endDate)}
+                      {formatDate(po.validFrom)} – {formatDate(po.validTo)}
                     </span>
                   </div>
                 ),
+                className: "align-top",
               },
               {
                 key: "amounts",
@@ -441,7 +585,7 @@ export default function PurchaseOrdersPage() {
                     <div className="text-xs text-textMuted">Invoiced: {formatCurrency(po.invoicedAmount || 0)}</div>
                   </div>
                 ),
-                className: "amount-cell",
+                className: "amount-cell align-top",
               },
               {
                 key: "balance",
@@ -452,7 +596,7 @@ export default function PurchaseOrdersPage() {
                     <span className="cell-subtle">Invoiced: {formatCurrency(po.invoicedAmount || 0)}</span>
                   </div>
                 ),
-                className: "amount-cell",
+                className: "amount-cell align-top",
               },
               {
                 key: "status",
@@ -463,44 +607,90 @@ export default function PurchaseOrdersPage() {
                   </span>
                 ),
                 render: (po) => (
-                  <span className={`badge ${po.status === "CLOSED" ? "badge-muted" : "badge-success"}`}>
+                  <span
+                    className={`badge ${
+                      po.status === "SUPERSEDED"
+                        ? "badge-danger"
+                        : po.status === "FULLY_INVOICED"
+                        ? "badge-muted"
+                        : "badge-success"
+                    }`}
+                  >
                     {po.status || "DRAFT"}
                   </span>
                 ),
-              },
-              {
-                key: "billingType",
-                header: "Billing Type",
-                render: (po) => (
-                  <div className="cell-stack">
-                    <span className="cell-title">{po.billingType || "-"}</span>
-                    {po.billingType === "REIMBURSEMENT_LIMIT" && (
-                      <span className="cell-subtle">Limit: {formatCurrency(po.reimbursementLimit || 0)}</span>
-                    )}
-                  </div>
-                ),
+                className: "align-top",
               },
               {
                 key: "actions",
                 header: "Actions",
                 render: (po) => (
-                  <div className="flex gap-2">
-                    <button className="btn-edit" type="button" onClick={() => startEdit(po)}>
-                      <Edit2 className="h-4 w-4" />
-                      Edit
-                    </button>
-                    <button
-                      className="btn-delete"
-                      type="button"
+                  <div className="table-actions">
+                    <IconButton
+                      icon={<CheckCircle className="h-4 w-4" />}
+                      tooltip={po.status === "DRAFT" ? "Approve PO" : "Only DRAFT POs can be approved"}
+                      onClick={() => approvePo(po.id)}
+                      disabled={po.status !== "DRAFT"}
+                      ariaLabel="Approve PO"
+                    />
+                    <IconButton
+                      icon={<RotateCcw className="h-4 w-4" />}
+                      tooltip={
+                        canAmendPO(po)
+                          ? "Create Amendment"
+                          : "Only APPROVED Travel POs can be amended"
+                      }
+                      onClick={() => {
+                        if (!canAmendPO(po)) return;
+                        setAmendTarget(po);
+                        setAmendmentStartDate("");
+                        setNewAmount("");
+                        setReason("");
+                        setAmendError(null);
+                        setShowAmendmentModal(true);
+                      }}
+                      disabled={!canAmendPO(po)}
+                      ariaLabel="Create Amendment"
+                    />
+                    <IconButton
+                      icon={<FileText className="h-4 w-4" />}
+                      tooltip={
+                        canCreateInvoice(po)
+                          ? "Create Invoice"
+                          : "Only approved POs can be invoiced"
+                      }
+                      onClick={() => {
+                        if (!canCreateInvoice(po)) return;
+                        window.location.href = `/invoices?poId=${po.id}`;
+                      }}
+                      disabled={!canCreateInvoice(po)}
+                      ariaLabel="Create Invoice"
+                    />
+                    <IconButton
+                      icon={<Clock className="h-4 w-4" />}
+                      tooltip="History"
+                      onClick={() => {
+                        window.location.href = `/purchase-orders/${po.id}#amendments`;
+                      }}
+                      ariaLabel="History"
+                    />
+                    <IconButton
+                      icon={<Edit2 className="h-4 w-4" />}
+                      tooltip={po.status === "SUPERSEDED" ? "Superseded POs cannot be edited" : "Edit PO"}
+                      onClick={() => startEdit(po)}
+                      disabled={po.status === "SUPERSEDED"}
+                      ariaLabel="Edit PO"
+                    />
+                    <IconButton
+                      icon={<Trash2 className="h-4 w-4" />}
+                      tooltip={po.status === "DRAFT" ? "Delete PO" : "Submitted POs cannot be deleted"}
                       onClick={() => onDelete(po.id)}
                       disabled={po.status !== "DRAFT"}
-                      title={po.status === "DRAFT" ? "" : "Submitted documents cannot be deleted. Cancel if required."}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Delete
-                    </button>
+                      ariaLabel="Delete PO"
+                    />
                   </div>
                 ),
+                className: "align-top",
               },
             ]}
             data={pos.filter((po) => {
@@ -515,6 +705,64 @@ export default function PurchaseOrdersPage() {
           />
         </div>
       </div>
+      {showAmendmentModal && amendTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+            <div className="text-lg font-semibold">Create Amendment</div>
+            <div className="mt-2 text-sm text-textMuted">
+              {amendTarget.poNumber} - {amendTarget.account?.companyName || "-"}
+            </div>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="text-sm text-textMuted">Amendment Start Date</label>
+                <input
+                  className="input mt-2"
+                  type="date"
+                  value={amendmentStartDate}
+                  onChange={(e) => setAmendmentStartDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">New Approved Amount</label>
+                <input
+                  className="input mt-2"
+                  type="number"
+                  value={newAmount}
+                  onChange={(e) => setNewAmount(e.target.value === "" ? "" : Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Reason</label>
+                <textarea
+                  className="input mt-2 h-24"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </div>
+              {amendError && <div className="form-error">{amendError}</div>}
+            </div>
+            <div className="mt-6 flex gap-3">
+              <button className="btn-icon" type="button" onClick={submitAmendment} disabled={amendLoading}>
+                {amendLoading ? <div className="spinner" /> : null}
+                <span>{amendLoading ? "Submitting..." : "Submit Amendment"}</span>
+              </button>
+              <button
+                className="btn-ghost"
+                type="button"
+                onClick={() => {
+                  setShowAmendmentModal(false);
+                  setAmendTarget(null);
+                  setAmendError(null);
+                }}
+                disabled={amendLoading}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
+

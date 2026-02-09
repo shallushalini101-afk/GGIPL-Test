@@ -5,8 +5,9 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { FileText } from "lucide-react";
+import { Download, Send, XCircle } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
+import { IconButton } from "../../../components/ui/IconButton";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -137,20 +138,29 @@ export default function TravelInvoiceDetailPage() {
             </div>
           )}
 
-          <div className="flex gap-3">
-            <button className="btn-view" type="button" onClick={openPdf} disabled={invoice.status === "CANCELLED"}>
-              <FileText className="h-4 w-4" />
-              Download PDF
-            </button>
-            <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
-              {saving ? <div className="spinner" /> : null}
-              Issue
-            </button>
+          <div className="table-actions">
+            <IconButton
+              icon={<Download className="h-4 w-4" />}
+              tooltip={invoice.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+              onClick={openPdf}
+              disabled={invoice.status === "CANCELLED"}
+              ariaLabel="Download PDF"
+            />
+            <IconButton
+              icon={<Send className="h-4 w-4" />}
+              tooltip={canIssue ? "Issue Travel Invoice" : "Only draft invoices can be issued"}
+              onClick={onIssue}
+              disabled={!canIssue || saving}
+              ariaLabel="Issue Travel Invoice"
+            />
             {canCancel && (
-              <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                Cancel
-              </button>
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                disabled={saving}
+                ariaLabel="Cancel IRN"
+              />
             )}
           </div>
         </div>

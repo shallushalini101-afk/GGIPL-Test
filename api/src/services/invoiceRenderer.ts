@@ -241,6 +241,7 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
 
   y += totalsHeight + 10;
 
+  // Amount in words (placed immediately after billing summary, before terms)
   doc.fontSize(9).font("Helvetica");
   doc.text(`Tax Payable (In Words): ${dummyText(grandTotal)}`, left, y);
   y += 14;

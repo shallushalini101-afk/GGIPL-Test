@@ -15,10 +15,11 @@ enum UserRole {
 
 enum POStatus {
   DRAFT
-  SUBMITTED
   APPROVED
-  ACTIVE
-  CLOSED
+  PARTIALLY_INVOICED
+  FULLY_INVOICED
+  SUPERSEDED
+  AMENDED_ACTIVE
 }
 
 enum POServiceType {
@@ -56,6 +57,11 @@ enum TravelInvoiceStatus {
   DRAFT
   ISSUED
   CANCELLED
+}
+
+enum TravelAdvanceStatus {
+  OPEN
+  CLOSED
 }
 
 enum AuditAction {
@@ -141,6 +147,7 @@ model Employee {
   invoices       Invoice[]
   travelInvoices TravelInvoice[]
   travelRecords  TravelRecord[]
+  travelAdvances TravelAdvance[]
 }
 
 model PurchaseOrder {
@@ -148,16 +155,21 @@ model PurchaseOrder {
   poNumber   String   @unique
   accountId  String
   poDate     DateTime
-  startDate  DateTime
-  endDate    DateTime
-  validTill  DateTime
+  validFrom  DateTime
+  validTo    DateTime
+  totalAmount Decimal @db.Decimal(12, 2)
   status     POStatus @default(DRAFT)
   serviceType POServiceType @default(SERVICES)
   billingType POBillingType @default(ONE_TIME)
   reimbursementLimit Decimal? @db.Decimal(12, 2)
   isActive   Boolean  @default(true)
+  parentPoId String?
+  supersededByPoId String?
+  cancellationReason String?
+  cancellationEffectiveAt DateTime?
   immutableAt DateTime?
   immutableReason String?
+  approvedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -167,9 +179,16 @@ model PurchaseOrder {
   invoices   Invoice[]
   travelInvoices TravelInvoice[]
   travelRecords  TravelRecord[]
+  travelAdvances TravelAdvance[]
+  parentPo   PurchaseOrder? @relation("POAmendment", fields: [parentPoId], references: [id])
+  amendments PurchaseOrder[] @relation("POAmendment")
+  supersededBy PurchaseOrder? @relation("POSupersession", fields: [supersededByPoId], references: [id])
+  supersedes PurchaseOrder[] @relation("POSupersession")
 
   @@index([poDate])
   @@index([status])
+  @@index([parentPoId])
+  @@index([supersededByPoId])
 }
 
 model PurchaseOrderEmployee {
@@ -221,6 +240,7 @@ model Invoice {
   employee      Employee      @relation(fields: [employeeId], references: [id])
   account       Account       @relation(fields: [accountId], references: [id])
   items         InvoiceItem[]
+  travelItems   TravelInvoiceItem[]
   irnRecord     IRNRecord?
   companySnapshot InvoiceCompanySnapshot?
   creditNotes   CreditNote[]
@@ -274,6 +294,22 @@ model InvoiceItem {
   amount      Decimal  @db.Decimal(12, 2)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model TravelInvoiceItem {
+  id        String   @id @default(uuid())
+  invoiceId String
+  category  String
+  description String
+  fromDate  DateTime
+  toDate    DateTime
+  mode      String
+  receiptNo String
+  amount    Decimal  @db.Decimal(12, 2)
+
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
 }
 
 model CreditNote {
@@ -372,6 +408,22 @@ model TravelRecord {
   employee      Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@unique([poId, employeeId])
+  @@index([poId])
+  @@index([employeeId])
+}
+
+model TravelAdvance {
+  id         String             @id @default(uuid())
+  poId       String
+  employeeId String
+  amount     Decimal            @db.Decimal(12, 2)
+  usedAmount Decimal            @db.Decimal(12, 2) @default(0)
+  status     TravelAdvanceStatus @default(OPEN)
+  createdAt  DateTime           @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  employee      Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
   @@index([poId])
   @@index([employeeId])
 }

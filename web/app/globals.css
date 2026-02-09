@@ -332,7 +332,7 @@ body {
 }
 
 .icon-button {
-  @apply inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-textMuted hover:text-primary hover:border-primary/60 transition duration-200;
+  @apply inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-textMuted hover:text-primary hover:border-primary/60 hover:bg-[color:var(--primary-soft)] transition duration-200 focus:outline-none focus:ring-2 focus:ring-primary/40;
 }
 
 .form-grid {
@@ -413,4 +413,24 @@ body {
 
 .expand-panel-open .expand-panel-inner {
   @apply opacity-100 translate-y-0;
+}
+
+.tooltip-wrap {
+  @apply relative inline-flex;
+}
+
+.tooltip-wrap[aria-disabled="true"] {
+  @apply cursor-not-allowed;
+}
+
+.tooltip-bubble {
+  @apply pointer-events-none absolute left-1/2 -translate-x-1/2 -top-2 z-50 rounded-md bg-gray-900 px-2.5 py-1 text-xs text-white opacity-0 transition duration-150;
+  transform: translate(-50%, -8px);
+  white-space: nowrap;
+}
+
+.tooltip-wrap:hover .tooltip-bubble,
+.tooltip-wrap:focus-within .tooltip-bubble {
+  opacity: 1;
+  transform: translate(-50%, -12px);
 }

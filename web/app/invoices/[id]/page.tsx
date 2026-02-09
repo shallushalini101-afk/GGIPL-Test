@@ -5,9 +5,11 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { FileText, Save } from "lucide-react";
+import { Download, RefreshCw, Save, Send, XCircle } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
+import { TravelItemsTable } from "../components/TravelItemsTable";
+import { IconButton } from "../../../components/ui/IconButton";
 
 const statusBadge = (status: string) => {
   if (status === "IRN_GENERATED") return "badge badge-success";
@@ -28,6 +30,7 @@ export default function InvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [isTravel, setIsTravel] = useState(false);
   const toast = useToast();
 
   async function load() {
@@ -36,6 +39,7 @@ export default function InvoiceDetailPage() {
     const emp = await apiFetch<any[]>("/employees");
     setInvoice(data);
     setEmployees(emp || []);
+    setIsTravel(data?.purchaseOrder?.serviceType === "TRAVEL");
     const taxType = Number(data?.igst || 0) > 0 ? "IGST" : "CGST_SGST";
     const items = (data.items || []).map((i: any) => ({
       description: i.description,
@@ -204,6 +208,10 @@ export default function InvoiceDetailPage() {
 
   async function onSaveDraft() {
     if (invoice?.status !== "DRAFT") return;
+    if (!isTravel) {
+      toast.push("Only Travel invoices can be edited.", "error");
+      return;
+    }
     try {
       setSaving(true);
       const items = form.items || [];
@@ -253,6 +261,7 @@ export default function InvoiceDetailPage() {
 
   const canCancel = invoice.status === "IRN_GENERATED" && invoice.irnRecord?.irnNumber;
   const isDraft = invoice.status === "DRAFT";
+  const isEditable = isDraft && isTravel;
 
   return (
     <AppShell>
@@ -274,7 +283,7 @@ export default function InvoiceDetailPage() {
               <input
                 className="input mt-2"
                 value={form.invoiceNumber || ""}
-                disabled={!isDraft}
+                disabled={!isEditable}
                 onChange={(e) => {
                   setForm({ ...form, invoiceNumber: e.target.value });
                   setDirty(true);
@@ -287,7 +296,7 @@ export default function InvoiceDetailPage() {
                 className="input mt-2"
                 type="date"
                 value={form.invoiceDate || ""}
-                disabled={!isDraft}
+                disabled={!isEditable}
                 onChange={(e) => {
                   setForm({ ...form, invoiceDate: e.target.value });
                   setDirty(true);
@@ -299,7 +308,7 @@ export default function InvoiceDetailPage() {
               <select
                 className="input mt-2"
                 value={form.employeeId || ""}
-                disabled={!isDraft}
+                disabled={!isEditable}
                 onChange={(e) => {
                   setForm({ ...form, employeeId: e.target.value });
                   setDirty(true);
@@ -316,7 +325,7 @@ export default function InvoiceDetailPage() {
               <select
                 className="input mt-2"
                 value={form.taxType || "CGST_SGST"}
-                disabled={!isDraft}
+                disabled={!isEditable}
                 onChange={(e) => {
                   const taxType = e.target.value;
                   const nextItems = applyRatesForTaxType(form.items || [], taxType);
@@ -330,7 +339,7 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <div className="text-sm text-textMuted">Invoice Total</div>
-              <div className="text-base">{formatCurrency(invoice.originalTotal ?? form.total || 0)}</div>
+              <div className="text-base">{formatCurrency(isTravel ? invoice.total || 0 : invoice.originalTotal ?? form.total || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Credit Notes Applied</div>
@@ -338,95 +347,104 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <div className="text-sm text-textMuted">Net Payable</div>
-              <div className="text-base">{formatCurrency(invoice.netPayable ?? form.total || 0)}</div>
+              <div className="text-base">{formatCurrency(isTravel ? invoice.total || 0 : invoice.netPayable ?? form.total || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Subtotal</div>
-              <div className="text-base">{formatCurrency(form.subtotal || 0)}</div>
+              <div className="text-base">{formatCurrency(isTravel ? invoice.subtotal || 0 : form.subtotal || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">CGST / SGST / IGST</div>
               <div className="text-base">
-                {formatCurrency(form.cgst || 0)} / {formatCurrency(form.sgst || 0)} / {formatCurrency(form.igst || 0)}
+                {formatCurrency(isTravel ? invoice.cgst || 0 : form.cgst || 0)} / {formatCurrency(isTravel ? invoice.sgst || 0 : form.sgst || 0)} / {formatCurrency(isTravel ? invoice.igst || 0 : form.igst || 0)}
               </div>
             </div>
           </div>
 
-          <div className="mt-4">
-            <div className="form-section-title">Invoice Items</div>
-            <div className="mt-3 table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>HSN/SAC</th>
-                    <th>Qty</th>
-                    <th>Unit</th>
-                    <th>Rate</th>
-                    <th className="amount-cell">Amount</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(form.items || []).map((i: any, idx: number) => (
-                    <tr key={idx}>
-                      <td>
+          {isTravel ? (
+            <TravelItemsTable
+              invoiceId={id}
+              items={invoice.travelItems || []}
+              canEdit={isEditable}
+              onRefresh={load}
+            />
+          ) : (
+            <div className="mt-4">
+              <div className="form-section-title">Invoice Items</div>
+              <div className="mt-3 table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Description</th>
+                      <th>HSN/SAC</th>
+                      <th>Qty</th>
+                      <th>Unit</th>
+                      <th>Rate</th>
+                      <th className="amount-cell">Amount</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(form.items || []).map((i: any, idx: number) => (
+                      <tr key={idx}>
+                        <td>
                         <input
                           className="input"
                           value={i.description || ""}
-                          disabled={!isDraft}
+                          disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { description: e.target.value })}
                         />
-                      </td>
-                      <td>
+                        </td>
+                        <td>
                         <input
                           className="input"
                           value={i.hsnSac || ""}
-                          disabled={!isDraft}
+                          disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
                         />
-                      </td>
-                      <td>
+                        </td>
+                        <td>
                         <input
                           className="input"
                           type="number"
                           value={i.quantity || 0}
-                          disabled={!isDraft}
+                          disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
                         />
-                      </td>
-                      <td>
+                        </td>
+                        <td>
                         <input
                           className="input"
                           value={i.unit || "NOS"}
-                          disabled={!isDraft}
+                          disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { unit: e.target.value })}
                         />
-                      </td>
-                      <td>
+                        </td>
+                        <td>
                         <input
                           className="input"
                           type="number"
                           value={i.rate || 0}
-                          disabled={!isDraft}
+                          disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
                         />
-                      </td>
-                      <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
-                      <td>
-                        <button className="btn-ghost" type="button" onClick={() => removeItem(idx)} disabled={!isDraft}>
+                        </td>
+                        <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
+                        <td>
+                        <button className="btn-ghost" type="button" onClick={() => removeItem(idx)} disabled={!isEditable}>
                           Delete
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-2">
+                <button className="btn" type="button" onClick={addItem} disabled={!isEditable}>Add Item</button>
+              </div>
             </div>
-            <div className="mt-2">
-              <button className="btn" type="button" onClick={addItem} disabled={!isDraft}>Add Item</button>
-            </div>
-          </div>
+          )}
 
           {invoice.irnRecord && (
             <div className="section-card bg-bgSubtle">
@@ -452,32 +470,47 @@ export default function InvoiceDetailPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap gap-3">
-            <button className="btn-view" type="button" onClick={openPdf} disabled={invoice.status === "CANCELLED"}>
-              <FileText className="h-4 w-4" />
-              Download PDF
-            </button>
-            {isDraft && (
-              <button className="btn-view" type="button" onClick={openRegeneratePdf} disabled={saving}>
-                <FileText className="h-4 w-4" />
-                Regenerate PDF
-              </button>
+          <div className="table-actions">
+            <IconButton
+              icon={<Download className="h-4 w-4" />}
+              tooltip={invoice.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+              onClick={openPdf}
+              disabled={invoice.status === "CANCELLED"}
+              ariaLabel="Download PDF"
+            />
+            {isDraft && !isTravel && (
+              <IconButton
+                icon={<RefreshCw className="h-4 w-4" />}
+                tooltip="Regenerate PDF"
+                onClick={openRegeneratePdf}
+                disabled={saving}
+                ariaLabel="Regenerate PDF"
+              />
             )}
-            {isDraft && (
-              <button className="btn-save" type="button" onClick={onSaveDraft} disabled={saving}>
-                {saving ? <div className="spinner" /> : <Save className="h-4 w-4" />}
-                Save Draft
-              </button>
+            {isDraft && !isTravel && (
+              <IconButton
+                icon={<Save className="h-4 w-4" />}
+                tooltip="Save Draft"
+                onClick={onSaveDraft}
+                disabled={saving}
+                ariaLabel="Save Draft"
+              />
             )}
-            <button className="btn-save" type="button" onClick={onSubmitIrn} disabled={saving || !isDraft}>
-              {saving ? <div className="spinner" /> : null}
-              Submit IRN
-            </button>
+            <IconButton
+              icon={<Send className="h-4 w-4" />}
+              tooltip={isDraft ? "Submit IRN" : "Only draft invoices can be submitted"}
+              onClick={onSubmitIrn}
+              disabled={saving || !isDraft}
+              ariaLabel="Submit IRN"
+            />
             {canCancel && (
-              <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                Cancel
-              </button>
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                disabled={saving}
+                ariaLabel="Cancel IRN"
+              />
             )}
           </div>
         </div>

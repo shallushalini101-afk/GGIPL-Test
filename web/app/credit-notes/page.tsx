@@ -6,10 +6,11 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { FileText, Plus, Receipt, Trash2 } from "lucide-react";
+import { Plus, Receipt, Trash2, Eye, Download } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
+import { IconButton } from "../../components/ui/IconButton";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -46,7 +47,7 @@ export default function CreditNotesPage() {
 
   async function onDelete(note: any) {
     if (note.status !== "DRAFT") {
-      toast.push("Cannot delete after IRN submission", "error");
+      toast.push("Invoice already issued, cannot delete", "error");
       return;
     }
     if (!confirm("Delete this credit note?")) return;
@@ -110,13 +111,16 @@ export default function CreditNotesPage() {
                 key: "actions",
                 header: "Actions",
                 render: (note) => (
-                  <div className="flex gap-2">
-                    <button className="btn-view" type="button" onClick={() => openDetails(note.id)}>
-                      Details
-                    </button>
-                    <button
-                      className="btn-view"
-                      type="button"
+                  <div className="table-actions">
+                    <IconButton
+                      icon={<Eye className="h-4 w-4" />}
+                      tooltip="Details"
+                      onClick={() => openDetails(note.id)}
+                      ariaLabel="Details"
+                    />
+                    <IconButton
+                      icon={<Download className="h-4 w-4" />}
+                      tooltip={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}
                       onClick={() => {
                         if (note.status === "CANCELLED") {
                           toast.push("This credit note is cancelled and cannot be modified", "error");
@@ -124,16 +128,16 @@ export default function CreditNotesPage() {
                         }
                         openPdf(note.id);
                       }}
-                    >
-                      <FileText className="h-4 w-4" />
-                      Download PDF
-                    </button>
-                    {note.status === "DRAFT" && (
-                      <button className="btn-delete" type="button" onClick={() => onDelete(note)}>
-                        <Trash2 className="h-4 w-4" />
-                        Delete
-                      </button>
-                    )}
+                      disabled={note.status === "CANCELLED"}
+                      ariaLabel="Download PDF"
+                    />
+                    <IconButton
+                      icon={<Trash2 className="h-4 w-4" />}
+                      tooltip={note.status !== "DRAFT" ? "Invoice already issued, cannot delete" : "Delete"}
+                      onClick={() => onDelete(note)}
+                      ariaLabel="Delete"
+                      disabled={note.status !== "DRAFT"}
+                    />
                   </div>
                 ),
               },

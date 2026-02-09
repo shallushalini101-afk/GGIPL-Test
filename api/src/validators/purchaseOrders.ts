@@ -1,40 +1,61 @@
 import { z } from "zod";
-import { moneyField, positiveMoneyField, safeTextField } from "./common";
+import { moneyField, safeTextField } from "./common";
+
+const decimalTwoPlaces = (value: number) => Number.isInteger(Number(value) * 100);
 
 export const poItemSchema = z.object({
-  serviceId: z.string().uuid(),
-  description: safeTextField(500),
-  quantity: z.number().int().positive(),
-  unitPrice: moneyField,
-  total: positiveMoneyField,
-  hsnSac: z.string().min(1),
-  gstRate: moneyField,
+  serviceId: z.string().uuid("Service is required"),
+  description: safeTextField(500).refine((value) => String(value || "").trim().length > 0, "Item description is required"),
+  quantity: z.number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
+    .int("Quantity must be a whole number")
+    .positive("Quantity must be greater than 0"),
+  unitPrice: z.number({ required_error: "Unit price is required", invalid_type_error: "Unit price must be a number" })
+    .nonnegative("Unit price cannot be negative")
+    .refine(decimalTwoPlaces, "Max 2 decimal places"),
+  total: z.number({ required_error: "Total is required", invalid_type_error: "Total must be a number" })
+    .positive("Total must be greater than 0")
+    .refine(decimalTwoPlaces, "Max 2 decimal places"),
+  hsnSac: z.string().min(1, "HSN/SAC is required"),
+  gstRate: z.number({ required_error: "GST rate is required", invalid_type_error: "GST rate must be a number" })
+    .nonnegative("GST rate cannot be negative")
+    .refine(decimalTwoPlaces, "Max 2 decimal places"),
 });
 
 const purchaseOrderBaseSchema = z.object({
-  poNumber: z.string().min(1),
-  accountId: z.string().uuid(),
-  employeeIds: z.array(z.string().uuid()).min(1),
-  poDate: z.string().min(1),
-  startDate: z.string().min(1),
-  endDate: z.string().min(1),
-  status: z.enum(["DRAFT", "SUBMITTED", "APPROVED", "ACTIVE", "CLOSED"]).optional(),
-  serviceType: z.enum(["GOODS", "SERVICES", "TRAVEL"]),
+  poNumber: z.string().min(1, "PO Number is required"),
+  accountId: z.string().uuid("Account is required"),
+  employeeIds: z.array(z.string().uuid("Invalid employee"))
+    .min(1, "At least one employee is required"),
+  poDate: z.string().min(1, "PO Date is required"),
+  validFrom: z.string().min(1, "Start date is required"),
+  validTo: z.string().min(1, "End date is required"),
+  totalAmount: z.number({ required_error: "Total amount is required", invalid_type_error: "Total amount must be a number" })
+    .nonnegative("Total amount cannot be negative")
+    .refine(decimalTwoPlaces, "Max 2 decimal places"),
+  serviceType: z.enum(["GOODS", "SERVICES", "TRAVEL"], {
+    required_error: "Service type is required",
+    invalid_type_error: "Invalid service type",
+  }),
   billingType: z.enum(["ONE_TIME", "MONTHLY_FEE", "REIMBURSEMENT_LIMIT"]).optional(),
-  reimbursementLimit: moneyField.optional(),
+  reimbursementLimit: z.number({ invalid_type_error: "Reimbursement limit must be a number" })
+    .nonnegative("Reimbursement limit cannot be negative")
+    .refine(decimalTwoPlaces, "Max 2 decimal places")
+    .optional(),
   isActive: z.boolean().optional(),
-  items: z.array(poItemSchema).min(1),
+  items: z.array(poItemSchema).min(1, "At least one PO item is required"),
 });
 
-export const purchaseOrderSchema = purchaseOrderBaseSchema.superRefine((val, ctx) => {
-  const start = new Date(val.startDate);
-  const end = new Date(val.endDate);
+export const purchaseOrderSchema = purchaseOrderBaseSchema.extend({
+  status: z.enum(["DRAFT", "APPROVED", "PARTIALLY_INVOICED", "FULLY_INVOICED", "SUPERSEDED", "AMENDED_ACTIVE"]).optional(),
+}).superRefine((val, ctx) => {
+  const start = new Date(val.validFrom);
+  const end = new Date(val.validTo);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["startDate"], message: "Invalid service period dates" });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validFrom"], message: "Invalid service period dates" });
     return;
   }
   if (end < start) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endDate"], message: "End date cannot be before start date" });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "End date cannot be before start date" });
   }
   if (val.billingType === "REIMBURSEMENT_LIMIT") {
     if (val.reimbursementLimit == null || Number(val.reimbursementLimit) <= 0) {
@@ -47,20 +68,31 @@ export const purchaseOrderUpdateSchema = purchaseOrderBaseSchema.partial().exten
   items: z.array(poItemSchema).min(1).optional(),
   employeeIds: z.array(z.string().uuid()).min(1).optional(),
 }).superRefine((val, ctx) => {
-  if (val.startDate && val.endDate) {
-    const start = new Date(val.startDate);
-    const end = new Date(val.endDate);
+  if (val.validFrom && val.validTo) {
+    const start = new Date(val.validFrom);
+    const end = new Date(val.validTo);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["startDate"], message: "Invalid service period dates" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validFrom"], message: "Invalid service period dates" });
       return;
     }
     if (end < start) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endDate"], message: "End date cannot be before start date" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "End date cannot be before start date" });
     }
   }
   if (val.billingType === "REIMBURSEMENT_LIMIT") {
     if (val.reimbursementLimit == null || Number(val.reimbursementLimit) <= 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reimbursementLimit"], message: "Reimbursement limit must be greater than 0" });
     }
+  }
+});
+
+export const purchaseOrderAmendmentSchema = z.object({
+  amendmentStartDate: z.string().min(1),
+  newApprovedAmount: moneyField,
+  reason: safeTextField(500).optional(),
+}).superRefine((val, ctx) => {
+  const start = new Date(val.amendmentStartDate);
+  if (Number.isNaN(start.getTime())) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["amendmentStartDate"], message: "Invalid amendment start date" });
   }
 });

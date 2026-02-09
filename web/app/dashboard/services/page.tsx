@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
+import { extractFieldErrors } from "../../../lib/validationErrors";
 import { DataTable } from "../../../components/DataTable";
 import { useToast } from "../../../components/ToastProvider";
 import { highlight } from "../../../lib/search";
 import { SearchInput } from "../../../components/SearchInput";
 import { Edit2, Trash2 } from "lucide-react";
+import { IconButton } from "../../../components/ui/IconButton";
 import { ExpandableCreatePanel } from "../../../components/ExpandableCreatePanel";
 
 type Service = {
@@ -24,6 +26,7 @@ export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Partial<Service>>({ isActive: true });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -47,6 +50,7 @@ export default function ServicesPage() {
   }, [services, search]);
 
   async function onSave() {
+    setFieldErrors({});
     if (!form.name || !form.hsnSac || form.defaultGst == null) {
       toast.push("Name, HSN/SAC, and GST are required.", "error");
       return false;
@@ -72,6 +76,11 @@ export default function ServicesPage() {
       setPanelOpen(false);
       return true;
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        return false;
+      }
       toast.push(err.message || "Failed to save service.", "error");
       return false;
     } finally {
@@ -93,6 +102,7 @@ export default function ServicesPage() {
   function startEdit(service: Service) {
     setEditingId(service.id);
     setPanelOpen(true);
+    setFieldErrors({});
     setForm({
       name: service.name,
       code: service.code || "",
@@ -113,22 +123,27 @@ export default function ServicesPage() {
               <div>
                 <label className="text-sm text-textMuted">Service Name</label>
                 <input className="input mt-2" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Service Code</label>
                 <input className="input mt-2" value={form.code || ""} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+                {fieldErrors.code && <div className="form-error mt-1">{fieldErrors.code}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">HSN / SAC</label>
                 <input className="input mt-2" value={form.hsnSac || ""} onChange={(e) => setForm({ ...form, hsnSac: e.target.value })} />
+                {fieldErrors.hsnSac && <div className="form-error mt-1">{fieldErrors.hsnSac}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Default GST %</label>
                 <input className="input mt-2" type="number" value={form.defaultGst ?? ""} onChange={(e) => setForm({ ...form, defaultGst: Number(e.target.value) })} />
+                {fieldErrors.defaultGst && <div className="form-error mt-1">{fieldErrors.defaultGst}</div>}
               </div>
               <div className="col-span-2">
                 <label className="text-sm text-textMuted">Description</label>
                 <input className="input mt-2" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                {fieldErrors.description && <div className="form-error mt-1">{fieldErrors.description}</div>}
               </div>
               <label className="flex items-center gap-2 text-sm text-textMuted">
                 <input type="checkbox" checked={form.isActive ?? true} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
@@ -172,15 +187,19 @@ export default function ServicesPage() {
               key: "actions",
               header: "Actions",
               render: (s) => (
-                <div className="flex gap-2">
-                  <button className="btn-edit" type="button" onClick={() => startEdit(s)}>
-                    <Edit2 className="h-4 w-4" />
-                    Edit
-                  </button>
-                  <button className="btn-delete" type="button" onClick={() => onDelete(s.id)}>
-                    <Trash2 className="h-4 w-4" />
-                    Delete
-                  </button>
+                <div className="table-actions">
+                  <IconButton
+                    icon={<Edit2 className="h-4 w-4" />}
+                    tooltip="Edit Service"
+                    onClick={() => startEdit(s)}
+                    ariaLabel="Edit Service"
+                  />
+                  <IconButton
+                    icon={<Trash2 className="h-4 w-4" />}
+                    tooltip="Delete Service"
+                    onClick={() => onDelete(s.id)}
+                    ariaLabel="Delete Service"
+                  />
                 </div>
               ),
             },

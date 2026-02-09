@@ -27,7 +27,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
   if (!res.ok) {
     const msg = await res.json().catch(() => ({}));
-    throw new Error(msg.message || "Request failed");
+    const err: any = new Error(msg.message || "Request failed");
+    err.status = res.status;
+    err.errors = msg.errors;
+    throw err;
   }
   return res.json();
 }

@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
+import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
-import { FileText } from "lucide-react";
+import { Download, Send, XCircle, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
+import { IconButton } from "../../../components/ui/IconButton";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -22,6 +24,7 @@ export default function DebitNoteDetailPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const toast = useToast();
 
   async function load() {
@@ -91,11 +94,17 @@ export default function DebitNoteDetailPage() {
       return;
     }
     try {
+      setFieldErrors({});
       setSaving(true);
       const updated = await apiFetch(`/debit-notes/${id}`, { method: "PUT", body: JSON.stringify({ taxableAmount: Number(form.taxableAmount || 0) }) });
       setNote(updated);
       toast.push("Debit note updated.", "success");
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        return;
+      }
       toast.push(err.message || "Failed to update debit note.", "error");
     } finally {
       setSaving(false);
@@ -210,25 +219,38 @@ export default function DebitNoteDetailPage() {
             </div>
           )}
 
-          <div className="flex gap-3">
-            <button className="btn-view" type="button" onClick={openPdf} disabled={note.status === "CANCELLED"}>
-              <FileText className="h-4 w-4" />
-              Download PDF
-            </button>
-            <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
-              {saving ? <div className="spinner" /> : null}
-              Issue
-            </button>
+          <div className="table-actions">
+            <IconButton
+              icon={<Download className="h-4 w-4" />}
+              tooltip={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}
+              onClick={openPdf}
+              disabled={note.status === "CANCELLED"}
+              ariaLabel="Download PDF"
+            />
+            <IconButton
+              icon={<Send className="h-4 w-4" />}
+              tooltip={isDraft ? "Issue Debit Note" : "Only draft notes can be issued"}
+              onClick={onIssue}
+              disabled={!isDraft || saving}
+              ariaLabel="Issue Debit Note"
+            />
             {canCancel && (
-              <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                Cancel
-              </button>
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                disabled={saving}
+                ariaLabel="Cancel IRN"
+              />
             )}
             {isDraft && (
-              <button className="btn-delete" type="button" onClick={onDelete} disabled={saving}>
-                Delete
-              </button>
+              <IconButton
+                icon={<Trash2 className="h-4 w-4" />}
+                tooltip="Delete"
+                onClick={onDelete}
+                disabled={saving}
+                ariaLabel="Delete"
+              />
             )}
           </div>
         </div>
@@ -252,6 +274,7 @@ export default function DebitNoteDetailPage() {
                       value={form.taxableAmount || 0}
                       onChange={(e) => setForm({ ...form, taxableAmount: Number(e.target.value) })}
                     />
+                    {fieldErrors.taxableAmount && <div className="form-error mt-1">{fieldErrors.taxableAmount}</div>}
                   </div>
                 </div>
                 <div className="flex gap-3">

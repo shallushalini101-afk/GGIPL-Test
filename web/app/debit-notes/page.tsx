@@ -6,10 +6,11 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { Plus, Receipt, Trash2 } from "lucide-react";
+import { Plus, Receipt, Trash2, Eye, Download } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
+import { IconButton } from "../../components/ui/IconButton";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -34,25 +35,6 @@ export default function DebitNotesPage() {
     load();
   }, []);
 
-  async function issueNote(note: any) {
-    if (note.status === "CANCELLED") {
-      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
-      return;
-    }
-    if (note.status !== "DRAFT") {
-      toast.push("Cannot issue: not in draft.", "error");
-      return;
-    }
-    if (!confirm("Issue this debit note? This will generate IRN.")) return;
-    try {
-      await apiFetch(`/debit-notes/${note.id}/issue`, { method: "POST" });
-      toast.push("Debit note issued.", "success");
-      await load();
-    } catch (err: any) {
-      toast.push(err.message || "Failed to issue debit note.", "error");
-    }
-  }
-
   function openPdf(id: string) {
     const token = getToken();
     const url = `${API_BASE_URL}/debit-notes/${id}/pdf`;
@@ -65,7 +47,7 @@ export default function DebitNotesPage() {
       return;
     }
     if (note.status !== "DRAFT") {
-      toast.push("Cannot delete after IRN submission", "error");
+      toast.push("Invoice already issued, cannot delete", "error");
       return;
     }
     if (!confirm("Delete this debit note?")) return;
@@ -129,13 +111,16 @@ export default function DebitNotesPage() {
                 key: "actions",
                 header: "Actions",
                 render: (note) => (
-                  <div className="flex gap-2">
-                    <button className="btn-view" type="button" onClick={() => (window.location.href = `/debit-notes/${note.id}`)}>
-                      View
-                    </button>
-                    <button
-                      className="btn-view"
-                      type="button"
+                  <div className="table-actions">
+                    <IconButton
+                      icon={<Eye className="h-4 w-4" />}
+                      tooltip="Details"
+                      onClick={() => (window.location.href = `/debit-notes/${note.id}`)}
+                      ariaLabel="Details"
+                    />
+                    <IconButton
+                      icon={<Download className="h-4 w-4" />}
+                      tooltip={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}
                       onClick={() => {
                         if (note.status === "CANCELLED") {
                           toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
@@ -143,18 +128,16 @@ export default function DebitNotesPage() {
                         }
                         openPdf(note.id);
                       }}
-                    >
-                      Download PDF
-                    </button>
-                    <button className="btn-view" type="button" onClick={() => issueNote(note)}>
-                      Issue
-                    </button>
-                    {note.status === "DRAFT" && (
-                      <button className="btn-delete" type="button" onClick={() => onDelete(note)}>
-                        <Trash2 className="h-4 w-4" />
-                        Delete
-                      </button>
-                    )}
+                      disabled={note.status === "CANCELLED"}
+                      ariaLabel="Download PDF"
+                    />
+                    <IconButton
+                      icon={<Trash2 className="h-4 w-4" />}
+                      tooltip={note.status !== "DRAFT" ? "Invoice already issued, cannot delete" : "Delete"}
+                      onClick={() => onDelete(note)}
+                      ariaLabel="Delete"
+                      disabled={note.status !== "DRAFT"}
+                    />
                   </div>
                 ),
               },

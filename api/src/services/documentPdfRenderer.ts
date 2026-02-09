@@ -324,6 +324,12 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     });
     y += totalsHeight + 10;
 
+    if (dto.amountInWords) {
+      doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left, y);
+      doc.font("Helvetica").text(dto.amountInWords, left + 110, y, { width: pageWidth - 120 });
+      y += advance(dto.amountInWords, 9);
+    }
+
     if (dto.notes && dto.notes.length > 0) {
       doc.fontSize(8).font("Helvetica");
       doc.text("Terms & Conditions:", left, y);
@@ -333,22 +339,19 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       y += 12 + dto.notes.length * 12 + 6;
     }
 
-    if (dto.amountInWords) {
-      doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left, y);
-      doc.font("Helvetica").text(dto.amountInWords, left + 110, y, { width: pageWidth - 120 });
-      y += advance(dto.amountInWords, 9);
-    }
-
     if (dto.preparedBy || dto.checkedBy) {
       const preparedBy = dto.preparedBy || "-";
       const checkedBy = dto.checkedBy || "-";
-      const boxHeight = 50;
-      doc.rect(left, y, pageWidth, boxHeight).stroke();
+      const boxHeight = 80;
+      const gap = 10;
+      const boxWidth = (pageWidth - gap) / 2;
+      doc.rect(left, y, boxWidth, boxHeight).stroke();
+      doc.rect(left + boxWidth + gap, y, boxWidth, boxHeight).stroke();
       doc.fontSize(9).font("Helvetica-Bold").text("Prepared By", left + 8, y + 8);
-      doc.font("Helvetica").text(preparedBy, left + 8, y + 24);
-      doc.font("Helvetica-Bold").text("Checked By", left + pageWidth / 2 + 8, y + 8);
-      doc.font("Helvetica").text(checkedBy, left + pageWidth / 2 + 8, y + 24);
-      y += boxHeight + 8;
+      doc.font("Helvetica").text(preparedBy, left + 8, y + 26, { width: boxWidth - 16 });
+      doc.font("Helvetica-Bold").text("Checked By", left + boxWidth + gap + 8, y + 8);
+      doc.font("Helvetica").text(checkedBy, left + boxWidth + gap + 8, y + 26, { width: boxWidth - 16 });
+      y += boxHeight + 16;
     }
 
     if (dto.extraTables && dto.extraTables.length > 0) {

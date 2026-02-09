@@ -11,6 +11,7 @@ import invoiceRoutes from "./routes/invoices";
 import creditNoteRoutes from "./routes/creditNotes";
 import debitNoteRoutes from "./routes/debitNotes";
 import travelRoutes from "./routes/travelInvoices";
+import travelAdvanceRoutes from "./routes/travelAdvances";
 import auditRoutes from "./routes/auditLogs";
 import searchRoutes from "./routes/search";
 import invoiceSettingsRoutes from "./routes/invoiceSettings";
@@ -39,6 +40,7 @@ export function createApp() {
   app.use("/api/debit-notes", debitNoteRoutes);
   app.use("/api/invoice-settings", invoiceSettingsRoutes);
   app.use("/api/travel-invoices", travelRoutes);
+  app.use("/api/travel-advances", travelAdvanceRoutes);
   app.use("/api/audit-logs", auditRoutes);
   app.use("/api/search", searchRoutes);
   app.use("/api/services", serviceRoutes);

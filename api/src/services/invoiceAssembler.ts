@@ -10,6 +10,16 @@ export type InvoicePrintDTO = {
   total: number;
   employeeName: string;
   poNumber: string;
+  serviceType?: string;
+  travelItems?: Array<{
+    category: string;
+    description: string;
+    fromDate: string;
+    toDate: string;
+    mode: string;
+    receiptNo: string;
+    amount: number;
+  }>;
   items: Array<{
     description: string;
     quantity: number;
@@ -71,6 +81,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     where: { id: invoiceId },
     include: {
       items: true,
+      travelItems: true,
       employee: true,
       purchaseOrder: true,
       irnRecord: true,
@@ -93,6 +104,16 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     total: Number(invoice.total),
     employeeName: invoice.employee.name,
     poNumber: invoice.purchaseOrder.poNumber,
+    serviceType: invoice.purchaseOrder.serviceType,
+    travelItems: (invoice.travelItems || []).map((item) => ({
+      category: item.category,
+      description: item.description,
+      fromDate: item.fromDate.toISOString().slice(0, 10),
+      toDate: item.toDate.toISOString().slice(0, 10),
+      mode: item.mode,
+      receiptNo: item.receiptNo,
+      amount: Number(item.amount || 0),
+    })),
     items: invoice.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,

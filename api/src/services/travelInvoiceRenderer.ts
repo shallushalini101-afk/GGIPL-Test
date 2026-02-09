@@ -114,7 +114,7 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   });
   y += rowH + 12;
 
-  // Amount in words + terms
+  // Amount in words (placed immediately after billing summary, before terms)
   doc.fontSize(9).text(`Amount in Words: ${rupee(dto.total)} Only`, left, y);
   y += 18;
   const termsHeight = 70;

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
+import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { formatCurrency } from "../../../lib/formatCurrency";
 
@@ -14,6 +15,7 @@ export default function CreateCreditNotePage() {
     gstType: "CGST_SGST",
     gstRate: 18,
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const toast = useToast();
 
@@ -63,11 +65,17 @@ export default function CreateCreditNotePage() {
 
   async function onCreate() {
     try {
+      setFieldErrors({});
       setSaving(true);
       await apiFetch("/credit-notes", { method: "POST", body: JSON.stringify(form) });
       toast.push("Credit note created.", "success");
       window.location.href = "/credit-notes";
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        return;
+      }
       toast.push(err.message || "Failed to create credit note.", "error");
     } finally {
       setSaving(false);
@@ -87,22 +95,27 @@ export default function CreateCreditNotePage() {
                 <option key={inv.id} value={inv.id}>{inv.invoiceNumber}</option>
               ))}
             </select>
+            {fieldErrors.invoiceId && <div className="form-error mt-1">{fieldErrors.invoiceId}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">Credit Note Date</label>
             <input className="input mt-2" type="date" value={form.creditNoteDate || ""} onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })} />
+            {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">PO Number</label>
             <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+            {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">PO Date</label>
             <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+            {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
           </div>
           <div className="col-span-2">
             <label className="text-sm text-textMuted">Reason</label>
             <input className="input mt-2" value={form.reason || ""} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+            {fieldErrors.reason && <div className="form-error mt-1">{fieldErrors.reason}</div>}
           </div>
         </div>
 
@@ -112,6 +125,7 @@ export default function CreateCreditNotePage() {
             <div>
               <label className="text-sm text-textMuted">Base Amount</label>
               <input className="input mt-2" type="number" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
+              {fieldErrors.baseAmount && <div className="form-error mt-1">{fieldErrors.baseAmount}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Type</label>
@@ -119,10 +133,12 @@ export default function CreateCreditNotePage() {
                 <option value="CGST_SGST">CGST + SGST</option>
                 <option value="IGST">IGST</option>
               </select>
+              {fieldErrors.gstType && <div className="form-error mt-1">{fieldErrors.gstType}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Rate %</label>
               <input className="input mt-2" type="number" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
+              {fieldErrors.gstRate && <div className="form-error mt-1">{fieldErrors.gstRate}</div>}
             </div>
           </div>
 

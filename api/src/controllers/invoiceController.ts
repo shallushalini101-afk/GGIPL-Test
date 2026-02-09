@@ -5,7 +5,7 @@ import { logAudit } from "../utils/audit";
 import { MockIrnService } from "../services/irnService";
 import { generateInvoicePdf } from "../services/pdfService";
 import { buildIrnPayload } from "../services/irnPayloadBuilder";
-import { createInvoiceWithSnapshot, submitInvoiceWithIrn, updateInvoiceWithGuard } from "../services/invoiceService";
+import { addTravelInvoiceItem, createInvoiceWithSnapshot, deleteTravelInvoiceItem, submitInvoiceWithIrn, updateInvoiceWithGuard, updateTravelInvoiceItem } from "../services/invoiceService";
 import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
 
 /**
@@ -39,7 +39,7 @@ export async function getInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { items: true, employee: true, purchaseOrder: true, irnRecord: true, creditNotes: true, debitNotes: true, account: true },
+    include: { items: true, travelItems: true, employee: true, purchaseOrder: true, irnRecord: true, creditNotes: true, debitNotes: true, account: true },
   });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
   const creditNoteTotal = (invoice.creditNotes || [])
@@ -48,6 +48,41 @@ export async function getInvoice(req: Request, res: Response) {
   const originalTotal = Number(invoice.total || 0);
   const netPayable = Number((originalTotal - creditNoteTotal).toFixed(2));
   return res.json({ ...invoice, originalTotal, creditNoteTotal, netPayable });
+}
+
+export async function addInvoiceTravelItem(req: Request, res: Response) {
+  const { id } = req.params;
+  const data = req.body as any;
+  try {
+    const result = await addTravelInvoiceItem(id, data);
+    return res.status(201).json(result);
+  } catch (err: any) {
+    const status = err?.status || 400;
+    return res.status(status).json({ message: err.message || "Failed to add travel item" });
+  }
+}
+
+export async function updateInvoiceTravelItem(req: Request, res: Response) {
+  const { id, itemId } = req.params;
+  const data = req.body as any;
+  try {
+    const result = await updateTravelInvoiceItem(id, itemId, data);
+    return res.json(result);
+  } catch (err: any) {
+    const status = err?.status || 400;
+    return res.status(status).json({ message: err.message || "Failed to update travel item" });
+  }
+}
+
+export async function deleteInvoiceTravelItem(req: Request, res: Response) {
+  const { id, itemId } = req.params;
+  try {
+    const result = await deleteTravelInvoiceItem(id, itemId);
+    return res.json(result);
+  } catch (err: any) {
+    const status = err?.status || 400;
+    return res.status(status).json({ message: err.message || "Failed to delete travel item" });
+  }
 }
 
 export async function createInvoice(req: Request, res: Response) {
@@ -95,6 +130,7 @@ export async function createInvoice(req: Request, res: Response) {
     status: data.status ?? "DRAFT",
     items,
     taxType: data.taxType,
+    servicePeriodFrom: data.servicePeriodFrom,
     creditNoteApplications: data.creditNoteApplications,
   });
   const invoice = result.invoice;

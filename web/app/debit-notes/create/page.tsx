@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
+import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { Plus, AlertTriangle } from "lucide-react";
 
@@ -11,6 +12,7 @@ export default function CreateDebitNotePage() {
   const [form, setForm] = useState<any>({ taxableAmount: 0 });
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const toast = useToast();
 
@@ -55,11 +57,18 @@ export default function CreateDebitNotePage() {
   async function onCreate() {
     setMessage(null);
     try {
+      setFieldErrors({});
       setSaving(true);
       await apiFetch("/debit-notes", { method: "POST", body: JSON.stringify(form) });
       toast.push("Debit note created.", "success");
       window.location.href = "/debit-notes";
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        setMessage(null);
+        return;
+      }
       setMessage(err.message);
       toast.push(err.message || "Failed to create debit note.", "error");
     } finally {
@@ -102,10 +111,12 @@ export default function CreateDebitNotePage() {
                     </option>
                   ))}
               </select>
+              {fieldErrors.referenceInvoiceId && <div className="form-error mt-1">{fieldErrors.referenceInvoiceId}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Taxable Amount</label>
               <input className="input mt-2" type="number" value={form.taxableAmount || 0} onChange={(e) => setForm({ ...form, taxableAmount: Number(e.target.value) })} />
+              {fieldErrors.taxableAmount && <div className="form-error mt-1">{fieldErrors.taxableAmount}</div>}
             </div>
           </div>
           <div className="mt-3 text-sm text-textMuted">

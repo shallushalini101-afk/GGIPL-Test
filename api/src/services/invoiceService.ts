@@ -37,6 +37,7 @@ export async function createInvoiceWithSnapshot(input: {
   status: InvoiceStatus;
   items: InvoiceItemInput[];
   taxType?: "CGST_SGST" | "IGST";
+  servicePeriodFrom?: string;
   creditNoteApplications?: CreditNoteApplicationInput[];
 }) {
   // FINANCIAL IMMUTABILITY: Do not modify without accounting approval.
@@ -67,7 +68,14 @@ export async function createInvoiceWithSnapshot(input: {
       include: { items: true },
     });
     if (!po) throw new Error("PO not found");
-    const poAmount = po.items.reduce((sum, item) => sum + Number(item.total || 0), 0);
+    const servicePeriodFrom = input.servicePeriodFrom ? new Date(input.servicePeriodFrom) : new Date(input.invoiceDate);
+    if (Number.isNaN(servicePeriodFrom.getTime())) {
+      throw new Error("Invalid service period start date");
+    }
+    if (po.status === "SUPERSEDED" && po.cancellationEffectiveAt && servicePeriodFrom >= po.cancellationEffectiveAt) {
+      throw new Error("PO has been superseded by an amendment");
+    }
+    const poAmount = Number(po.totalAmount || 0);
     const invoicedSum = await tx.invoice.aggregate({
       where: { poId: input.poId, irnStatus: { not: "CANCELLED" } },
       _sum: { total: true },
@@ -279,10 +287,19 @@ function computeTotals(
 }
 
 export async function updateInvoiceWithGuard(id: string, data: any) {
-  const existing = await prisma.invoice.findUnique({ where: { id }, include: { items: true } });
+  const existing = await prisma.invoice.findUnique({
+    where: { id },
+    include: { items: true, purchaseOrder: true },
+  });
   if (!existing) return "NOT_FOUND" as const;
   if (existing.status === "CANCELLED") {
     throw new Error("This document has been cancelled and is legally immutable.");
+  }
+  if (existing.purchaseOrder?.serviceType !== "TRAVEL") {
+    throw new Error("Only Travel invoices can be edited");
+  }
+  if (data.poId !== undefined) {
+    throw new Error("Invoice PO cannot be changed once created");
   }
   if (data.status !== undefined) {
     throw new Error("Invoice status can only be changed via system actions");
@@ -299,7 +316,7 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
     if (invoiceDate > today) {
       throw new Error("Invoice date cannot be in the future");
     }
-    const po = await prisma.purchaseOrder.findUnique({ where: { id: data.poId ?? existing.poId } });
+    const po = await prisma.purchaseOrder.findUnique({ where: { id: existing.poId } });
     if (po?.poDate && po.poDate > invoiceDate) {
       throw new Error("PO date cannot be after invoice date");
     }
@@ -331,7 +348,6 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
     data: {
       invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
       invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
-      poId: data.poId ?? existing.poId,
       employeeId: data.employeeId ?? existing.employeeId,
       subtotal: totalsOverride?.subtotal ?? data.subtotal ?? existing.subtotal,
       cgst: totalsOverride?.cgst ?? data.cgst ?? existing.cgst,
@@ -345,6 +361,128 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
   });
 
   return { before: existing, updated, metadataOnly: false } as const;
+}
+
+async function assertTravelInvoiceEditable(invoiceId: string) {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: { purchaseOrder: true },
+  });
+  if (!invoice) {
+    const err: any = new Error("Invoice not found");
+    err.status = 404;
+    throw err;
+  }
+  if (invoice.purchaseOrder?.serviceType !== "TRAVEL") {
+    const err: any = new Error("Travel items are only allowed for Travel invoices");
+    err.status = 400;
+    throw err;
+  }
+  if (invoice.status !== "DRAFT") {
+    const err: any = new Error("Travel items can only be edited in DRAFT invoices");
+    err.status = 400;
+    throw err;
+  }
+  return invoice;
+}
+
+async function recalcTravelTotals(tx: typeof prisma, invoiceId: string) {
+  const invoice = await tx.invoice.findUnique({
+    where: { id: invoiceId },
+    include: { purchaseOrder: true },
+  });
+  if (!invoice) throw new Error("Invoice not found");
+  const items = await tx.travelInvoiceItem.findMany({ where: { invoiceId } });
+  const subtotal = items.reduce((sum, i) => sum + Number(i.amount || 0), 0);
+  const baseSubtotal = Number(invoice.subtotal || 0);
+  const cgstRate = baseSubtotal > 0 ? Number(invoice.cgst || 0) / baseSubtotal : 0;
+  const sgstRate = baseSubtotal > 0 ? Number(invoice.sgst || 0) / baseSubtotal : 0;
+  const igstRate = baseSubtotal > 0 ? Number(invoice.igst || 0) / baseSubtotal : 0;
+  const cgst = Number((subtotal * cgstRate).toFixed(2));
+  const sgst = Number((subtotal * sgstRate).toFixed(2));
+  const igst = Number((subtotal * igstRate).toFixed(2));
+  const total = Number((subtotal + cgst + sgst + igst).toFixed(2));
+  return tx.invoice.update({
+    where: { id: invoiceId },
+    data: { subtotal, cgst, sgst, igst, total },
+  });
+}
+
+export async function addTravelInvoiceItem(invoiceId: string, data: {
+  category: string;
+  description: string;
+  fromDate: string;
+  toDate: string;
+  mode: string;
+  receiptNo: string;
+  amount: number;
+}) {
+  await assertTravelInvoiceEditable(invoiceId);
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.travelInvoiceItem.create({
+      data: {
+        invoiceId,
+        category: data.category,
+        description: data.description,
+        fromDate: new Date(data.fromDate),
+        toDate: new Date(data.toDate),
+        mode: data.mode,
+        receiptNo: data.receiptNo,
+        amount: data.amount,
+      },
+    });
+    const invoice = await recalcTravelTotals(tx, invoiceId);
+    return { item, invoice };
+  });
+}
+
+export async function updateTravelInvoiceItem(invoiceId: string, itemId: string, data: {
+  category: string;
+  description: string;
+  fromDate: string;
+  toDate: string;
+  mode: string;
+  receiptNo: string;
+  amount: number;
+}) {
+  await assertTravelInvoiceEditable(invoiceId);
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.travelInvoiceItem.findUnique({ where: { id: itemId } });
+    if (!existing || existing.invoiceId !== invoiceId) {
+      const err: any = new Error("Travel item not found");
+      err.status = 404;
+      throw err;
+    }
+    const item = await tx.travelInvoiceItem.update({
+      where: { id: itemId },
+      data: {
+        category: data.category,
+        description: data.description,
+        fromDate: new Date(data.fromDate),
+        toDate: new Date(data.toDate),
+        mode: data.mode,
+        receiptNo: data.receiptNo,
+        amount: data.amount,
+      },
+    });
+    const invoice = await recalcTravelTotals(tx, invoiceId);
+    return { item, invoice };
+  });
+}
+
+export async function deleteTravelInvoiceItem(invoiceId: string, itemId: string) {
+  await assertTravelInvoiceEditable(invoiceId);
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.travelInvoiceItem.findUnique({ where: { id: itemId } });
+    if (!existing || existing.invoiceId !== invoiceId) {
+      const err: any = new Error("Travel item not found");
+      err.status = 404;
+      throw err;
+    }
+    await tx.travelInvoiceItem.delete({ where: { id: itemId } });
+    const invoice = await recalcTravelTotals(tx, invoiceId);
+    return { invoice };
+  });
 }
 
 export async function submitInvoiceWithIrn(

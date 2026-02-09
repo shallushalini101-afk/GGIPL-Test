@@ -42,6 +42,24 @@ export async function generateInvoicePdf(invoiceId: string) {
   }
   totals.push({ label: "Invoice Total", amount: Number(dto.total || 0), bold: true });
 
+  const isTravel = dto.serviceType === "TRAVEL";
+  const travelTable =
+    isTravel && dto.travelItems && dto.travelItems.length > 0
+      ? [{
+          title: "Travel Invoice Items",
+          columns: ["From - To", "Mode", "Receipt #", "Category", "Description", "Amount"],
+          columnWidths: [90, 60, 80, 80, 170, 70],
+          rows: dto.travelItems.map((item) => ([
+            `${item.fromDate} - ${item.toDate}`,
+            item.mode,
+            item.receiptNo,
+            item.category,
+            item.description,
+            Number(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          ])),
+        }]
+      : undefined;
+
   const doc: DocumentPdfDTO = {
     title: "SERVICE INVOICE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
@@ -99,6 +117,7 @@ export async function generateInvoicePdf(invoiceId: string) {
         }
       : undefined,
     notes: defaultNotes,
+    extraTables: travelTable,
   };
 
   return renderDocumentPdf(doc);

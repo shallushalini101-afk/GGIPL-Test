@@ -29,6 +29,7 @@ export const invoiceSchema = z.object({
       .refine((value) => !value.startsWith("0") && !value.startsWith("/") && !value.startsWith("-"), "Invoice number cannot start with 0, /, or -")
   ),
   invoiceDate: z.string().min(1),
+  servicePeriodFrom: z.string().optional(),
   invoiceId: z.string().uuid().optional(),
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
@@ -52,4 +53,24 @@ export const invoiceSchema = z.object({
 
 export const invoiceUpdateSchema = invoiceSchema.partial().extend({
   items: z.array(invoiceItemSchema).min(1).optional(),
+}).omit({ poId: true });
+
+export const travelInvoiceItemSchema = z.object({
+  category: safeTextField(200).refine((value) => String(value || "").trim().length > 0, "Category is required"),
+  description: safeTextField(500).refine((value) => String(value || "").trim().length > 0, "Description is required"),
+  fromDate: z.string().min(1, "From date is required"),
+  toDate: z.string().min(1, "To date is required"),
+  mode: safeTextField(100).refine((value) => String(value || "").trim().length > 0, "Mode is required"),
+  receiptNo: safeTextField(100).refine((value) => String(value || "").trim().length > 0, "Receipt No is required"),
+  amount: moneyField,
+}).superRefine((val, ctx) => {
+  const from = new Date(val.fromDate);
+  const to = new Date(val.toDate);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["fromDate"], message: "Invalid travel dates" });
+    return;
+  }
+  if (to < from) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["toDate"], message: "To date cannot be before from date" });
+  }
 });

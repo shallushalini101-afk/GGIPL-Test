@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch } from "../../lib/api";
+import { extractFieldErrors } from "../../lib/validationErrors";
 import { userSchema } from "../../lib/validators";
 import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
 import { Users, Edit2, Trash2, User } from "lucide-react";
+import { IconButton } from "../../components/ui/IconButton";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 
@@ -16,6 +18,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [form, setForm] = useState<any>({ role: "ADMIN" });
   const [message, setMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -40,6 +43,7 @@ export default function UsersPage() {
 
   async function onCreate(close: () => void) {
     setMessage(null);
+    setFieldErrors({});
     const parsed = userSchema.safeParse(form);
     if (!parsed.success) {
       setMessage("Invalid user data");
@@ -72,6 +76,12 @@ export default function UsersPage() {
       close();
       setPanelOpen(false);
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        setMessage(null);
+        return;
+      }
       setMessage(err.message);
       toast.push(err.message || "Failed to create user.", "error");
     } finally {
@@ -92,6 +102,7 @@ export default function UsersPage() {
   function startEdit(user: any) {
     setEditingId(user.id);
     setPanelOpen(true);
+    setFieldErrors({});
     setForm({
       name: user.name,
       email: user.email,
@@ -114,6 +125,7 @@ export default function UsersPage() {
                 <div>
                   <label className="text-sm text-textMuted">Name</label>
                   <input className="input mt-2" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                  {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Email</label>
@@ -126,10 +138,12 @@ export default function UsersPage() {
                   {editingId && (
                     <div className="text-xs text-textMuted mt-1">Email is locked for existing users.</div>
                   )}
+                  {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Password</label>
                   <input className="input mt-2" type="password" value={form.password || ""} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                  {fieldErrors.password && <div className="form-error mt-1">{fieldErrors.password}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Role</label>
@@ -143,14 +157,17 @@ export default function UsersPage() {
                     <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                     <option value="USER">USER</option>
                   </select>
+                  {fieldErrors.role && <div className="form-error mt-1">{fieldErrors.role}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Phone Number</label>
                   <input className="input mt-2" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Description / Label</label>
                   <input className="input mt-2" value={form.label || ""} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+                  {fieldErrors.label && <div className="form-error mt-1">{fieldErrors.label}</div>}
                 </div>
               </div>
               {message && <div className="form-error mt-2">{message}</div>}
@@ -195,15 +212,20 @@ export default function UsersPage() {
                 key: "actions",
                 header: "Actions",
                 render: (u) => (
-                  <div className="flex gap-2">
-                    <button className="btn-edit" type="button" onClick={() => startEdit(u)}>
-                      <Edit2 className="h-4 w-4" />
-                      Edit
-                    </button>
-                    <button className="btn-delete" type="button" onClick={() => onDelete(u.id)} disabled={u.role === "SUPER_ADMIN"}>
-                      <Trash2 className="h-4 w-4" />
-                      Delete
-                    </button>
+                  <div className="table-actions">
+                    <IconButton
+                      icon={<Edit2 className="h-4 w-4" />}
+                      tooltip="Edit User"
+                      onClick={() => startEdit(u)}
+                      ariaLabel="Edit User"
+                    />
+                    <IconButton
+                      icon={<Trash2 className="h-4 w-4" />}
+                      tooltip={u.role === "SUPER_ADMIN" ? "Super Admin cannot be deleted" : "Delete User"}
+                      onClick={() => onDelete(u.id)}
+                      disabled={u.role === "SUPER_ADMIN"}
+                      ariaLabel="Delete User"
+                    />
                   </div>
                 ),
               },

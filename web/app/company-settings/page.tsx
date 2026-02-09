@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch } from "../../lib/api";
+import { extractFieldErrors } from "../../lib/validationErrors";
 import { companySettingsSchema, invoiceSettingsSchema } from "../../lib/validators";
 import { INDIA_STATES } from "../../lib/indiaStates";
 import { useToast } from "../../components/ToastProvider";
@@ -13,6 +14,8 @@ export default function CompanySettingsPage() {
   const [invoiceForm, setInvoiceForm] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [message, setMessage] = useState<string | null>(null);
   const [invoiceMessage, setInvoiceMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [invoiceFieldErrors, setInvoiceFieldErrors] = useState<Record<string, string>>({});
   const [role, setRole] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [invoiceSaving, setInvoiceSaving] = useState(false);
@@ -42,6 +45,7 @@ export default function CompanySettingsPage() {
 
   async function onSave() {
     setMessage(null);
+    setFieldErrors({});
     const payload = { ...form, country: "India" };
     if (!payload.state) {
       payload.state = "Karnataka";
@@ -58,6 +62,12 @@ export default function CompanySettingsPage() {
       setMessage("Saved.");
       toast.push("Company settings saved.", "success");
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        setMessage(null);
+        return;
+      }
       setMessage(err.message);
       toast.push(err.message || "Failed to save settings.", "error");
     } finally {
@@ -67,6 +77,7 @@ export default function CompanySettingsPage() {
 
   async function onSaveInvoiceSettings() {
     setInvoiceMessage(null);
+    setInvoiceFieldErrors({});
     const payload = {
       ...invoiceForm,
       defaultCgstRate: Number(invoiceForm.defaultCgstRate),
@@ -85,6 +96,12 @@ export default function CompanySettingsPage() {
       setInvoiceMessage("Saved.");
       toast.push("Invoice settings saved.", "success");
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setInvoiceFieldErrors(fe);
+        setInvoiceMessage(null);
+        return;
+      }
       setInvoiceMessage(err.message);
       toast.push(err.message || "Failed to save invoice settings.", "error");
     } finally {
@@ -106,14 +123,17 @@ export default function CompanySettingsPage() {
             <div>
               <label className="text-sm text-textMuted">Company Name</label>
               <input className="input mt-2" value={form.companyName || ""} onChange={(e) => updateField("companyName", e.target.value)} />
+              {fieldErrors.companyName && <div className="form-error mt-1">{fieldErrors.companyName}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Legal Name</label>
               <input className="input mt-2" value={form.legalName || ""} onChange={(e) => updateField("legalName", e.target.value)} />
+              {fieldErrors.legalName && <div className="form-error mt-1">{fieldErrors.legalName}</div>}
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Address</label>
               <textarea className="input mt-2" value={form.address || ""} onChange={(e) => updateField("address", e.target.value)} />
+              {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">State</label>
@@ -136,22 +156,27 @@ export default function CompanySettingsPage() {
             <div>
               <label className="text-sm text-textMuted">Pincode</label>
               <input className="input mt-2" value={form.pincode || ""} onChange={(e) => updateField("pincode", e.target.value)} />
+              {fieldErrors.pincode && <div className="form-error mt-1">{fieldErrors.pincode}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Phone</label>
               <input className="input mt-2" value={form.phone || ""} onChange={(e) => updateField("phone", e.target.value)} />
+              {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Email</label>
               <input className="input mt-2" value={form.email || ""} onChange={(e) => updateField("email", e.target.value)} />
+              {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">PAN</label>
               <input className="input mt-2" value={form.pan || ""} onChange={(e) => updateField("pan", e.target.value)} />
+              {fieldErrors.pan && <div className="form-error mt-1">{fieldErrors.pan}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GSTIN</label>
               <input className="input mt-2" value={form.gstin || ""} onChange={(e) => updateField("gstin", e.target.value)} />
+              {fieldErrors.gstin && <div className="form-error mt-1">{fieldErrors.gstin}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Logo URL</label>
@@ -178,26 +203,32 @@ export default function CompanySettingsPage() {
             <div>
               <label className="text-sm text-textMuted">GST Range</label>
               <input className="input mt-2" value={invoiceForm.gstRange || ""} onChange={(e) => updateInvoiceField("gstRange", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.gstRange && <div className="form-error mt-1">{invoiceFieldErrors.gstRange}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Division</label>
               <input className="input mt-2" value={invoiceForm.gstDivision || ""} onChange={(e) => updateInvoiceField("gstDivision", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.gstDivision && <div className="form-error mt-1">{invoiceFieldErrors.gstDivision}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Commissionerate</label>
               <input className="input mt-2" value={invoiceForm.gstCommissionerate || ""} onChange={(e) => updateInvoiceField("gstCommissionerate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.gstCommissionerate && <div className="form-error mt-1">{invoiceFieldErrors.gstCommissionerate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default CGST %</label>
               <input className="input mt-2" type="number" value={invoiceForm.defaultCgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultCgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.defaultCgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultCgstRate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default SGST %</label>
               <input className="input mt-2" type="number" value={invoiceForm.defaultSgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultSgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.defaultSgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultSgstRate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default IGST %</label>
               <input className="input mt-2" type="number" value={invoiceForm.defaultIgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultIgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.defaultIgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultIgstRate}</div>}
             </div>
             <div className="col-span-2">
               <div className="text-sm mb-2 text-textMuted">Tax Calculation Mode</div>
@@ -227,18 +258,22 @@ export default function CompanySettingsPage() {
             <div>
               <label className="text-sm text-textMuted">Invoice City</label>
               <input className="input mt-2" value={invoiceForm.invoiceCity || ""} onChange={(e) => updateInvoiceField("invoiceCity", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.invoiceCity && <div className="form-error mt-1">{invoiceFieldErrors.invoiceCity}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice State Code</label>
               <input className="input mt-2" value={invoiceForm.invoiceStateCode || ""} onChange={(e) => updateInvoiceField("invoiceStateCode", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.invoiceStateCode && <div className="form-error mt-1">{invoiceFieldErrors.invoiceStateCode}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Phone</label>
               <input className="input mt-2" value={invoiceForm.invoicePhone || ""} onChange={(e) => updateInvoiceField("invoicePhone", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.invoicePhone && <div className="form-error mt-1">{invoiceFieldErrors.invoicePhone}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Email</label>
               <input className="input mt-2" value={invoiceForm.invoiceEmail || ""} onChange={(e) => updateInvoiceField("invoiceEmail", e.target.value)} disabled={!canEditInvoiceSettings} />
+              {invoiceFieldErrors.invoiceEmail && <div className="form-error mt-1">{invoiceFieldErrors.invoiceEmail}</div>}
             </div>
           </div>
           {invoiceMessage && <div className="form-error">{invoiceMessage}</div>}

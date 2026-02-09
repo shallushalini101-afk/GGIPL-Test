@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
+import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { useParams } from "next/navigation";
-import { FileText } from "lucide-react";
+import { Download, Send, XCircle, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
+import { IconButton } from "../../../components/ui/IconButton";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -24,6 +26,7 @@ export default function CreditNoteDetailPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const toast = useToast();
 
   async function load() {
@@ -59,11 +62,17 @@ export default function CreditNoteDetailPage() {
 
   async function onSave() {
     try {
+      setFieldErrors({});
       setSaving(true);
       const updated = await apiFetch(`/credit-notes/${id}`, { method: "PUT", body: JSON.stringify(form) });
       setNote(updated);
       toast.push("Credit note updated.", "success");
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        return;
+      }
       toast.push(err.message || "Failed to update credit note.", "error");
     } finally {
       setSaving(false);
@@ -258,24 +267,38 @@ export default function CreditNoteDetailPage() {
             <div className="text-base">{note.reason}</div>
           </div>
 
-          <div className="flex gap-3">
-            <button className="btn-view" type="button" onClick={openPdf} disabled={isCancelled}>
-              <FileText className="h-4 w-4" />
-              Download PDF
-            </button>
-            <button className="btn-save" type="button" onClick={onIssue} disabled={saving}>
-              {saving ? <div className="spinner" /> : null}
-              Issue
-            </button>
+          <div className="table-actions">
+            <IconButton
+              icon={<Download className="h-4 w-4" />}
+              tooltip={isCancelled ? "Cancelled notes cannot be downloaded" : "Download PDF"}
+              onClick={openPdf}
+              disabled={isCancelled}
+              ariaLabel="Download PDF"
+            />
+            <IconButton
+              icon={<Send className="h-4 w-4" />}
+              tooltip={canIssue ? "Issue Credit Note" : "Only draft notes can be issued"}
+              onClick={onIssue}
+              disabled={!canIssue || saving}
+              ariaLabel="Issue Credit Note"
+            />
             {canCancel && (
-              <button className="btn-warn" type="button" onClick={onCancelIrn} disabled={saving}>
-                Cancel IRN
-              </button>
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancelIrn}
+                disabled={saving}
+                ariaLabel="Cancel IRN"
+              />
             )}
             {isDraft && (
-              <button className="btn-delete" type="button" onClick={onDelete} disabled={saving}>
-                Delete
-              </button>
+              <IconButton
+                icon={<Trash2 className="h-4 w-4" />}
+                tooltip="Delete"
+                onClick={onDelete}
+                disabled={saving}
+                ariaLabel="Delete"
+              />
             )}
           </div>
         </div>
@@ -294,22 +317,27 @@ export default function CreditNoteDetailPage() {
               <div>
                 <label className="text-sm text-textMuted">Credit Note Date</label>
                 <input className="input mt-2" type="date" value={form.creditNoteDate || ""} onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })} />
+                {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Reason</label>
                 <input className="input mt-2" value={form.reason || ""} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+                {fieldErrors.reason && <div className="form-error mt-1">{fieldErrors.reason}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">PO Number</label>
                 <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+                {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">PO Date</label>
                 <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Base Amount</label>
                 <input className="input mt-2" type="number" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
+                {fieldErrors.baseAmount && <div className="form-error mt-1">{fieldErrors.baseAmount}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">GST Type</label>
@@ -317,10 +345,12 @@ export default function CreditNoteDetailPage() {
                   <option value="CGST_SGST">CGST + SGST</option>
                   <option value="IGST">IGST</option>
                 </select>
+                {fieldErrors.gstType && <div className="form-error mt-1">{fieldErrors.gstType}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">GST Rate %</label>
                 <input className="input mt-2" type="number" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
+                {fieldErrors.gstRate && <div className="form-error mt-1">{fieldErrors.gstRate}</div>}
               </div>
             </div>
             {exceedsRemaining && (

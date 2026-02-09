@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch } from "../../lib/api";
+import { extractFieldErrors } from "../../lib/validationErrors";
 import { useToast } from "../../components/ToastProvider";
 
 type Profile = {
@@ -20,6 +21,7 @@ export default function ProfilePage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const toast = useToast();
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function ProfilePage() {
   const canEditEmail = role === "SUPER_ADMIN";
 
   async function onSave() {
+    setFieldErrors({});
     if (!name.trim()) {
       toast.push("Name is required.", "error");
       return;
@@ -68,6 +71,11 @@ export default function ProfilePage() {
       setConfirm("");
       toast.push("Profile updated.", "success");
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        return;
+      }
       toast.push(err.message || "Failed to update profile.", "error");
     } finally {
       setSaving(false);
@@ -86,6 +94,7 @@ export default function ProfilePage() {
           <div>
             <label className="text-sm text-textMuted">Name</label>
             <input className="input mt-2" value={name} onChange={(e) => setName(e.target.value)} />
+            {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">Email</label>
@@ -95,6 +104,7 @@ export default function ProfilePage() {
               onChange={(e) => setEmail(e.target.value)}
               readOnly={!canEditEmail}
             />
+            {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">Role</label>
@@ -113,6 +123,7 @@ export default function ProfilePage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Leave blank to keep current"
             />
+            {fieldErrors.password && <div className="form-error mt-1">{fieldErrors.password}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">Confirm Password</label>
@@ -123,6 +134,7 @@ export default function ProfilePage() {
               onChange={(e) => setConfirm(e.target.value)}
               placeholder="Repeat new password"
             />
+            {fieldErrors.confirm && <div className="form-error mt-1">{fieldErrors.confirm}</div>}
           </div>
         </div>
 

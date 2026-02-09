@@ -1,17 +1,20 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
+import { extractFieldErrors } from "../../lib/validationErrors";
 import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, FileText, Trash2 } from "lucide-react";
+import { Plus, FileText, Trash2, Eye, Download } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../lib/gstCalculator";
+import { IconButton } from "../../components/ui/IconButton";
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -23,11 +26,14 @@ export default function InvoicesPage() {
   const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [message, setMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [poItems, setPoItems] = useState<any[]>([]);
   const toast = useToast();
+  const searchParams = useSearchParams();
+  const initPoRef = useRef(false);
 
   async function load() {
     setLoading(true);
@@ -57,6 +63,14 @@ export default function InvoicesPage() {
       .then((data) => setInvoiceSettings(data || { taxCalculationMode: "TAX_EXCLUSIVE" }))
       .catch(() => setInvoiceSettings({ taxCalculationMode: "TAX_EXCLUSIVE" }));
   }, []);
+
+  useEffect(() => {
+    if (initPoRef.current) return;
+    const poId = searchParams.get("poId");
+    if (!poId) return;
+    initPoRef.current = true;
+    onPoChange(poId);
+  }, [searchParams]);
 
   useEffect(() => {
     if ((form.items || []).length > 0) {
@@ -166,6 +180,7 @@ export default function InvoicesPage() {
 
   async function onCreate(close: () => void) {
     setMessage(null);
+    setFieldErrors({});
     try {
       setSaving(true);
       const invoiceNumber = String(form.invoiceNumber || "").trim().toUpperCase();
@@ -190,10 +205,33 @@ export default function InvoicesPage() {
       for (const note of creditNotes) {
         const selection = creditNoteSelections[note.id];
         if (!selection?.selected) continue;
-        const { remainingTaxable } = remainingBalances(note);
-        if (Number(selection.applyTaxable || 0) > remainingTaxable) {
+        const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
+        const applyTaxable = Number(selection.applyTaxable || 0);
+        if (applyTaxable > remainingTaxable) {
           throw new Error("Applied taxable amount exceeds remaining credit note balance.");
         }
+        const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+        const appliedCgst = applyTaxable * cgstRate;
+        const appliedSgst = applyTaxable * sgstRate;
+        const appliedIgst = applyTaxable * igstRate;
+        if (appliedCgst > remainingCgst || appliedSgst > remainingSgst || appliedIgst > remainingIgst) {
+          throw new Error("Applied GST exceeds remaining credit note GST.");
+        }
+      }
+      const totalGst = Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0);
+      const totalAppliedGst = creditNotes.reduce((sum, note) => {
+        const selection = creditNoteSelections[note.id];
+        if (!selection?.selected) return sum;
+        const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+        const appliedTaxable = Number(selection.applyTaxable || 0);
+        return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
+      }, 0);
+      if (totalAppliedGst > totalGst) {
+        throw new Error("Applied credit note GST exceeds invoice GST.");
       }
       const applications = creditNotes
         .filter((note) => creditNoteSelections[note.id]?.selected)
@@ -211,6 +249,12 @@ export default function InvoicesPage() {
       toast.push("Invoice created successfully.", "success");
       close();
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        setMessage(null);
+        return;
+      }
       setMessage(err.message);
       toast.push(err.message || "Failed to create invoice.", "error");
     } finally {
@@ -259,7 +303,7 @@ export default function InvoicesPage() {
   }, 0);
   const totalGst = Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0);
   const finalGst = Math.max(0, Number((totalGst - totalAppliedGst).toFixed(2)));
-  const finalTotal = Math.max(0, Number((Number(form.total || 0) - totalAppliedGst).toFixed(2)));
+  const netPayable = Math.max(0, Number((Number(form.subtotal || 0) + finalGst).toFixed(2)));
   const hasCreditAdjustments = creditNotes.some((note) => creditNoteSelections[note.id]?.selected && Number(creditNoteSelections[note.id]?.applyTaxable || 0) > 0);
 
   async function onDelete(inv: any) {
@@ -289,10 +333,18 @@ export default function InvoicesPage() {
                   <label className="text-sm text-textMuted">Purchase Order</label>
                   <select className="input mt-2" value={form.poId || ""} onChange={(e) => onPoChange(e.target.value)}>
                     <option value="">Select PO</option>
-                    {pos.map((p) => (
-                      <option key={p.id} value={p.id}>{p.poNumber}</option>
-                    ))}
+                    {pos.map((p) => {
+                      const isSuperseded = p.status === "SUPERSEDED";
+                      const disabled = isSuperseded;
+                      const suffix = isSuperseded ? " (Superseded)" : "";
+                      return (
+                        <option key={p.id} value={p.id} disabled={disabled}>
+                          {p.poNumber}{suffix}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Employee</label>
@@ -302,6 +354,7 @@ export default function InvoicesPage() {
                       <option key={e.id} value={e.id}>{e.name}</option>
                     ))}
                   </select>
+                  {fieldErrors.employeeId && <div className="form-error mt-1">{fieldErrors.employeeId}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Invoice Number</label>
@@ -310,6 +363,7 @@ export default function InvoicesPage() {
                     value={form.invoiceNumber || ""}
                     onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })}
                   />
+                  {fieldErrors.invoiceNumber && <div className="form-error mt-1">{fieldErrors.invoiceNumber}</div>}
                   <div className="text-xs text-textMuted mt-1">
                     Invoice number must be alphanumeric, can include /, -, uppercase only.
                   </div>
@@ -317,6 +371,7 @@ export default function InvoicesPage() {
                 <div>
                   <label className="text-sm text-textMuted">Invoice Date</label>
                   <input className="input mt-2" type="date" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+                  {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Tax Type</label>
@@ -332,6 +387,7 @@ export default function InvoicesPage() {
                     <option value="CGST_SGST">CGST + SGST</option>
                     <option value="IGST">IGST</option>
                   </select>
+                  {fieldErrors.taxType && <div className="form-error mt-1">{fieldErrors.taxType}</div>}
                 </div>
               </div>
 
@@ -451,12 +507,12 @@ export default function InvoicesPage() {
                     {hasCreditAdjustments && (
                       <>
                         <div className="border-t border-border pt-2 flex items-center justify-between text-sm">
-                          <span className="text-textMuted">Final GST (After Credit Notes)</span>
+                          <span className="text-textMuted">GST Payable (After Credit Notes)</span>
                           <span>{formatCurrency(finalGst)}</span>
                         </div>
                         <div className="flex items-center justify-between text-base font-semibold">
-                          <span>Final Total (After Credit Notes)</span>
-                          <span>{formatCurrency(finalTotal)}</span>
+                          <span>Net Payable (After GST Adjustment)</span>
+                          <span>{formatCurrency(netPayable)}</span>
                         </div>
                       </>
                     )}
@@ -610,24 +666,27 @@ export default function InvoicesPage() {
                 render: (inv) => {
                   const canDelete = inv.status === "DRAFT" && !inv.irnRecord;
                   return (
-                    <div className="flex gap-2">
-                      <button className="btn-view" onClick={() => openDetails(inv.id)}>
-                        <FileText className="h-4 w-4" />
-                        Details
-                      </button>
-                      <button className="btn-view" onClick={() => openPdf(inv.id)} disabled={inv.status === "CANCELLED"}>
-                        <FileText className="h-4 w-4" />
-                        PDF
-                      </button>
-                      <button
-                        className="btn-delete"
-                        type="button"
+                    <div className="table-actions">
+                      <IconButton
+                        icon={<Eye className="h-4 w-4" />}
+                        tooltip="Details"
+                        onClick={() => openDetails(inv.id)}
+                        ariaLabel="Details"
+                      />
+                      <IconButton
+                        icon={<Download className="h-4 w-4" />}
+                        tooltip={inv.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+                        onClick={() => openPdf(inv.id)}
+                        disabled={inv.status === "CANCELLED"}
+                        ariaLabel="Download PDF"
+                      />
+                      <IconButton
+                        icon={<Trash2 className="h-4 w-4" />}
+                        tooltip={canDelete ? "Delete" : "Submitted invoices cannot be deleted"}
                         onClick={() => onDelete(inv)}
-                        title={canDelete ? "" : "Submitted documents cannot be deleted. Cancel if required."}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Delete
-                      </button>
+                        disabled={!canDelete}
+                        ariaLabel="Delete"
+                      />
                     </div>
                   );
                 },

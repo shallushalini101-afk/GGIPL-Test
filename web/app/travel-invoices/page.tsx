@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
+import { extractFieldErrors } from "../../lib/validationErrors";
 import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, FileText, Trash2 } from "lucide-react";
+import { Plus, Trash2, Eye, Download } from "lucide-react";
+import { IconButton } from "../../components/ui/IconButton";
 
 export default function TravelInvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -16,6 +18,7 @@ export default function TravelInvoicesPage() {
   const [form, setForm] = useState<any>({ items: [] });
   const [item, setItem] = useState<any>({ category: "Flight", description: "", fromDate: "", toDate: "", receiptNumber: "", quantity: 1, rate: 0, gstRate: 0, amount: 0 });
   const [message, setMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -44,6 +47,7 @@ export default function TravelInvoicesPage() {
   async function onCreate(close: () => void) {
     setMessage(null);
     try {
+      setFieldErrors({});
       setSaving(true);
       await apiFetch("/travel-invoices", { method: "POST", body: JSON.stringify(form) });
       setForm({ items: [] });
@@ -51,6 +55,12 @@ export default function TravelInvoicesPage() {
       toast.push("Travel invoice created.", "success");
       close();
     } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        setMessage(null);
+        return;
+      }
       setMessage(err.message);
       toast.push(err.message || "Failed to create travel invoice.", "error");
     } finally {
@@ -99,6 +109,7 @@ export default function TravelInvoicesPage() {
                       <option key={p.id} value={p.id}>{p.poNumber}</option>
                     ))}
                   </select>
+                  {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Employee</label>
@@ -108,26 +119,32 @@ export default function TravelInvoicesPage() {
                       <option key={e.id} value={e.id}>{e.name}</option>
                     ))}
                   </select>
+                  {fieldErrors.employeeId && <div className="form-error mt-1">{fieldErrors.employeeId}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Invoice Date</label>
                   <input className="input mt-2" type="date" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+                  {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Subtotal</label>
                   <input className="input mt-2" type="number" value={form.subtotal || 0} onChange={(e) => setForm({ ...form, subtotal: Number(e.target.value) })} />
+                  {fieldErrors.subtotal && <div className="form-error mt-1">{fieldErrors.subtotal}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">CGST</label>
                   <input className="input mt-2" type="number" value={form.cgst || 0} onChange={(e) => setForm({ ...form, cgst: Number(e.target.value) })} />
+                  {fieldErrors.cgst && <div className="form-error mt-1">{fieldErrors.cgst}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">SGST</label>
                   <input className="input mt-2" type="number" value={form.sgst || 0} onChange={(e) => setForm({ ...form, sgst: Number(e.target.value) })} />
+                  {fieldErrors.sgst && <div className="form-error mt-1">{fieldErrors.sgst}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Total</label>
                   <input className="input mt-2" type="number" value={form.total || 0} onChange={(e) => setForm({ ...form, total: Number(e.target.value) })} />
+                  {fieldErrors.total && <div className="form-error mt-1">{fieldErrors.total}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Advance Paid</label>
@@ -246,24 +263,27 @@ export default function TravelInvoicesPage() {
                 render: (inv) => {
                   const canDelete = inv.status === "DRAFT" && !inv.irn;
                   return (
-                    <div className="flex justify-end gap-2">
-                      <button className="btn-view" type="button" onClick={() => openDetails(inv.id)}>
-                        <FileText className="h-4 w-4" />
-                        Details
-                      </button>
-                      <button className="btn-view" type="button" onClick={() => openPdf(inv.id)} disabled={inv.status === "CANCELLED"}>
-                        <FileText className="h-4 w-4" />
-                        PDF
-                      </button>
-                      <button
-                        className="btn-delete"
-                        type="button"
+                    <div className="table-actions">
+                      <IconButton
+                        icon={<Eye className="h-4 w-4" />}
+                        tooltip="Details"
+                        onClick={() => openDetails(inv.id)}
+                        ariaLabel="Details"
+                      />
+                      <IconButton
+                        icon={<Download className="h-4 w-4" />}
+                        tooltip={inv.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+                        onClick={() => openPdf(inv.id)}
+                        disabled={inv.status === "CANCELLED"}
+                        ariaLabel="Download PDF"
+                      />
+                      <IconButton
+                        icon={<Trash2 className="h-4 w-4" />}
+                        tooltip={canDelete ? "Delete" : "Submitted invoices cannot be deleted"}
                         onClick={() => onDelete(inv.id, canDelete)}
-                        title={canDelete ? "" : "Submitted documents cannot be deleted. Cancel if required."}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Delete
-                      </button>
+                        disabled={!canDelete}
+                        ariaLabel="Delete"
+                      />
                     </div>
                   );
                 },
