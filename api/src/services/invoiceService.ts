@@ -1,10 +1,12 @@
 import { prisma } from "../config/prisma";
 import { InvoiceStatus, TaxCalculationMode } from "@prisma/client";
+import { calculateInvoiceTotals, DEFAULT_GST_RATES } from "../utils/gstCalculator";
 
 type InvoiceItemInput = {
   description: string;
   quantity: number;
   rate: number;
+  unit?: string;
   hsnSac: string;
   cgstRate?: number;
   sgstRate?: number;
@@ -16,18 +18,6 @@ type CreditNoteApplicationInput = {
   creditNoteId: string;
   applyTaxable: number;
 };
-
-function calcExclusive(gross: number, totalRate: number) {
-  const taxable = gross;
-  const tax = (taxable * totalRate) / 100;
-  return { taxable, tax };
-}
-
-function calcInclusive(gross: number, totalRate: number) {
-  const taxable = totalRate === 0 ? gross : gross / (1 + totalRate / 100);
-  const tax = gross - taxable;
-  return { taxable, tax };
-}
 
 function toNumber(value: any) {
   return Number(value || 0);
@@ -50,17 +40,25 @@ export async function createInvoiceWithSnapshot(input: {
   creditNoteApplications?: CreditNoteApplicationInput[];
 }) {
   // FINANCIAL IMMUTABILITY: Do not modify without accounting approval.
+  if (!input.items || input.items.length < 1) {
+    throw new Error("Invoice must contain at least one item");
+  }
   const company = await prisma.companySettings.findFirst();
   if (!company) throw new Error("Company settings missing");
   const settings = await prisma.invoiceSettings.findFirst();
   if (!settings) throw new Error("Invoice settings missing");
 
   const taxType = input.taxType ?? "CGST_SGST";
-  const computed = computeTotals(input.items, settings.taxCalculationMode, {
-    cgst: taxType === "IGST" ? 0 : toNumber(settings.defaultCgstRate),
-    sgst: taxType === "IGST" ? 0 : toNumber(settings.defaultSgstRate),
-    igst: taxType === "IGST" ? toNumber(settings.defaultIgstRate) : 0,
-  });
+  const computed = calculateInvoiceTotals(
+    input.items,
+    settings.taxCalculationMode,
+    {
+      cgst: taxType === "IGST" ? 0 : toNumber(settings.defaultCgstRate || DEFAULT_GST_RATES.cgst),
+      sgst: taxType === "IGST" ? 0 : toNumber(settings.defaultSgstRate || DEFAULT_GST_RATES.sgst),
+      igst: taxType === "IGST" ? toNumber(settings.defaultIgstRate || DEFAULT_GST_RATES.igst) : 0,
+    },
+    { applyDefaultsOnZero: true, useItemAmount: false }
+  );
 
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "PurchaseOrder" WHERE "id" = ${input.poId} FOR UPDATE`;
@@ -75,6 +73,21 @@ export async function createInvoiceWithSnapshot(input: {
       _sum: { total: true },
     });
     const remainingPo = Number(poAmount) - Number(invoicedSum._sum.total || 0);
+    if (po.billingType === "REIMBURSEMENT_LIMIT") {
+      const invoiceTotals = await tx.invoice.aggregate({
+        where: { poId: input.poId, irnStatus: { not: "CANCELLED" } },
+        _sum: { total: true },
+      });
+      const travelTotals = await tx.travelInvoice.aggregate({
+        where: { poId: input.poId, status: { not: "CANCELLED" } },
+        _sum: { total: true },
+      });
+      const used = Number(invoiceTotals._sum.total || 0) + Number(travelTotals._sum.total || 0);
+      const limit = Number(po.reimbursementLimit || 0);
+      if (limit > 0 && used + computed.total > limit) {
+        throw new Error("Invoice exceeds reimbursement limit for this PO");
+      }
+    }
 
     let adjustedCreditNotes: Array<{
       before: any;
@@ -262,54 +275,7 @@ function computeTotals(
   mode: TaxCalculationMode,
   defaults: { cgst: number; sgst: number; igst: number }
 ) {
-  let subtotal = 0;
-  let cgst = 0;
-  let sgst = 0;
-  let igst = 0;
-
-  const computedItems = items.map((item) => {
-    const qty = Number(item.quantity);
-    const rate = Number(item.rate);
-    const gross = qty * rate;
-
-    const cgstRate = item.cgstRate == null || item.cgstRate === 0 ? defaults.cgst : item.cgstRate;
-    const sgstRate = item.sgstRate == null || item.sgstRate === 0 ? defaults.sgst : item.sgstRate;
-    const igstRate = item.igstRate == null || item.igstRate === 0 ? defaults.igst : item.igstRate;
-    const totalRate = cgstRate + sgstRate + igstRate;
-
-    const calc = mode === "TAX_INCLUSIVE" ? calcInclusive(gross, totalRate) : calcExclusive(gross, totalRate);
-
-    const itemCgst = (calc.tax * cgstRate) / (totalRate || 1);
-    const itemSgst = (calc.tax * sgstRate) / (totalRate || 1);
-    const itemIgst = (calc.tax * igstRate) / (totalRate || 1);
-
-    subtotal += calc.taxable;
-    cgst += itemCgst;
-    sgst += itemSgst;
-    igst += itemIgst;
-
-    return {
-      description: item.description,
-      quantity: qty,
-      rate,
-      hsnSac: item.hsnSac,
-      cgstRate,
-      sgstRate,
-      igstRate,
-      amount: Number(calc.taxable.toFixed(2)),
-    };
-  });
-
-  const total = subtotal + cgst + sgst + igst;
-
-  return {
-    subtotal: Number(subtotal.toFixed(2)),
-    cgst: Number(cgst.toFixed(2)),
-    sgst: Number(sgst.toFixed(2)),
-    igst: Number(igst.toFixed(2)),
-    total: Number(total.toFixed(2)),
-    items: computedItems,
-  };
+  return calculateInvoiceTotals(items, mode, defaults, { applyDefaultsOnZero: true, useItemAmount: false });
 }
 
 export async function updateInvoiceWithGuard(id: string, data: any) {
@@ -321,33 +287,64 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
   if (data.status !== undefined) {
     throw new Error("Invoice status can only be changed via system actions");
   }
-  const submitted = existing.status === "SUBMITTED" || existing.status === "IRN_GENERATED" || Boolean(existing.immutableAt);
-  const metadataWhitelist = new Set(["invoiceDate"]);
-  if (submitted) {
-    const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
-    if (hasDisallowed) {
-      throw new Error("Only non-financial metadata fields can be edited after submission.");
+  if (existing.status !== "DRAFT" || Boolean(existing.immutableAt)) {
+    return "IMMUTABLE" as const;
+  }
+  if (data.invoiceDate) {
+    const invoiceDate = new Date(data.invoiceDate);
+    if (Number.isNaN(invoiceDate.getTime())) {
+      throw new Error("Invalid invoice date");
     }
+    const today = new Date();
+    if (invoiceDate > today) {
+      throw new Error("Invoice date cannot be in the future");
+    }
+    const po = await prisma.purchaseOrder.findUnique({ where: { id: data.poId ?? existing.poId } });
+    if (po?.poDate && po.poDate > invoiceDate) {
+      throw new Error("PO date cannot be after invoice date");
+    }
+  }
+
+  let totalsOverride: { subtotal: number; cgst: number; sgst: number; igst: number; total: number; items: any[] } | null = null;
+  if (data.items && Array.isArray(data.items) && data.items.length > 0) {
+    const settings = await prisma.invoiceSettings.findFirst();
+    if (!settings) throw new Error("Invoice settings missing");
+    const taxType = data.taxType ?? (Number(existing.igst || 0) > 0 ? "IGST" : "CGST_SGST");
+    totalsOverride = calculateInvoiceTotals(
+      data.items,
+      settings.taxCalculationMode,
+      {
+        cgst: taxType === "IGST" ? 0 : toNumber(settings.defaultCgstRate || DEFAULT_GST_RATES.cgst),
+        sgst: taxType === "IGST" ? 0 : toNumber(settings.defaultSgstRate || DEFAULT_GST_RATES.sgst),
+        igst: taxType === "IGST" ? toNumber(settings.defaultIgstRate || DEFAULT_GST_RATES.igst) : 0,
+      },
+      { applyDefaultsOnZero: true, useItemAmount: false }
+    );
+  }
+
+  if (data.items && Array.isArray(data.items) && data.items.length < 1) {
+    throw new Error("Invoice must contain at least one item");
   }
 
   const updated = await prisma.invoice.update({
     where: { id },
     data: {
+      invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
       invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
       poId: data.poId ?? existing.poId,
       employeeId: data.employeeId ?? existing.employeeId,
-      subtotal: data.subtotal ?? existing.subtotal,
-      cgst: data.cgst ?? existing.cgst,
-      sgst: data.sgst ?? existing.sgst,
-      igst: data.igst ?? existing.igst,
-      total: data.total ?? existing.total,
+      subtotal: totalsOverride?.subtotal ?? data.subtotal ?? existing.subtotal,
+      cgst: totalsOverride?.cgst ?? data.cgst ?? existing.cgst,
+      sgst: totalsOverride?.sgst ?? data.sgst ?? existing.sgst,
+      igst: totalsOverride?.igst ?? data.igst ?? existing.igst,
+      total: totalsOverride?.total ?? data.total ?? existing.total,
       status: data.status ?? existing.status,
-      items: data.items ? { deleteMany: {}, create: data.items } : undefined,
+      items: data.items ? { deleteMany: {}, create: totalsOverride?.items ?? data.items } : undefined,
     },
     include: { items: true },
   });
 
-  return { before: existing, updated, metadataOnly: submitted } as const;
+  return { before: existing, updated, metadataOnly: false } as const;
 }
 
 export async function submitInvoiceWithIrn(

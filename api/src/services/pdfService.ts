@@ -2,6 +2,8 @@ import { assembleInvoicePrint } from "./invoiceAssembler";
 import { assembleCreditNotePrint } from "./creditNoteAssembler";
 import { assembleDebitNotePrint } from "./debitNoteAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem } from "./documentPdfRenderer";
+import { amountToWords } from "../utils/amountToWords";
+import path from "node:path";
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
@@ -9,17 +11,21 @@ const defaultNotes = [
   "Interest @24% per annum will be charged if not paid on due date.",
 ];
 
-function toItems(items: Array<{ description: string; quantity: number; rate: number; hsnSac: string; cgstRate: number; sgstRate: number; igstRate?: number; amount: number }>): DocumentPdfItem[] {
+function toItems(items: Array<{ description: string; quantity: number; rate: number; hsnSac: string; unit?: string; cgstRate: number; sgstRate: number; igstRate?: number; amount: number; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; totalAmount?: number }>): DocumentPdfItem[] {
   return items.map((item) => ({
     description: item.description,
     hsnSac: item.hsnSac,
     quantity: Number(item.quantity || 0),
-    unit: "Nos",
+    unit: item.unit || "Nos",
     rate: Number(item.rate || 0),
-    taxableAmount: Number(item.amount || 0),
+    taxableAmount: Number(item.taxableAmount ?? item.amount ?? 0),
     cgstRate: Number(item.cgstRate || 0),
     sgstRate: Number(item.sgstRate || 0),
     igstRate: Number(item.igstRate || 0),
+    cgstAmount: item.cgstAmount != null ? Number(item.cgstAmount || 0) : undefined,
+    sgstAmount: item.sgstAmount != null ? Number(item.sgstAmount || 0) : undefined,
+    igstAmount: item.igstAmount != null ? Number(item.igstAmount || 0) : undefined,
+    totalAmount: item.totalAmount != null ? Number(item.totalAmount || 0) : undefined,
   }));
 }
 
@@ -38,9 +44,12 @@ export async function generateInvoicePdf(invoiceId: string) {
 
   const doc: DocumentPdfDTO = {
     title: "SERVICE INVOICE",
-    copyLabel: "ORIGINAL COPY",
+    copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
     sectionTitle: "e-Service Invoice details",
+    amountInWords: amountToWords(Number(dto.total || 0)),
+    preparedBy: "GG Instruments Pvt Ltd",
+    checkedBy: "GG Instruments Pvt Ltd",
     company: {
       name: dto.company.companyName,
       legalName: dto.company.legalName,
@@ -56,6 +65,7 @@ export async function generateInvoicePdf(invoiceId: string) {
       gstCommissionerate: dto.company.gstCommissionerate,
       phone: dto.company.invoicePhone,
       email: dto.company.invoiceEmail,
+      logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
     },
     documentInfoLeft: [
       { label: "GSTIN No", value: dto.company.gstin },
@@ -122,6 +132,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
 
   const doc: DocumentPdfDTO = {
     title: "CREDIT NOTE",
+    copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     sectionTitle: "Credit Note details",
     company: {
       name: dto.company.companyName,
@@ -138,14 +149,16 @@ export async function generateCreditNotePdf(creditNoteId: string) {
       gstCommissionerate: dto.company.gstCommissionerate,
       phone: dto.company.invoicePhone,
       email: dto.company.invoiceEmail,
+      logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
     },
     documentInfoLeft: [
       { label: "Credit Note No", value: dto.creditNoteNumber },
       { label: "Date", value: dto.creditNoteDate },
-      { label: "Invoice No", value: dto.invoiceNumber },
+      { label: "Reference Type", value: "Purchase Order" },
+      { label: "PO Number", value: dto.poNumber },
     ],
     documentInfoRight: [
-      { label: "Invoice IRN", value: dto.invoiceIrn || "-" },
+      { label: "PO Date", value: dto.poDate },
       { label: "GSTIN", value: dto.company.gstin },
       { label: "PAN", value: dto.company.pan },
     ],
@@ -160,14 +173,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
     },
     items: toItems(dto.items),
     totals,
-    irn: dto.irn
-      ? {
-          irnNumber: dto.irn.irnNumber,
-          signedQr: dto.irn.signedQr,
-          ackNumber: dto.irn.ackNumber,
-          ackDate: dto.irn.ackDate,
-        }
-      : undefined,
+    irn: undefined,
     notes: defaultNotes,
     reason: dto.reason,
   };
@@ -190,6 +196,7 @@ export async function generateDebitNotePdf(debitNoteId: string) {
 
   const doc: DocumentPdfDTO = {
     title: "DEBIT NOTE",
+    copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     sectionTitle: "Debit Note details",
     company: {
       name: dto.company.companyName,
@@ -206,14 +213,16 @@ export async function generateDebitNotePdf(debitNoteId: string) {
       gstCommissionerate: dto.company.gstCommissionerate,
       phone: dto.company.invoicePhone,
       email: dto.company.invoiceEmail,
+      logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
     },
     documentInfoLeft: [
       { label: "Debit Note No", value: dto.debitNoteNumber },
       { label: "Date", value: dto.debitNoteDate },
-      { label: "Invoice No", value: dto.referenceInvoiceNumber },
+      { label: "Reference Type", value: "Purchase Order" },
+      { label: "PO Number", value: dto.poNumber },
     ],
     documentInfoRight: [
-      { label: "Invoice IRN", value: dto.referenceInvoiceIrn || "-" },
+      { label: "PO Date", value: dto.poDate },
       { label: "GSTIN", value: dto.company.gstin },
       { label: "PAN", value: dto.company.pan },
     ],
@@ -240,14 +249,7 @@ export async function generateDebitNotePdf(debitNoteId: string) {
       },
     ],
     totals,
-    irn: dto.irn
-      ? {
-          irnNumber: dto.irn.irnNumber,
-          signedQr: dto.irn.signedQr,
-          ackNumber: dto.irn.ackNumber,
-          ackDate: dto.irn.ackDate,
-        }
-      : undefined,
+    irn: undefined,
     notes: defaultNotes,
   };
 

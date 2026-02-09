@@ -17,7 +17,7 @@ export default function PurchaseOrdersPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({ items: [], employeeIds: [], serviceType: "SERVICES" });
+  const [form, setForm] = useState<any>({ items: [], employeeIds: [], serviceType: "SERVICES", billingType: "ONE_TIME" });
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [item, setItem] = useState<any>({
     serviceId: "",
@@ -36,6 +36,13 @@ export default function PurchaseOrdersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [metadataOnly, setMetadataOnly] = useState(false);
   const toast = useToast();
+
+  const formatDate = (value?: string) => {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "-";
+    return date.toLocaleDateString("en-GB");
+  };
 
   async function load() {
     setLoading(true);
@@ -76,7 +83,8 @@ export default function PurchaseOrdersPage() {
           ? {
               poNumber: form.poNumber,
               poDate: form.poDate,
-              validTill: form.validTill,
+              startDate: form.startDate,
+              endDate: form.endDate,
               isActive: form.isActive,
             }
           : form;
@@ -86,7 +94,7 @@ export default function PurchaseOrdersPage() {
         await apiFetch("/purchase-orders", { method: "POST", body: JSON.stringify(form) });
         toast.push("Purchase order created.", "success");
       }
-      setForm({ items: [], employeeIds: [], serviceType: "SERVICES" });
+      setForm({ items: [], employeeIds: [], serviceType: "SERVICES", billingType: "ONE_TIME" });
       setEditingId(null);
       setMetadataOnly(false);
       await load();
@@ -120,9 +128,12 @@ export default function PurchaseOrdersPage() {
       accountId: po.accountId,
       employeeIds: (po.employees || []).map((pe: any) => pe.employeeId),
       poDate: po.poDate?.slice(0, 10),
-      validTill: po.validTill?.slice(0, 10),
+      startDate: po.startDate?.slice(0, 10),
+      endDate: po.endDate?.slice(0, 10),
       status: po.status,
       serviceType: po.serviceType || "SERVICES",
+      billingType: po.billingType || "ONE_TIME",
+      reimbursementLimit: po.reimbursementLimit ?? "",
       isActive: po.isActive,
       items: (po.items || []).map((i: any) => ({
         serviceId: i.serviceId,
@@ -221,8 +232,12 @@ export default function PurchaseOrdersPage() {
                   <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
                 </div>
                 <div>
-                  <label className="text-sm text-textMuted">Valid Till</label>
-                  <input className="input mt-2" type="date" value={form.validTill || ""} onChange={(e) => setForm({ ...form, validTill: e.target.value })} />
+                  <label className="text-sm text-textMuted">Start Date</label>
+                  <input className="input mt-2" type="date" value={form.startDate || ""} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+                </div>
+                <div>
+                  <label className="text-sm text-textMuted">End Date</label>
+                  <input className="input mt-2" type="date" value={form.endDate || ""} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Status</label>
@@ -242,6 +257,32 @@ export default function PurchaseOrdersPage() {
                     <option value="TRAVEL">TRAVEL</option>
                   </select>
                 </div>
+                <div>
+                  <label className="text-sm text-textMuted">Billing Type</label>
+                  <select
+                    className="input mt-2"
+                    disabled={metadataOnly}
+                    value={form.billingType || "ONE_TIME"}
+                    onChange={(e) => setForm({ ...form, billingType: e.target.value })}
+                  >
+                    <option value="ONE_TIME">One Time</option>
+                    <option value="MONTHLY_FEE">Monthly Fee</option>
+                    <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
+                  </select>
+                </div>
+                {form.billingType === "REIMBURSEMENT_LIMIT" && (
+                  <div>
+                    <label className="text-sm text-textMuted">Reimbursement Limit</label>
+                    <input
+                      className="input mt-2"
+                      disabled={metadataOnly}
+                      type="number"
+                      min={0}
+                      value={form.reimbursementLimit ?? ""}
+                      onChange={(e) => setForm({ ...form, reimbursementLimit: Number(e.target.value) })}
+                    />
+                  </div>
+                )}
                 <label className="flex items-center gap-2 text-sm text-textMuted">
                   <input
                     type="checkbox"
@@ -338,7 +379,13 @@ export default function PurchaseOrdersPage() {
                 ),
                 render: (po) => (
                   <div className="cell-stack">
-                    <span className="cell-title">{highlight(po.poNumber, search)}</span>
+                    <button
+                      className="cell-title text-primary underline text-left"
+                      type="button"
+                      onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+                    >
+                      {highlight(po.poNumber, search)}
+                    </button>
                     <span className="cell-subtle">{po.account?.companyName || "-"}</span>
                   </div>
                 ),
@@ -371,7 +418,17 @@ export default function PurchaseOrdersPage() {
                 render: (po) => (
                   <div className="cell-stack">
                     <span className="cell-title">{po.poDate?.slice(0, 10) || "-"}</span>
-                    <span className="cell-subtle">Valid till: {po.validTill?.slice(0, 10) || "-"}</span>
+                  </div>
+                ),
+              },
+              {
+                key: "servicePeriod",
+                header: "Service Period",
+                render: (po) => (
+                  <div className="cell-stack">
+                    <span className="cell-title">
+                      {formatDate(po.startDate)} – {formatDate(po.endDate)}
+                    </span>
                   </div>
                 ),
               },
@@ -409,6 +466,18 @@ export default function PurchaseOrdersPage() {
                   <span className={`badge ${po.status === "CLOSED" ? "badge-muted" : "badge-success"}`}>
                     {po.status || "DRAFT"}
                   </span>
+                ),
+              },
+              {
+                key: "billingType",
+                header: "Billing Type",
+                render: (po) => (
+                  <div className="cell-stack">
+                    <span className="cell-title">{po.billingType || "-"}</span>
+                    {po.billingType === "REIMBURSEMENT_LIMIT" && (
+                      <span className="cell-subtle">Limit: {formatCurrency(po.reimbursementLimit || 0)}</span>
+                    )}
+                  </div>
                 ),
               },
               {

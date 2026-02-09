@@ -7,6 +7,7 @@ import {
   createDebitNoteHandler,
   cancelDebitNote,
   downloadDebitNotePdf,
+  deleteDebitNote,
   getDebitNote,
   issueDebitNote,
   listDebitNotes,
@@ -26,5 +27,6 @@ router.put("/:id", validateBody(debitNoteUpdateSchema), asyncHandler(updateDebit
 router.post("/:id/issue", asyncHandler(issueDebitNote));
 router.post("/:id/cancel", asyncHandler(cancelDebitNote));
 router.get("/:id/pdf", asyncHandler(downloadDebitNotePdf));
+router.delete("/:id", asyncHandler(deleteDebitNote));
 
 export default router;

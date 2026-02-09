@@ -1,5 +1,6 @@
 import { assembleTravelInvoicePrint } from "./travelInvoiceAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO } from "./documentPdfRenderer";
+import path from "node:path";
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
@@ -14,7 +15,7 @@ export async function generateTravelInvoicePdf(id: string) {
 
   const doc: DocumentPdfDTO = {
     title: "SERVICE INVOICE",
-    copyLabel: "ORIGINAL COPY",
+    copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
     sectionTitle: "e-Service Invoice details",
     company: {
@@ -31,6 +32,7 @@ export async function generateTravelInvoicePdf(id: string) {
       gstCommissionerate: dto.company.gstCommissionerate,
       phone: dto.company.phone,
       email: dto.company.email,
+      logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
     },
     documentInfoLeft: [
       { label: "GSTIN No", value: dto.company.gstin },

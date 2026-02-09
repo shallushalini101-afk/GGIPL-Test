@@ -2,11 +2,11 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction, InvoiceStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { generateInvoiceNumber } from "../utils/numbering";
 import { MockIrnService } from "../services/irnService";
 import { generateInvoicePdf } from "../services/pdfService";
 import { buildIrnPayload } from "../services/irnPayloadBuilder";
 import { createInvoiceWithSnapshot, submitInvoiceWithIrn, updateInvoiceWithGuard } from "../services/invoiceService";
+import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
 
 /**
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
@@ -16,10 +16,11 @@ import { createInvoiceWithSnapshot, submitInvoiceWithIrn, updateInvoiceWithGuard
 const irnService = new MockIrnService();
 
 export async function listInvoices(req: Request, res: Response) {
-  const { dateFrom, dateTo, status, employeeId } = req.query as any;
+  const { dateFrom, dateTo, status, employeeId, poId } = req.query as any;
   const filters: any = {};
   if (status) filters.status = status as InvoiceStatus;
   if (employeeId) filters.employeeId = employeeId;
+  if (poId) filters.poId = poId;
   if (dateFrom || dateTo) {
     filters.invoiceDate = {};
     if (dateFrom) filters.invoiceDate.gte = new Date(dateFrom);
@@ -41,24 +42,58 @@ export async function getInvoice(req: Request, res: Response) {
     include: { items: true, employee: true, purchaseOrder: true, irnRecord: true, creditNotes: true, debitNotes: true, account: true },
   });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
-  return res.json(invoice);
+  const creditNoteTotal = (invoice.creditNotes || [])
+    .filter((note) => ["DRAFT", "ISSUED", "ADJUSTED"].includes(note.status))
+    .reduce((sum, note) => sum + Number(note.total || 0), 0);
+  const originalTotal = Number(invoice.total || 0);
+  const netPayable = Number((originalTotal - creditNoteTotal).toFixed(2));
+  return res.json({ ...invoice, originalTotal, creditNoteTotal, netPayable });
 }
 
 export async function createInvoice(req: Request, res: Response) {
   const data = req.body as any;
-  const po = await prisma.purchaseOrder.findUnique({ where: { id: data.poId } });
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id: data.poId },
+    include: { items: { include: { service: true } } },
+  });
   if (!po) return res.status(400).json({ message: "PO not found" });
+  const invoiceDate = new Date(data.invoiceDate);
+  const today = new Date();
+  if (Number.isNaN(invoiceDate.getTime())) {
+    return res.status(400).json({ message: "Invalid invoice date" });
+  }
+  if (invoiceDate > today) {
+    return res.status(400).json({ message: "Invoice date cannot be in the future" });
+  }
+  if (po.poDate && po.poDate > invoiceDate) {
+    return res.status(400).json({ message: "PO date cannot be after invoice date" });
+  }
 
-  const invoiceNumber = await generateInvoiceNumber(new Date(data.invoiceDate));
+  let items = data.items;
+  if (!items || items.length === 0) {
+    items = mapPurchaseOrderItemsToInvoiceItems(po.items);
+  }
+  if (!items || items.length < 1) {
+    return res.status(400).json({ message: "Invoice must contain at least one item" });
+  }
+  const missingHsn = (items || []).some((i: any) => !i.hsnSac || String(i.hsnSac).trim().length === 0);
+  if (missingHsn) {
+    return res.status(400).json({ message: "Invoice item HSN/SAC is required" });
+  }
+
+  const invoiceNumber = String(data.invoiceNumber || "").trim().toUpperCase();
+  if (!invoiceNumber) {
+    return res.status(400).json({ message: "Invoice number is required" });
+  }
   const result = await createInvoiceWithSnapshot({
     invoiceId: data.invoiceId,
     invoiceNumber,
-    invoiceDate: data.invoiceDate,
+    invoiceDate: invoiceDate.toISOString(),
     poId: data.poId,
     employeeId: data.employeeId,
     accountId: po.accountId,
     status: data.status ?? "DRAFT",
-    items: data.items,
+    items,
     taxType: data.taxType,
     creditNoteApplications: data.creditNoteApplications,
   });
@@ -218,6 +253,22 @@ export async function downloadInvoicePdf(req: Request, res: Response) {
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
   if (invoice.status === "CANCELLED") {
     return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  }
+  const pdfBuffer = await generateInvoicePdf(id);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename=invoice-${id}.pdf`);
+  return res.send(pdfBuffer);
+}
+
+export async function regenerateInvoicePdf(req: Request, res: Response) {
+  const { id } = req.params;
+  const invoice = await prisma.invoice.findUnique({ where: { id }, include: { irnRecord: true } });
+  if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+  if (invoice.status !== "DRAFT") {
+    return res.status(400).json({ message: "PDF regeneration is only allowed for draft invoices." });
+  }
+  if (invoice.irnRecord) {
+    return res.status(400).json({ message: "IRN already generated. Draft PDFs cannot be regenerated." });
   }
   const pdfBuffer = await generateInvoicePdf(id);
   res.setHeader("Content-Type", "application/pdf");

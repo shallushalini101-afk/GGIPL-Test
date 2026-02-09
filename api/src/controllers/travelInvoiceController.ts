@@ -48,6 +48,17 @@ export async function createTravelInvoice(req: Request, res: Response) {
   if (po.serviceType !== "TRAVEL") {
     return res.status(400).json({ message: "TR Invoice allowed only for TRAVEL POs" });
   }
+  if (po.billingType === "REIMBURSEMENT_LIMIT") {
+    const used = await prisma.travelInvoice.aggregate({
+      where: { poId: po.id, status: { not: "CANCELLED" } },
+      _sum: { total: true },
+    });
+    const limit = Number(po.reimbursementLimit || 0);
+    const incomingTotal = Number(data.total || 0);
+    if (limit > 0 && Number(used._sum.total || 0) + incomingTotal > limit) {
+      return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
+    }
+  }
   const employeeAssigned = po.employees?.some((e) => e.employeeId === data.employeeId);
   if (!employeeAssigned) {
     return res.status(400).json({ message: "Employee not assigned to this Purchase Order" });

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 
-export function requireRole(roles: Array<"SUPER_ADMIN" | "ADMIN">) {
+export function requireRole(roles: Array<"SUPER_ADMIN" | "ADMIN" | "USER">) {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = req.user;
     if (!user) {

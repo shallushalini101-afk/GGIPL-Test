@@ -10,7 +10,9 @@ export function AuthShell({ title, children }: AuthShellProps) {
   return (
     <div className="min-h-screen bg-auth flex flex-col">
       <header className="auth-header">
-        <div className="auth-brand">Payments Pvt Ltd</div>
+        <div className="auth-brand flex items-center gap-3">
+          <img src="/gg-icon.png" alt="GG Instruments Pvt Ltd" className="h-8 w-8" />
+        </div>
         <nav className="auth-nav">
           <Link className="auth-link" href="/">
             Login

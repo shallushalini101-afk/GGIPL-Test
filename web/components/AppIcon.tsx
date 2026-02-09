@@ -21,10 +21,7 @@ export function AppIcon() {
       className="flex items-center gap-3 text-xl font-bold text-textPrimary"
       aria-label="GG Instruments Pvt Ltd"
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#0F172A] text-white shadow-sm">
-        <span className="text-sm font-black tracking-tight">GG</span>
-      </span>
-      <span className="text-[#0F172A]">GG Instruments Pvt Ltd</span>
+      <img src="/gg-logo.png" alt="GG Instruments Pvt Ltd" className="h-10 w-auto" />
     </button>
   );
 }

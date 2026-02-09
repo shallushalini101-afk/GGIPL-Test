@@ -1,8 +1,5 @@
 import { z } from "zod";
-
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[A-Z0-9]{1}Z[A-Z0-9]{1}$/;
-const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
-const PHONE_REGEX = /^(\+91[- ]?)?[6-9][0-9]{9}$/;
+import { emailField, gstinField, nameField, panField, phoneField, pincodeField, safeTextField } from "./common";
 
 const INDIA_STATES = [
   "Andhra Pradesh",
@@ -44,16 +41,16 @@ const INDIA_STATES = [
 ];
 
 export const companySettingsSchema = z.object({
-  companyName: z.string().min(1),
-  legalName: z.string().min(1),
-  address: z.string().min(1),
+  companyName: nameField,
+  legalName: nameField,
+  address: safeTextField(500),
   state: z.enum(INDIA_STATES as [string, ...string[]]),
   country: z.literal("India"),
-  pincode: z.string().min(1),
-  phone: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number"),
-  email: z.string().email(),
-  pan: z.string().regex(PAN_REGEX, "Invalid PAN"),
-  gstin: z.string().regex(GSTIN_REGEX, "Invalid GSTIN"),
-  invoiceFooterNotes: z.string().min(1),
+  pincode: pincodeField,
+  phone: phoneField,
+  email: emailField,
+  pan: panField,
+  gstin: gstinField,
+  invoiceFooterNotes: safeTextField(500),
   logoUrl: z.string().url().optional().nullable().or(z.literal("")),
 });

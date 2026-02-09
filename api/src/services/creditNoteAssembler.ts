@@ -17,8 +17,8 @@ export type CreditNotePrintDTO = {
   remainingIgst: number;
   total: number;
   reason: string;
-  invoiceNumber: string;
-  invoiceIrn?: string;
+  poNumber: string;
+  poDate: string;
   items: Array<{
     description: string;
     quantity: number;
@@ -47,6 +47,7 @@ export type CreditNotePrintDTO = {
     invoicePhone: string;
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
+    logoUrl?: string | null;
   };
   account: {
     companyName: string;
@@ -74,13 +75,14 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     include: {
       items: true,
       irnRecord: true,
-      invoice: { include: { irnRecord: true, companySnapshot: true, account: true } },
+    invoice: { include: { companySnapshot: true, account: true } },
     },
   });
 
   if (!creditNote) throw new Error("Credit note not found");
   if (!creditNote.invoice?.companySnapshot) throw new Error("Invoice company snapshot missing");
   if (!creditNote.invoice?.account) throw new Error("Invoice account missing");
+  const companySettings = await prisma.companySettings.findFirst();
 
   return {
     creditNoteNumber: creditNote.creditNoteNumber,
@@ -101,18 +103,39 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     remainingIgst: Number((Number(creditNote.igst || 0) - Number(creditNote.adjustedIgst || 0)).toFixed(2)),
     total: Number(creditNote.total),
     reason: creditNote.reason,
-    invoiceNumber: creditNote.invoice.invoiceNumber,
-    invoiceIrn: creditNote.invoice.irnRecord?.irnNumber,
-    items: creditNote.items.map((item) => ({
-      description: item.description,
-      quantity: item.quantity,
-      rate: Number(item.rate),
-      hsnSac: item.hsnSac,
-      cgstRate: Number(item.cgstRate),
-      sgstRate: Number(item.sgstRate),
-      igstRate: Number(item.igstRate || 0),
-      amount: Number(item.amount),
-    })),
+    poNumber: creditNote.poNumber || "-",
+    poDate: creditNote.poDate ? creditNote.poDate.toISOString().slice(0, 10) : "-",
+    items: creditNote.items.length > 0
+      ? creditNote.items.map((item) => ({
+          description: item.description,
+          quantity: item.quantity,
+          rate: Number(item.rate),
+          hsnSac: item.hsnSac,
+          cgstRate: Number(item.cgstRate),
+          sgstRate: Number(item.sgstRate),
+          igstRate: Number(item.igstRate || 0),
+          amount: Number(item.amount),
+        }))
+      : (() => {
+          const taxable = Number(creditNote.taxableAmount || 0);
+          const totalTax = Number(creditNote.cgst || 0) + Number(creditNote.sgst || 0) + Number(creditNote.igst || 0);
+          const rate = taxable > 0 ? Number(((totalTax / taxable) * 100).toFixed(2)) : 0;
+          const igstRate = Number(creditNote.igst || 0) > 0 ? rate : 0;
+          const cgstRate = Number(creditNote.igst || 0) > 0 ? 0 : Number((rate / 2).toFixed(2));
+          const sgstRate = Number(creditNote.igst || 0) > 0 ? 0 : Number((rate / 2).toFixed(2));
+          return [
+            {
+              description: "Credit Note Adjustment",
+              quantity: 1,
+              rate: taxable,
+              hsnSac: "-",
+              cgstRate,
+              sgstRate,
+              igstRate,
+              amount: taxable,
+            },
+          ];
+        })(),
     company: {
       companyName: creditNote.invoice.companySnapshot.companyName,
       legalName: creditNote.invoice.companySnapshot.legalName,
@@ -131,6 +154,7 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
       invoicePhone: creditNote.invoice.companySnapshot.invoicePhone,
       invoiceEmail: creditNote.invoice.companySnapshot.invoiceEmail,
       taxCalculationMode: creditNote.invoice.companySnapshot.taxCalculationMode,
+      logoUrl: companySettings?.logoUrl || null,
     },
     account: {
       companyName: creditNote.invoice.account.companyName,

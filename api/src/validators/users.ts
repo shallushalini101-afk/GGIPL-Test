@@ -1,22 +1,20 @@
 import { z } from "zod";
-
-const NAME_REGEX = /^[A-Za-z][A-Za-z .'-]*$/;
-const PHONE_REGEX = /^(\+91[- ]?)?[6-9][0-9]{9}$/;
+import { emailField, nameField, phoneField } from "./common";
 
 export const createUserSchema = z.object({
-  name: z.string().min(1).regex(NAME_REGEX, "Name must not include numbers or special characters"),
-  email: z.string().email(),
+  name: nameField,
+  email: emailField,
   password: z.string().min(6),
-  role: z.enum(["SUPER_ADMIN", "ADMIN"]),
-  phone: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number").optional(),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "USER"]),
+  phone: phoneField.optional(),
   label: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
 });
 
 export const updateUserSchema = z.object({
-  name: z.string().min(1).regex(NAME_REGEX, "Name must not include numbers or special characters").optional(),
-  role: z.enum(["SUPER_ADMIN", "ADMIN"]).optional(),
-  phone: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number").optional(),
+  name: nameField.optional(),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "USER"]).optional(),
+  phone: phoneField.optional(),
   label: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
   password: z.string().min(6).optional(),

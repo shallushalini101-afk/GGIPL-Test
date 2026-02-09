@@ -1,25 +1,18 @@
 import { prisma } from "../config/prisma";
-import { assertCreditNoteWithinInvoiceTotals, deriveCreditNoteTotals } from "./gstValidation";
+import { assertCreditNoteWithinInvoiceTotals } from "./gstValidation";
 
-type CreditNoteItemInput = {
-  description: string;
-  quantity: number;
-  rate: number;
-  hsnSac: string;
-  amount?: number;
-};
-
-function toNumber(value: any) {
-  return Number(value || 0);
-}
-
-function assertNoExplicitGstRates(items: CreditNoteItemInput[]) {
-  for (const item of items) {
-    const anyItem = item as any;
-    if (anyItem.cgstRate != null || anyItem.sgstRate != null || anyItem.igstRate != null) {
-      throw new Error("GST rates must be inherited from the invoice. Do not send cgstRate/sgstRate.");
-    }
+function computeTotals(baseAmount: number, gstType: "CGST_SGST" | "IGST", gstRate: number) {
+  const taxableAmount = Number(baseAmount || 0);
+  if (gstType === "IGST") {
+    const igst = Number(((taxableAmount * gstRate) / 100).toFixed(2));
+    const total = Number((taxableAmount + igst).toFixed(2));
+    return { taxableAmount, cgst: 0, sgst: 0, igst, total };
   }
+  const halfRate = Number(gstRate || 0) / 2;
+  const cgst = Number(((taxableAmount * halfRate) / 100).toFixed(2));
+  const sgst = Number(((taxableAmount * halfRate) / 100).toFixed(2));
+  const total = Number((taxableAmount + cgst + sgst).toFixed(2));
+  return { taxableAmount, cgst, sgst, igst: 0, total };
 }
 
 export function getRemainingBalances(note: {
@@ -64,26 +57,28 @@ async function ensureCreditNoteWithinInvoice(params: { invoiceId: string; taxabl
 export async function createCreditNote(input: {
   creditNoteNumber: string;
   invoiceId: string;
+  poNumber: string;
+  poDate: string;
   creditNoteDate: string;
   reason: string;
-  items: CreditNoteItemInput[];
+  baseAmount: number;
+  gstType: "CGST_SGST" | "IGST";
+  gstRate: number;
 }) {
-  assertNoExplicitGstRates(input.items);
   const invoice = await prisma.invoice.findUnique({
     where: { id: input.invoiceId },
     include: { items: true },
   });
   if (!invoice) throw new Error("Invoice not found");
+  const creditDate = new Date(input.creditNoteDate);
+  if (Number.isNaN(creditDate.getTime())) {
+    throw new Error("Invalid credit note date");
+  }
+  if (invoice.invoiceDate && creditDate < invoice.invoiceDate) {
+    throw new Error("Credit note date cannot be earlier than invoice date");
+  }
 
-  const computed = deriveCreditNoteTotals({
-    invoiceItems: invoice.items.map((item) => ({
-      hsnSac: item.hsnSac,
-      cgstRate: toNumber(item.cgstRate),
-      sgstRate: toNumber(item.sgstRate),
-      igstRate: toNumber(item.igstRate),
-    })),
-    noteItems: input.items,
-  });
+  const computed = computeTotals(Number(input.baseAmount), input.gstType, Number(input.gstRate));
 
   await ensureCreditNoteWithinInvoice({
     invoiceId: input.invoiceId,
@@ -95,6 +90,8 @@ export async function createCreditNote(input: {
     data: {
       creditNoteNumber: input.creditNoteNumber,
       invoiceId: input.invoiceId,
+      poNumber: input.poNumber,
+      poDate: new Date(input.poDate),
       creditNoteDate: new Date(input.creditNoteDate),
       taxableAmount: computed.taxableAmount,
       cgst: computed.cgst,
@@ -103,7 +100,6 @@ export async function createCreditNote(input: {
       total: computed.total,
       reason: input.reason,
       status: "DRAFT",
-      items: { create: computed.items },
     },
     include: { items: true },
   });
@@ -116,7 +112,7 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
     throw new Error("This document has been cancelled and is legally immutable.");
   }
   const submitted = existing.status === "ISSUED" || existing.status === "ADJUSTED" || Boolean(existing.immutableAt);
-  const metadataWhitelist = new Set(["creditNoteDate", "reason"]);
+  const metadataWhitelist = new Set(["creditNoteDate", "reason", "poNumber", "poDate"]);
   if (submitted) {
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
     if (hasDisallowed) {
@@ -125,32 +121,23 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
   }
   if (!submitted && existing.status !== "DRAFT") return "IMMUTABLE" as const;
 
-  let computed;
   if (data.items) {
-    assertNoExplicitGstRates(data.items);
-    const invoice = await prisma.invoice.findUnique({
-      where: { id: data.invoiceId ?? existing.invoiceId },
-      include: { items: true },
-    });
-    if (!invoice) throw new Error("Invoice not found");
-    computed = deriveCreditNoteTotals({
-      invoiceItems: invoice.items.map((item) => ({
-        hsnSac: item.hsnSac,
-        cgstRate: toNumber(item.cgstRate),
-        sgstRate: toNumber(item.sgstRate),
-        igstRate: toNumber(item.igstRate),
-      })),
-      noteItems: data.items,
-    });
-  } else {
-    computed = {
-      taxableAmount: Number(existing.taxableAmount),
-      cgst: Number(existing.cgst),
-      sgst: Number(existing.sgst),
-      igst: Number(existing.igst || 0),
-      total: Number(existing.total),
-      items: existing.items,
-    };
+    throw new Error("Credit note items are not supported. Use amount-based fields only.");
+  }
+  let computed = {
+    taxableAmount: Number(existing.taxableAmount),
+    cgst: Number(existing.cgst),
+    sgst: Number(existing.sgst),
+    igst: Number(existing.igst || 0),
+    total: Number(existing.total),
+  };
+  if (data.baseAmount != null || data.gstType || data.gstRate != null) {
+    const gstType = (data.gstType ?? (Number(existing.igst || 0) > 0 ? "IGST" : "CGST_SGST")) as "CGST_SGST" | "IGST";
+    const gstRate = Number(data.gstRate ?? (Number(existing.taxableAmount) > 0
+      ? ((Number(existing.cgst || 0) + Number(existing.sgst || 0) + Number(existing.igst || 0)) / Number(existing.taxableAmount)) * 100
+      : 0));
+    const baseAmount = Number(data.baseAmount ?? existing.taxableAmount);
+    computed = computeTotals(baseAmount, gstType, gstRate);
   }
 
   await ensureCreditNoteWithinInvoice({
@@ -159,6 +146,18 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
     total: computed.total,
     excludeId: existing.id,
   });
+  if (data.creditNoteDate) {
+    const invoice = await prisma.invoice.findUnique({ where: { id: data.invoiceId ?? existing.invoiceId } });
+    if (invoice?.invoiceDate) {
+      const creditDate = new Date(data.creditNoteDate);
+      if (Number.isNaN(creditDate.getTime())) {
+        throw new Error("Invalid credit note date");
+      }
+      if (creditDate < invoice.invoiceDate) {
+        throw new Error("Credit note date cannot be earlier than invoice date");
+      }
+    }
+  }
   if (computed.taxableAmount < Number(existing.adjustedTaxableAmount || 0)) {
     throw new Error("Adjusted taxable amount exceeds credit note taxable amount");
   }
@@ -174,6 +173,8 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
     where: { id },
     data: {
       invoiceId: data.invoiceId ?? existing.invoiceId,
+      poNumber: data.poNumber ?? existing.poNumber,
+      poDate: data.poDate ? new Date(data.poDate) : existing.poDate,
       creditNoteDate: data.creditNoteDate ? new Date(data.creditNoteDate) : existing.creditNoteDate,
       reason: data.reason ?? existing.reason,
       taxableAmount: computed.taxableAmount,
@@ -181,7 +182,6 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
       sgst: computed.sgst,
       igst: computed.igst,
       total: computed.total,
-      items: data.items ? { deleteMany: {}, create: computed.items } : undefined,
     },
     include: { items: true },
   });

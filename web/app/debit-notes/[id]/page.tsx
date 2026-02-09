@@ -26,12 +26,18 @@ export default function DebitNoteDetailPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any>(`/debit-notes/${id}`);
-    setNote(data);
-    setForm({ taxableAmount: Number(data.taxableAmount || 0) });
-    setLoading(false);
-    if (data.status === "DRAFT") {
-      setShowEdit(false);
+    try {
+      const data = await apiFetch<any>(`/debit-notes/${id}`);
+      setNote(data);
+      setForm({ taxableAmount: Number(data.taxableAmount || 0) });
+      if (data.status === "DRAFT") {
+        setShowEdit(false);
+      }
+    } catch (err: any) {
+      toast.push(err.message || "This debit note is cancelled and cannot be opened or deleted", "error");
+      window.location.href = "/debit-notes";
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -40,6 +46,10 @@ export default function DebitNoteDetailPage() {
   }, [id]);
 
   async function onIssue() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
     if (!isDraft) {
       toast.push("Cannot issue: not in draft.", "error");
       return;
@@ -58,6 +68,10 @@ export default function DebitNoteDetailPage() {
   }
 
   async function onCancel() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
     if (!confirm("Cancel IRN for this debit note?")) return;
     try {
       setSaving(true);
@@ -72,6 +86,10 @@ export default function DebitNoteDetailPage() {
   }
 
   async function onSaveDraft() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
     try {
       setSaving(true);
       const updated = await apiFetch(`/debit-notes/${id}`, { method: "PUT", body: JSON.stringify({ taxableAmount: Number(form.taxableAmount || 0) }) });
@@ -85,9 +103,35 @@ export default function DebitNoteDetailPage() {
   }
 
   function openPdf() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
     const token = getToken();
     const url = `${API_BASE_URL}/debit-notes/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  async function onDelete() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
+    if (note?.status !== "DRAFT") {
+      toast.push("Cannot delete after IRN submission", "error");
+      return;
+    }
+    if (!confirm("Delete this debit note?")) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/debit-notes/${id}`, { method: "DELETE" });
+      toast.push("Debit note deleted.", "success");
+      window.location.href = "/debit-notes";
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete debit note.", "error");
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading || !note) {
@@ -179,6 +223,11 @@ export default function DebitNoteDetailPage() {
               <button className="btn-warn" type="button" onClick={onCancel} disabled={saving}>
                 {saving ? <div className="spinner" /> : null}
                 Cancel
+              </button>
+            )}
+            {isDraft && (
+              <button className="btn-delete" type="button" onClick={onDelete} disabled={saving}>
+                Delete
               </button>
             )}
           </div>

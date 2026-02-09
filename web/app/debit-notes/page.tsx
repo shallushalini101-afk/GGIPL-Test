@@ -6,7 +6,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { Plus, Receipt } from "lucide-react";
+import { Plus, Receipt, Trash2 } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
@@ -35,6 +35,10 @@ export default function DebitNotesPage() {
   }, []);
 
   async function issueNote(note: any) {
+    if (note.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
     if (note.status !== "DRAFT") {
       toast.push("Cannot issue: not in draft.", "error");
       return;
@@ -53,6 +57,25 @@ export default function DebitNotesPage() {
     const token = getToken();
     const url = `${API_BASE_URL}/debit-notes/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  async function onDelete(note: any) {
+    if (note.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
+    if (note.status !== "DRAFT") {
+      toast.push("Cannot delete after IRN submission", "error");
+      return;
+    }
+    if (!confirm("Delete this debit note?")) return;
+    try {
+      await apiFetch(`/debit-notes/${note.id}`, { method: "DELETE" });
+      toast.push("Debit note deleted.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete debit note.", "error");
+    }
   }
 
   return (
@@ -110,12 +133,28 @@ export default function DebitNotesPage() {
                     <button className="btn-view" type="button" onClick={() => (window.location.href = `/debit-notes/${note.id}`)}>
                       View
                     </button>
-                    <button className="btn-view" type="button" onClick={() => openPdf(note.id)}>
+                    <button
+                      className="btn-view"
+                      type="button"
+                      onClick={() => {
+                        if (note.status === "CANCELLED") {
+                          toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+                          return;
+                        }
+                        openPdf(note.id);
+                      }}
+                    >
                       Download PDF
                     </button>
                     <button className="btn-view" type="button" onClick={() => issueNote(note)}>
                       Issue
                     </button>
+                    {note.status === "DRAFT" && (
+                      <button className="btn-delete" type="button" onClick={() => onDelete(note)}>
+                        <Trash2 className="h-4 w-4" />
+                        Delete
+                      </button>
+                    )}
                   </div>
                 ),
               },

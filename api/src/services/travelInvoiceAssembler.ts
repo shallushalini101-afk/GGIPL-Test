@@ -30,6 +30,7 @@ export type TravelInvoicePrintDTO = {
     gstCommissionerate: string;
     phone: string;
     email: string;
+    logoUrl?: string | null;
   };
   account: {
     companyName: string;
@@ -93,6 +94,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       gstCommissionerate: invoiceSettings?.gstCommissionerate || "Bengaluru North Commissionerate",
       phone: company?.phone || "+91-80-2314 7747",
       email: company?.email || "ggipl@ggipl.com",
+      logoUrl: company?.logoUrl || null,
     },
     account: {
       companyName: account?.companyName || "ABB India Ltd",

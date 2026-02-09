@@ -1,9 +1,13 @@
 import { z } from "zod";
-
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[A-Z0-9]{1}Z[A-Z0-9]{1}$/;
-const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
-const PHONE_REGEX = /^(\+91[- ]?)?[6-9][0-9]{9}$/;
-const NAME_REGEX = /^[A-Za-z][A-Za-z .'-]*$/;
+import {
+  emailField,
+  gstinField,
+  nameField,
+  panField,
+  phoneField,
+  pincodeField,
+  safeTextField,
+} from "./common";
 
 const INDIA_STATES: Array<{ name: string; code: string }> = [
   { name: "Andhra Pradesh", code: "28" },
@@ -47,22 +51,22 @@ const INDIA_STATES: Array<{ name: string; code: string }> = [
 const STATE_CODES = new Map(INDIA_STATES.map((s) => [s.name, s.code]));
 
 const baseAccountSchema = z.object({
-  companyName: z.string().min(1),
-  pan: z.string().regex(PAN_REGEX, "Invalid PAN"),
-  gstNumber: z.string().regex(GSTIN_REGEX, "Invalid GSTIN"),
+  companyName: nameField,
+  pan: panField,
+  gstNumber: gstinField,
   isActive: z.boolean().optional(),
-  email: z.string().email().optional(),
-  phoneNumber: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number").optional(),
-  contactPerson: z.string().regex(NAME_REGEX, "Contact person name is invalid").optional(),
-  address: z.string().min(1),
-  city: z.string().min(1),
+  email: emailField.optional(),
+  phoneNumber: phoneField.optional(),
+  contactPerson: nameField.optional(),
+  address: safeTextField(500),
+  city: safeTextField(100),
   state: z.enum(INDIA_STATES.map((s) => s.name) as [string, ...string[]]),
   stateCode: z.string().length(2),
-  pincode: z.string().min(4),
-  gstJurisdiction: z.string().min(1),
-  gstRange: z.string().min(1),
-  gstDivision: z.string().min(1),
-  gstCommissionerate: z.string().min(1),
+  pincode: pincodeField,
+  gstJurisdiction: safeTextField(100),
+  gstRange: safeTextField(100),
+  gstDivision: safeTextField(100),
+  gstCommissionerate: safeTextField(100),
 });
 
 export const accountSchema = baseAccountSchema.superRefine((data, ctx) => {

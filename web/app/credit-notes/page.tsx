@@ -6,9 +6,10 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { FileText, Plus, Receipt } from "lucide-react";
+import { FileText, Plus, Receipt, Trash2 } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
+import { useToast } from "../../components/ToastProvider";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -21,6 +22,7 @@ export default function CreditNotesPage() {
   const [notes, setNotes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const toast = useToast();
   async function load() {
     setLoading(true);
     const data = await apiFetch<any[]>("/credit-notes");
@@ -40,6 +42,21 @@ export default function CreditNotesPage() {
 
   function openDetails(id: string) {
     window.location.href = `/credit-notes/${id}`;
+  }
+
+  async function onDelete(note: any) {
+    if (note.status !== "DRAFT") {
+      toast.push("Cannot delete after IRN submission", "error");
+      return;
+    }
+    if (!confirm("Delete this credit note?")) return;
+    try {
+      await apiFetch(`/credit-notes/${note.id}`, { method: "DELETE" });
+      toast.push("Credit note deleted.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete credit note.", "error");
+    }
   }
 
   return (
@@ -73,7 +90,7 @@ export default function CreditNotesPage() {
                 render: (note) => (
                   <div className="space-y-1">
                     <div className="cell-title">{highlight(note.creditNoteNumber, search)}</div>
-                    <div className="cell-subtle">Invoice: {highlight(note.invoice?.invoiceNumber || "-", search)}</div>
+                    <div className="cell-subtle">PO: {highlight(note.poNumber || "-", search)} ({note.poDate?.slice(0, 10) || "-"})</div>
                   </div>
                 ),
               },
@@ -97,10 +114,26 @@ export default function CreditNotesPage() {
                     <button className="btn-view" type="button" onClick={() => openDetails(note.id)}>
                       Details
                     </button>
-                    <button className="btn-view" type="button" onClick={() => openPdf(note.id)}>
+                    <button
+                      className="btn-view"
+                      type="button"
+                      onClick={() => {
+                        if (note.status === "CANCELLED") {
+                          toast.push("This credit note is cancelled and cannot be modified", "error");
+                          return;
+                        }
+                        openPdf(note.id);
+                      }}
+                    >
                       <FileText className="h-4 w-4" />
                       Download PDF
                     </button>
+                    {note.status === "DRAFT" && (
+                      <button className="btn-delete" type="button" onClick={() => onDelete(note)}>
+                        <Trash2 className="h-4 w-4" />
+                        Delete
+                      </button>
+                    )}
                   </div>
                 ),
               },
@@ -110,7 +143,7 @@ export default function CreditNotesPage() {
               if (!q) return true;
               return [
                 note.creditNoteNumber,
-                note.invoice?.invoiceNumber || "",
+                note.poNumber || "",
                 note.status || "",
               ].some((v: string) => v.toLowerCase().includes(q));
             })}

@@ -6,6 +6,7 @@ import { creditNoteSchema, creditNoteUpdateSchema } from "../validators/creditNo
 import {
   cancelCreditNoteIrn,
   createCreditNoteHandler,
+  deleteCreditNote,
   downloadCreditNotePdf,
   getCreditNote,
   issueCreditNote,
@@ -27,5 +28,6 @@ router.post("/:id/issue", asyncHandler(issueCreditNote));
 router.post("/:id/cancel-irn", asyncHandler(cancelCreditNoteIrn));
 router.post("/:id/cancel", asyncHandler(cancelCreditNoteIrn));
 router.get("/:id/pdf", asyncHandler(downloadCreditNotePdf));
+router.delete("/:id", asyncHandler(deleteCreditNote));
 
 export default router;

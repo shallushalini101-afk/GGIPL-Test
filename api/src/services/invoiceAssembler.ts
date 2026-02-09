@@ -13,12 +13,18 @@ export type InvoicePrintDTO = {
   items: Array<{
     description: string;
     quantity: number;
+    unit: string;
     rate: number;
     hsnSac: string;
     cgstRate: number;
     sgstRate: number;
     igstRate: number;
     amount: number;
+    taxableAmount: number;
+    cgstAmount: number;
+    sgstAmount: number;
+    igstAmount: number;
+    totalAmount: number;
   }>;
   company: {
     companyName: string;
@@ -38,6 +44,7 @@ export type InvoicePrintDTO = {
     invoicePhone: string;
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
+    logoUrl?: string | null;
   };
   account: {
     companyName: string;
@@ -74,6 +81,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
 
   if (!invoice) throw new Error("Invoice not found");
   if (!invoice.companySnapshot) throw new Error("Invoice company snapshot missing");
+  const companySettings = await prisma.companySettings.findFirst();
 
   return {
     invoiceNumber: invoice.invoiceNumber,
@@ -88,12 +96,18 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     items: invoice.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,
+      unit: item.unit || "NOS",
       rate: Number(item.rate),
       hsnSac: item.hsnSac,
       cgstRate: Number(item.cgstRate),
       sgstRate: Number(item.sgstRate),
       igstRate: Number(item.igstRate),
       amount: Number(item.amount),
+      taxableAmount: Number(item.taxableAmount || item.amount),
+      cgstAmount: Number(item.cgstAmount || 0),
+      sgstAmount: Number(item.sgstAmount || 0),
+      igstAmount: Number(item.igstAmount || 0),
+      totalAmount: Number(item.totalAmount || 0),
     })),
     company: {
       companyName: invoice.companySnapshot.companyName,
@@ -113,6 +127,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
       invoicePhone: invoice.companySnapshot.invoicePhone,
       invoiceEmail: invoice.companySnapshot.invoiceEmail,
       taxCalculationMode: invoice.companySnapshot.taxCalculationMode,
+      logoUrl: companySettings?.logoUrl || null,
     },
     account: {
       companyName: invoice.account.companyName,

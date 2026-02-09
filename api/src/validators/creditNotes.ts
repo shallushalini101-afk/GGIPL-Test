@@ -1,20 +1,19 @@
 import { z } from "zod";
-
-export const creditNoteItemSchema = z.object({
-  description: z.string().min(1),
-  quantity: z.number().int().positive(),
-  rate: z.number().positive(),
-  hsnSac: z.string().min(1),
-  amount: z.number().positive().optional(),
-}).strict();
+import { moneyField, positiveMoneyField, safeTextField } from "./common";
 
 export const creditNoteSchema = z.object({
   invoiceId: z.string().uuid(),
+  poNumber: z.string().min(1),
+  poDate: z.string().min(1),
   creditNoteDate: z.string().min(1),
-  reason: z.string().min(1),
-  items: z.array(creditNoteItemSchema).min(1),
+  reason: safeTextField(500),
+  baseAmount: positiveMoneyField,
+  gstType: z.enum(["CGST_SGST", "IGST"]),
+  gstRate: moneyField,
 }).strict();
 
 export const creditNoteUpdateSchema = creditNoteSchema.partial().extend({
-  items: z.array(creditNoteItemSchema).min(1).optional(),
+  baseAmount: positiveMoneyField.optional(),
+  gstType: z.enum(["CGST_SGST", "IGST"]).optional(),
+  gstRate: moneyField.optional(),
 }).strict();

@@ -137,10 +137,11 @@ export default function UsersPage() {
                     className="input mt-2"
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    disabled={currentRole !== "SUPER_ADMIN"}
+                    disabled={Boolean(editingId) && currentRole !== "SUPER_ADMIN"}
                   >
                     <option value="ADMIN">ADMIN</option>
                     <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                    <option value="USER">USER</option>
                   </select>
                 </div>
                 <div>

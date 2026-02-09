@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { AppShell } from "../../components/AppShell";
@@ -11,6 +11,7 @@ import { Plus, FileText, Trash2 } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
+import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../lib/gstCalculator";
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -18,12 +19,14 @@ export default function InvoicesPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
-  const [form, setForm] = useState<any>({ items: [], taxType: "CGST_SGST" });
-  const [item, setItem] = useState<any>({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0, igstRate: 0, amount: 0 });
+  const createEmptyItem = () => ({ description: "", quantity: 1, rate: 0, hsnSac: "", unit: "NOS" });
+  const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
+  const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [poItems, setPoItems] = useState<any[]>([]);
   const toast = useToast();
 
   async function load() {
@@ -50,18 +53,140 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     load();
+    apiFetch<any>("/invoice-settings")
+      .then((data) => setInvoiceSettings(data || { taxCalculationMode: "TAX_EXCLUSIVE" }))
+      .catch(() => setInvoiceSettings({ taxCalculationMode: "TAX_EXCLUSIVE" }));
   }, []);
 
+  useEffect(() => {
+    if ((form.items || []).length > 0) {
+      recalcInvoice(form.items || [], form.taxType || "CGST_SGST");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    invoiceSettings.taxCalculationMode,
+    invoiceSettings.defaultCgstRate,
+    invoiceSettings.defaultSgstRate,
+    invoiceSettings.defaultIgstRate,
+  ]);
+
+  function resolveDefaults(taxType: string) {
+    return {
+      cgst: taxType === "IGST" ? 0 : Number(invoiceSettings.defaultCgstRate ?? DEFAULT_GST_RATES.cgst),
+      sgst: taxType === "IGST" ? 0 : Number(invoiceSettings.defaultSgstRate ?? DEFAULT_GST_RATES.sgst),
+      igst: taxType === "IGST" ? Number(invoiceSettings.defaultIgstRate ?? DEFAULT_GST_RATES.igst) : 0,
+    };
+  }
+
+  function applyRatesForTaxType(items: any[], taxType: string) {
+    const defaults = resolveDefaults(taxType);
+    return items.map((i: any) => {
+      const gstRate = Number(i.gstRate || 0);
+      const cgstRate = taxType === "IGST" ? 0 : gstRate / 2;
+      const sgstRate = taxType === "IGST" ? 0 : gstRate / 2;
+      const igstRate = taxType === "IGST" ? gstRate : 0;
+      return {
+        ...i,
+        cgstRate: gstRate > 0 ? cgstRate : defaults.cgst,
+        sgstRate: gstRate > 0 ? sgstRate : defaults.sgst,
+        igstRate: gstRate > 0 ? igstRate : defaults.igst,
+      };
+    });
+  }
+
+  function recalcInvoice(nextItems: any[], nextTaxType: string) {
+    const mode: TaxCalculationMode = (invoiceSettings.taxCalculationMode || "TAX_EXCLUSIVE") as TaxCalculationMode;
+    const totals = calculateInvoiceTotals(nextItems, mode, resolveDefaults(nextTaxType), {
+      applyDefaultsOnZero: true,
+      useItemAmount: false,
+    });
+    const mergedItems = totals.items.map((item: any, idx: number) => ({
+      ...item,
+      fromPo: nextItems[idx]?.fromPo,
+      gstRate: nextItems[idx]?.gstRate,
+    }));
+    setForm((prev: any) => ({
+      ...prev,
+      taxType: nextTaxType,
+      items: mergedItems,
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      igst: totals.igst,
+      total: totals.total,
+    }));
+  }
+
+  async function onPoChange(poId: string) {
+    setForm((prev: any) => ({ ...prev, poId }));
+    if (!poId) {
+      setPoItems([]);
+      const emptyItem = createEmptyItem();
+      recalcInvoice([emptyItem], form.taxType || "CGST_SGST");
+      return;
+    }
+    const items = await apiFetch<any[]>(`/purchase-orders/${poId}/items`);
+    const mapped = applyRatesForTaxType(
+      items.map((i: any) => ({
+        ...i,
+        fromPo: true,
+      })),
+      form.taxType || "CGST_SGST"
+    );
+    setPoItems(items || []);
+    recalcInvoice(mapped, form.taxType || "CGST_SGST");
+  }
+
   function addItem() {
-    const amount = Number(item.quantity) * Number(item.rate);
-    setForm({ ...form, items: [...(form.items || []), { ...item, amount }] });
-    setItem({ description: "", quantity: 1, rate: 0, hsnSac: "", cgstRate: 0, sgstRate: 0, igstRate: 0, amount: 0 });
+    if (form.poId) return;
+    const defaults = resolveDefaults(form.taxType || "CGST_SGST");
+    const nextItem = {
+      ...createEmptyItem(),
+      cgstRate: defaults.cgst,
+      sgstRate: defaults.sgst,
+      igstRate: defaults.igst,
+    };
+    const nextItems = [...(form.items || []), nextItem];
+    recalcInvoice(nextItems, form.taxType || "CGST_SGST");
+  }
+
+  function updateItem(index: number, patch: Partial<any>) {
+    const nextItems = (form.items || []).map((i: any, idx: number) => (idx === index ? { ...i, ...patch } : i));
+    recalcInvoice(nextItems, form.taxType || "CGST_SGST");
+  }
+
+  function removeItem(index: number) {
+    if ((form.items || []).length <= 1) {
+      toast.push("Cannot delete the last item. Invoice must have at least one item", "error");
+      return;
+    }
+    const nextItems = (form.items || []).filter((_: any, idx: number) => idx !== index);
+    recalcInvoice(nextItems, form.taxType || "CGST_SGST");
   }
 
   async function onCreate(close: () => void) {
     setMessage(null);
     try {
       setSaving(true);
+      const invoiceNumber = String(form.invoiceNumber || "").trim().toUpperCase();
+      if (!invoiceNumber) {
+        throw new Error("Invoice number is required.");
+      }
+      if (!/^[A-Z0-9][A-Z0-9/-]{2,29}$/.test(invoiceNumber) || invoiceNumber.startsWith("0")) {
+        throw new Error("Invoice number must be 3–30 characters and can contain A–Z, 0–9, /, -");
+      }
+      const items = form.items || [];
+      if (items.length === 0) {
+        throw new Error("Please add at least one invoice item.");
+      }
+      const invalid = items.find((it: any) => {
+        const description = String(it.description || "").trim();
+        const hsnSac = String(it.hsnSac || "").trim();
+        return !description || !hsnSac || Number(it.quantity || 0) <= 0 || Number(it.rate || 0) <= 0;
+      });
+      if (invalid) {
+        throw new Error("All invoice items must have description, HSN/SAC, quantity, and rate.");
+      }
       for (const note of creditNotes) {
         const selection = creditNoteSelections[note.id];
         if (!selection?.selected) continue;
@@ -78,8 +203,9 @@ export default function InvoicesPage() {
         }))
         .filter((app) => app.applyTaxable > 0);
 
-      await apiFetch("/invoices", { method: "POST", body: JSON.stringify({ ...form, creditNoteApplications: applications }) });
-      setForm({ items: [] });
+      await apiFetch("/invoices", { method: "POST", body: JSON.stringify({ ...form, invoiceNumber, creditNoteApplications: applications }) });
+      setForm({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
+      setPoItems([]);
       setCreditNoteSelections({});
       await load();
       toast.push("Invoice created successfully.", "success");
@@ -131,8 +257,10 @@ export default function InvoicesPage() {
     const appliedTaxable = Number(selection.applyTaxable || 0);
     return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
   }, 0);
-  const estimatedGst = Math.max(0, Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0) - totalAppliedGst);
-  const estimatedTotal = Math.max(0, Number(form.total || 0) - totalAppliedGst);
+  const totalGst = Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0);
+  const finalGst = Math.max(0, Number((totalGst - totalAppliedGst).toFixed(2)));
+  const finalTotal = Math.max(0, Number((Number(form.total || 0) - totalAppliedGst).toFixed(2)));
+  const hasCreditAdjustments = creditNotes.some((note) => creditNoteSelections[note.id]?.selected && Number(creditNoteSelections[note.id]?.applyTaxable || 0) > 0);
 
   async function onDelete(inv: any) {
     if (inv.status !== "DRAFT" || inv.irnRecord) {
@@ -159,7 +287,7 @@ export default function InvoicesPage() {
               <div className="form-grid">
                 <div>
                   <label className="text-sm text-textMuted">Purchase Order</label>
-                  <select className="input mt-2" value={form.poId || ""} onChange={(e) => setForm({ ...form, poId: e.target.value })}>
+                  <select className="input mt-2" value={form.poId || ""} onChange={(e) => onPoChange(e.target.value)}>
                     <option value="">Select PO</option>
                     {pos.map((p) => (
                       <option key={p.id} value={p.id}>{p.poNumber}</option>
@@ -176,6 +304,17 @@ export default function InvoicesPage() {
                   </select>
                 </div>
                 <div>
+                  <label className="text-sm text-textMuted">Invoice Number</label>
+                  <input
+                    className="input mt-2"
+                    value={form.invoiceNumber || ""}
+                    onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })}
+                  />
+                  <div className="text-xs text-textMuted mt-1">
+                    Invoice number must be alphanumeric, can include /, -, uppercase only.
+                  </div>
+                </div>
+                <div>
                   <label className="text-sm text-textMuted">Invoice Date</label>
                   <input className="input mt-2" type="date" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
                 </div>
@@ -186,90 +325,143 @@ export default function InvoicesPage() {
                     value={form.taxType || "CGST_SGST"}
                     onChange={(e) => {
                       const taxType = e.target.value;
-                      if (taxType === "IGST") {
-                        setItem({ ...item, cgstRate: 0, sgstRate: 0 });
-                        setForm({
-                          ...form,
-                          taxType,
-                          cgst: 0,
-                          sgst: 0,
-                          items: (form.items || []).map((i: any) => ({ ...i, cgstRate: 0, sgstRate: 0 })),
-                        });
-                      } else {
-                        setItem({ ...item, igstRate: 0 });
-                        setForm({
-                          ...form,
-                          taxType,
-                          igst: 0,
-                          items: (form.items || []).map((i: any) => ({ ...i, igstRate: 0 })),
-                        });
-                      }
+                      const nextItems = applyRatesForTaxType(form.items || [], taxType);
+                      recalcInvoice(nextItems, taxType);
                     }}
                   >
                     <option value="CGST_SGST">CGST + SGST</option>
                     <option value="IGST">IGST</option>
                   </select>
                 </div>
-                <div>
-                  <label className="text-sm text-textMuted">Subtotal</label>
-                  <input className="input mt-2" type="number" value={form.subtotal || 0} onChange={(e) => setForm({ ...form, subtotal: Number(e.target.value) })} />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">CGST Amount</label>
-                  <input className="input mt-2" type="number" value={form.cgst || 0} disabled={form.taxType === "IGST"} onChange={(e) => setForm({ ...form, cgst: Number(e.target.value) })} />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">SGST Amount</label>
-                  <input className="input mt-2" type="number" value={form.sgst || 0} disabled={form.taxType === "IGST"} onChange={(e) => setForm({ ...form, sgst: Number(e.target.value) })} />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">IGST Amount</label>
-                  <input className="input mt-2" type="number" value={form.igst || 0} disabled={form.taxType !== "IGST"} onChange={(e) => setForm({ ...form, igst: Number(e.target.value) })} />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">Total Amount</label>
-                  <input className="input mt-2" type="number" value={form.total || 0} onChange={(e) => setForm({ ...form, total: Number(e.target.value) })} />
-                </div>
               </div>
 
               <div className="mt-6">
                 <div className="form-section-title">Invoice Items</div>
-                <div className="grid grid-cols-6 gap-2 mt-3">
-                  <div className="col-span-2">
-                    <label className="text-sm text-textMuted">Item Description</label>
-                    <input className="input mt-2" value={item.description} onChange={(e) => setItem({ ...item, description: e.target.value })} />
+                {form.poId && (
+                  <div className="mt-2">
+                    <div className="text-sm text-textMuted">Services in selected PO</div>
+                    {poItems.length === 0 ? (
+                      <div className="text-sm text-textMuted mt-1">No items found for this PO.</div>
+                    ) : (
+                      <div className="mt-2 text-sm text-textMuted">
+                        {poItems.map((i: any, idx: number) => (
+                          <div key={idx}>
+                            {(i.description || "Service")} - Qty {i.quantity} @ {formatCurrency(i.rate || i.unitPrice || 0)} - HSN/SAC {i.hsnSac || "-"}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Quantity</label>
-                    <input className="input mt-2" type="number" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
+                )}
+
+                <button className="btn mt-2" onClick={addItem} type="button" disabled={Boolean(form.poId)}>Add Item</button>
+
+                {(form.items || []).length > 0 && (
+                  <div className="mt-3 table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Description</th>
+                          <th>HSN/SAC</th>
+                          <th>Qty</th>
+                          <th>Unit</th>
+                          <th>Rate</th>
+                          <th className="amount-cell">Amount</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(form.items || []).map((i: any, idx: number) => (
+                          <tr key={idx}>
+                            <td>
+                              <input
+                                className="input"
+                                value={i.description || ""}
+                                readOnly={Boolean(i.fromPo)}
+                                onChange={(e) => updateItem(idx, { description: e.target.value })}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="input"
+                                value={i.hsnSac || ""}
+                                readOnly={Boolean(i.fromPo)}
+                                onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="input"
+                                type="number"
+                                value={i.quantity || 0}
+                                onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="input"
+                                value={i.unit || "NOS"}
+                                readOnly={Boolean(i.fromPo)}
+                                onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="input"
+                                type="number"
+                                value={i.rate || 0}
+                                onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
+                              />
+                            </td>
+                            <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
+                            <td>
+                              <button className="btn-ghost" type="button" onClick={() => removeItem(idx)}>Delete</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Rate</label>
-                    <input className="input mt-2" type="number" value={item.rate} onChange={(e) => setItem({ ...item, rate: Number(e.target.value) })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">HSN/SAC</label>
-                    <input className="input mt-2" value={item.hsnSac} onChange={(e) => setItem({ ...item, hsnSac: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">CGST %</label>
-                    <input className="input mt-2" type="number" value={item.cgstRate} disabled={form.taxType === "IGST"} onChange={(e) => setItem({ ...item, cgstRate: Number(e.target.value) })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">SGST %</label>
-                    <input className="input mt-2" type="number" value={item.sgstRate} disabled={form.taxType === "IGST"} onChange={(e) => setItem({ ...item, sgstRate: Number(e.target.value) })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">IGST %</label>
-                    <input className="input mt-2" type="number" value={item.igstRate} disabled={form.taxType !== "IGST"} onChange={(e) => setItem({ ...item, igstRate: Number(e.target.value) })} />
+                )}
+
+                <div className="mt-4 flex justify-end">
+                  <div className="section-card w-full max-w-md space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-textMuted">Total Taxable Value</span>
+                      <span>{formatCurrency(form.subtotal || 0)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-textMuted">Total CGST</span>
+                      <span>{formatCurrency(form.cgst || 0)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-textMuted">Total SGST</span>
+                      <span>{formatCurrency(form.sgst || 0)}</span>
+                    </div>
+                    {Number(form.igst || 0) > 0 && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-textMuted">Total IGST</span>
+                        <span>{formatCurrency(form.igst || 0)}</span>
+                      </div>
+                    )}
+                    <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
+                      <span>Grand Total</span>
+                      <span>{formatCurrency(form.total || 0)}</span>
+                    </div>
+                    {hasCreditAdjustments && (
+                      <>
+                        <div className="border-t border-border pt-2 flex items-center justify-between text-sm">
+                          <span className="text-textMuted">Final GST (After Credit Notes)</span>
+                          <span>{formatCurrency(finalGst)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-base font-semibold">
+                          <span>Final Total (After Credit Notes)</span>
+                          <span>{formatCurrency(finalTotal)}</span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-                <button className="btn mt-2" onClick={addItem} type="button">Add Item</button>
-                <ul className="mt-2 text-sm text-textMuted">
-                  {(form.items || []).map((i: any, idx: number) => (
-                    <li key={idx}>{i.description} - {i.quantity} x {formatCurrency(i.rate || 0)} = {formatCurrency(i.amount || 0)}</li>
-                  ))}
-                </ul>
               </div>
 
               <div className="mt-6">
@@ -335,9 +527,6 @@ export default function InvoicesPage() {
                     })}
                   </div>
                 )}
-                <div className="mt-3 text-sm text-textMuted">
-                  Estimated GST after credit notes: {formatCurrency(estimatedGst)} | Estimated Total: {formatCurrency(estimatedTotal)}
-                </div>
               </div>
               {message && <div className="form-error mt-2">{message}</div>}
               <div className="mt-4 flex gap-3">
@@ -376,7 +565,23 @@ export default function InvoicesPage() {
                   </div>
                 ),
               },
-              { key: "po", header: "PO", render: (inv) => highlight(inv.purchaseOrder?.poNumber || "-", search) },
+              {
+                key: "po",
+                header: "PO",
+                render: (inv) => (
+                  inv.purchaseOrder?.id ? (
+                    <button
+                      className="text-primary underline"
+                      type="button"
+                      onClick={() => { window.location.href = `/purchase-orders/${inv.purchaseOrder.id}`; }}
+                    >
+                      {highlight(inv.purchaseOrder?.poNumber || "-", search)}
+                    </button>
+                  ) : (
+                    highlight(inv.purchaseOrder?.poNumber || "-", search)
+                  )
+                ),
+              },
               { key: "date", header: "Date", render: (inv) => inv.invoiceDate?.slice(0, 10) },
               {
                 key: "status",

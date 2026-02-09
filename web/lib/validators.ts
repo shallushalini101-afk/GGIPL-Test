@@ -1,17 +1,51 @@
 import { z } from "zod";
 
-const NAME_REGEX = /^[A-Za-z][A-Za-z .'-]*$/;
-const PHONE_REGEX = /^(\+91[- ]?)?[6-9][0-9]{9}$/;
+const NAME_ALLOWED_REGEX = /^[A-Za-z.& ]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_REGEX = /^[6-9][0-9]{9}$/;
+const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const AADHAAR_REGEX = /^[0-9]{12}$/;
+const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
+const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+
+const disallowConsecutiveSpaces = (value: string) => !/\s{2,}/.test(value);
+const disallowHtml = (value: string) => !/[<>]/.test(value);
+
+const nameField = z
+  .string()
+  .trim()
+  .min(2)
+  .max(100)
+  .regex(NAME_ALLOWED_REGEX, "Only alphabets, space, dot, and & allowed")
+  .refine(disallowConsecutiveSpaces, "Consecutive spaces are not allowed");
+
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(150)
+  .regex(EMAIL_REGEX, "Invalid email address");
+
+const phoneField = z.string().trim().regex(PHONE_REGEX, "Phone must be a valid 10-digit Indian number");
+const panField = z.string().trim().toUpperCase().regex(PAN_REGEX, "Invalid PAN");
+const gstinField = z.string().trim().toUpperCase().length(15).regex(GSTIN_REGEX, "Invalid GSTIN");
+const ifscField = z.string().trim().toUpperCase().regex(IFSC_REGEX, "Invalid IFSC");
+const aadhaarField = z.string().trim().regex(AADHAAR_REGEX, "Aadhaar must be 12 digits");
+const bankAccountField = z.string().trim().regex(BANK_ACCOUNT_REGEX, "Account number must be 9-18 digits");
+const pincodeField = z.string().trim().regex(PINCODE_REGEX, "Invalid PIN code");
+const safeTextField = (max = 500) => z.string().trim().max(max).refine(disallowHtml, "HTML/Script content is not allowed");
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: emailField,
   password: z.string().min(6),
 });
 
 export const registerSchema = z
   .object({
-    name: z.string().min(1).regex(NAME_REGEX, "Name must not include numbers or special characters"),
-    email: z.string().email(),
+    name: nameField,
+    email: emailField,
     password: z.string().min(6),
     confirmPassword: z.string().min(6),
   })
@@ -21,35 +55,32 @@ export const registerSchema = z
   });
 
 export const userSchema = z.object({
-  name: z.string().min(1).regex(NAME_REGEX, "Name must not include numbers or special characters"),
-  email: z.string().email(),
+  name: nameField,
+  email: emailField,
   password: z.union([z.string().min(6), z.literal("")]).optional(),
-  role: z.enum(["SUPER_ADMIN", "ADMIN"]),
-  phone: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number").optional(),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "USER"]),
+  phone: phoneField.optional(),
   label: z.string().min(1).optional(),
 });
 
 export const employeeSchema = z.object({
   employeeCode: z.string().min(1),
-  name: z.string().min(1).regex(NAME_REGEX, "Name must not include numbers or special characters"),
-  department: z.string().min(1),
-  contact: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number"),
-  address: z.string().min(1),
-  email: z.string().email(),
-  bankName: z.string().min(1),
-  ifscCode: z.string().min(1),
-  accountNumber: z.string().min(6),
-  branchName: z.string().min(1),
+  name: nameField,
+  department: safeTextField(100),
+  contact: phoneField,
+  address: safeTextField(500),
+  email: emailField,
+  bankName: nameField,
+  ifscCode: ifscField,
+  accountNumber: bankAccountField,
+  branchName: nameField,
   dateOfBirth: z.string().min(1),
-  aadharNumber: z.string().length(12),
-  panNumber: z.string().min(1),
+  aadharNumber: aadhaarField,
+  panNumber: panField,
   pfAccountNumber: z.string().optional(),
   uanNumber: z.string().length(12),
   esiNumber: z.string().optional(),
 });
-
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[A-Z0-9]{1}Z[A-Z0-9]{1}$/;
-const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 
 const INDIA_STATES = [
   "Andhra Pradesh",
@@ -91,32 +122,32 @@ const INDIA_STATES = [
 ];
 
 export const companySettingsSchema = z.object({
-  companyName: z.string().min(1),
-  legalName: z.string().min(1),
-  address: z.string().min(1),
+  companyName: nameField,
+  legalName: nameField,
+  address: safeTextField(500),
   state: z.enum(INDIA_STATES as [string, ...string[]]),
   country: z.literal("India"),
-  pincode: z.string().min(1),
-  phone: z.string().regex(PHONE_REGEX, "Phone must be a valid Indian number"),
-  email: z.string().email(),
-  pan: z.string().regex(PAN_REGEX, "Invalid PAN"),
-  gstin: z.string().regex(GSTIN_REGEX, "Invalid GSTIN"),
-  invoiceFooterNotes: z.string().min(1),
+  pincode: pincodeField,
+  phone: phoneField,
+  email: emailField,
+  pan: panField,
+  gstin: gstinField,
+  invoiceFooterNotes: safeTextField(500),
   logoUrl: z.string().url().optional().nullable().or(z.literal("")),
 });
 
 const STATE_CODE_REGEX = /^[0-9]{2}$/;
 
 export const invoiceSettingsSchema = z.object({
-  gstRange: z.string().min(1),
-  gstDivision: z.string().min(1),
-  gstCommissionerate: z.string().min(1),
+  gstRange: safeTextField(100),
+  gstDivision: safeTextField(100),
+  gstCommissionerate: safeTextField(100),
   defaultCgstRate: z.number().nonnegative(),
   defaultSgstRate: z.number().nonnegative(),
   defaultIgstRate: z.number().nonnegative(),
   taxCalculationMode: z.enum(["TAX_EXCLUSIVE", "TAX_INCLUSIVE"]),
-  invoiceCity: z.string().min(1),
+  invoiceCity: safeTextField(100),
   invoiceStateCode: z.string().regex(STATE_CODE_REGEX, "State code must be 2 digits"),
-  invoicePhone: z.string().min(1),
-  invoiceEmail: z.string().email(),
+  invoicePhone: phoneField,
+  invoiceEmail: emailField,
 });

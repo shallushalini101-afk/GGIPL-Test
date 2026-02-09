@@ -1,3 +1,5 @@
+import { calculateInvoiceTotals } from "../utils/gstCalculator";
+
 type InvoiceItemGst = {
   hsnSac: string;
   cgstRate: number;
@@ -105,23 +107,8 @@ export function deriveCreditNoteTotals(params: {
     throw new Error("Invoice has mixed IGST and CGST/SGST rates. Fix invoice item tax rates before creating a credit note.");
   }
 
-  let taxableAmount = 0;
-  let cgst = 0;
-  let sgst = 0;
-  let igst = 0;
-
-  const computedItems = params.noteItems.map((item) => {
-    const taxable = getTaxableAmount(item);
+  const withRates = params.noteItems.map((item) => {
     const slab = defaultSlab ?? slabByHsn.get(item.hsnSac)!;
-    const itemCgst = (taxable * slab.cgstRate) / 100;
-    const itemSgst = (taxable * slab.sgstRate) / 100;
-    const itemIgst = (taxable * slab.igstRate) / 100;
-
-    taxableAmount += taxable;
-    cgst += itemCgst;
-    sgst += itemSgst;
-    igst += itemIgst;
-
     return {
       description: item.description,
       quantity: toNumber(item.quantity),
@@ -130,19 +117,24 @@ export function deriveCreditNoteTotals(params: {
       cgstRate: slab.cgstRate,
       sgstRate: slab.sgstRate,
       igstRate: slab.igstRate,
-      amount: Number(taxable.toFixed(2)),
+      amount: Number(getTaxableAmount(item).toFixed(2)),
     };
   });
 
-  const total = taxableAmount + cgst + sgst + igst;
+  const totals = calculateInvoiceTotals(
+    withRates,
+    "TAX_EXCLUSIVE",
+    { cgst: 0, sgst: 0, igst: 0 },
+    { applyDefaultsOnZero: false, useItemAmount: true }
+  );
 
   return {
-    taxableAmount: Number(taxableAmount.toFixed(2)),
-    cgst: Number(cgst.toFixed(2)),
-    sgst: Number(sgst.toFixed(2)),
-    igst: Number(igst.toFixed(2)),
-    total: Number(total.toFixed(2)),
-    items: computedItems,
+    taxableAmount: totals.subtotal,
+    cgst: totals.cgst,
+    sgst: totals.sgst,
+    igst: totals.igst,
+    total: totals.total,
+    items: totals.items,
   };
 }
 

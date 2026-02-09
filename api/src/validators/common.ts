@@ -1,0 +1,59 @@
+import { z } from "zod";
+
+const NAME_ALLOWED_REGEX = /^[A-Za-z.& ]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_REGEX = /^[6-9][0-9]{9}$/;
+const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const AADHAAR_REGEX = /^[0-9]{12}$/;
+const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
+
+const strip = (val: unknown) => (typeof val === "string" ? val.trim() : val);
+const stripLower = (val: unknown) => (typeof val === "string" ? val.trim().toLowerCase() : val);
+const stripUpper = (val: unknown) => (typeof val === "string" ? val.trim().toUpperCase() : val);
+
+const disallowConsecutiveSpaces = (value: string) => !/\s{2,}/.test(value);
+const disallowHtml = (value: string) => !/[<>]/.test(value);
+
+export const nameField = z
+  .preprocess(strip, z.string().min(2).max(100).regex(NAME_ALLOWED_REGEX, "Only alphabets, space, dot, and & allowed"))
+  .refine(disallowConsecutiveSpaces, "Consecutive spaces are not allowed");
+
+export const emailField = z
+  .preprocess(stripLower, z.string().max(150).regex(EMAIL_REGEX, "Invalid email address"));
+
+export const phoneField = z
+  .preprocess(strip, z.string().regex(PHONE_REGEX, "Phone must be a valid 10-digit Indian number"));
+
+export const panField = z
+  .preprocess(stripUpper, z.string().regex(PAN_REGEX, "Invalid PAN"));
+
+export const gstinField = z
+  .preprocess(stripUpper, z.string().length(15).regex(GSTIN_REGEX, "Invalid GSTIN"));
+
+export const pincodeField = z
+  .preprocess(strip, z.string().regex(PINCODE_REGEX, "Invalid PIN code"));
+
+export const ifscField = z
+  .preprocess(stripUpper, z.string().regex(IFSC_REGEX, "Invalid IFSC"));
+
+export const aadhaarField = z
+  .preprocess(strip, z.string().regex(AADHAAR_REGEX, "Aadhaar must be 12 digits"));
+
+export const bankAccountField = z
+  .preprocess(strip, z.string().regex(BANK_ACCOUNT_REGEX, "Account number must be 9-18 digits"));
+
+export const safeTextField = (max = 500) =>
+  z.preprocess(strip, z.string().max(max).refine(disallowHtml, "HTML/Script content is not allowed"));
+
+export const moneyField = z
+  .number()
+  .nonnegative()
+  .refine((value) => Number.isInteger(Number(value) * 100), "Max 2 decimal places");
+
+export const positiveMoneyField = z
+  .number()
+  .positive()
+  .refine((value) => Number.isInteger(Number(value) * 100), "Max 2 decimal places");

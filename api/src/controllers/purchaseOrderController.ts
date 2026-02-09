@@ -3,6 +3,7 @@ import { prisma } from "../config/prisma";
 import { AuditAction, POStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
+import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
 
 export async function listPurchaseOrders(req: Request, res: Response) {
   const { dateFrom, dateTo, status, employeeId, accountId } = req.query as any;
@@ -39,8 +40,50 @@ export async function listPurchaseOrders(req: Request, res: Response) {
   return res.json(enriched);
 }
 
+export async function getPurchaseOrder(req: Request, res: Response) {
+  const { id } = req.params;
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: {
+      items: { include: { service: true } },
+      account: true,
+      employees: { include: { employee: true } },
+      invoices: true,
+    },
+  });
+  if (!po) return res.status(404).json({ message: "PO not found" });
+  const poAmount = po.items.reduce((sum, item) => sum + Number(item.total || 0), 0);
+  const invoicedAmount = po.invoices
+    .filter((inv) => inv.irnStatus !== "CANCELLED")
+    .reduce((sum, inv) => sum + Number(inv.subtotal || 0), 0);
+  const balanceAmount = Math.max(0, poAmount - invoicedAmount);
+  return res.json({ ...po, poAmount, invoicedAmount, balanceAmount });
+}
+
+export async function getPurchaseOrderItems(req: Request, res: Response) {
+  const { id } = req.params;
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: { items: { include: { service: true } } },
+  });
+  if (!po) return res.status(404).json({ message: "PO not found" });
+  const items = mapPurchaseOrderItemsToInvoiceItems(po.items);
+  return res.json(items);
+}
+
 export async function createPurchaseOrder(req: Request, res: Response) {
   const data = req.body as any;
+  const startDate = new Date(data.startDate);
+  const endDate = new Date(data.endDate);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return res.status(400).json({ message: "Invalid service period dates" });
+  }
+  if (endDate < startDate) {
+    return res.status(400).json({ message: "End date cannot be before start date" });
+  }
+  if (data.billingType === "REIMBURSEMENT_LIMIT" && (!data.reimbursementLimit || Number(data.reimbursementLimit) <= 0)) {
+    return res.status(400).json({ message: "Reimbursement limit must be greater than 0" });
+  }
   const account = await prisma.account.findUnique({ where: { id: data.accountId } });
   if (!account || !account.isActive) {
     return res.status(400).json({ message: "Account not found or inactive" });
@@ -61,9 +104,13 @@ export async function createPurchaseOrder(req: Request, res: Response) {
       poNumber: data.poNumber,
       accountId: data.accountId,
       poDate: new Date(data.poDate),
-      validTill: new Date(data.validTill),
+      startDate,
+      endDate,
+      validTill: endDate,
       status: data.status ?? "DRAFT",
       serviceType: data.serviceType ?? "SERVICES",
+      billingType: data.billingType ?? "ONE_TIME",
+      reimbursementLimit: data.reimbursementLimit ?? null,
       isActive: data.isActive ?? true,
       items: { create: data.items },
       employees: { create: data.employeeIds.map((id: string) => ({ employeeId: id })) },
@@ -96,11 +143,27 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
   if (!existing) return res.status(404).json({ message: "PO not found" });
 
   const data = req.body as any;
-  const metadataWhitelist = new Set(["poNumber", "poDate", "validTill", "isActive"]);
+  const metadataWhitelist = new Set(["poNumber", "poDate", "isActive", "startDate", "endDate"]);
   const locked = Boolean(existing.immutableAt) || ["SUBMITTED", "APPROVED", "ACTIVE", "CLOSED"].includes(existing.status);
   const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
   if (locked && hasDisallowed) {
     return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
+  }
+  if ((data.startDate || data.endDate) && !(data.startDate && data.endDate)) {
+    return res.status(400).json({ message: "Both start and end date are required to update service period" });
+  }
+  if (data.startDate && data.endDate) {
+    const startDate = new Date(data.startDate);
+    const endDate = new Date(data.endDate);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      return res.status(400).json({ message: "Invalid service period dates" });
+    }
+    if (endDate < startDate) {
+      return res.status(400).json({ message: "End date cannot be before start date" });
+    }
+  }
+  if (data.billingType === "REIMBURSEMENT_LIMIT" && (!data.reimbursementLimit || Number(data.reimbursementLimit) <= 0)) {
+    return res.status(400).json({ message: "Reimbursement limit must be greater than 0" });
   }
 
   const issuedInvoices = await prisma.invoice.count({
@@ -136,9 +199,13 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
       poNumber: data.poNumber ?? existing.poNumber,
       accountId: data.accountId ?? existing.accountId,
       poDate: data.poDate ? new Date(data.poDate) : existing.poDate,
-      validTill: data.validTill ? new Date(data.validTill) : existing.validTill,
+      startDate: data.startDate ? new Date(data.startDate) : existing.startDate,
+      endDate: data.endDate ? new Date(data.endDate) : existing.endDate,
+      validTill: data.endDate ? new Date(data.endDate) : existing.validTill,
       status: data.status ?? existing.status,
       serviceType: data.serviceType ?? existing.serviceType,
+      billingType: data.billingType ?? existing.billingType,
+      reimbursementLimit: data.reimbursementLimit ?? existing.reimbursementLimit,
       isActive: data.isActive ?? existing.isActive,
       items: data.items ? { deleteMany: {}, create: data.items } : undefined,
       employees: data.employeeIds

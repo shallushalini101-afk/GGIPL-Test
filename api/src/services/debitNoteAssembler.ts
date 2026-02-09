@@ -10,6 +10,8 @@ export type DebitNotePrintDTO = {
   total: number;
   referenceInvoiceNumber: string;
   referenceInvoiceIrn?: string;
+  poNumber: string;
+  poDate: string;
   company: {
     companyName: string;
     legalName: string;
@@ -28,6 +30,7 @@ export type DebitNotePrintDTO = {
     invoicePhone: string;
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
+    logoUrl?: string | null;
   };
   account: {
     companyName: string;
@@ -53,7 +56,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
   const note = await prisma.debitNote.findUnique({
     where: { id: debitNoteId },
     include: {
-      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true } },
+      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true, purchaseOrder: true } },
     },
   });
   if (!note) throw new Error("Debit note not found");
@@ -61,6 +64,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
   const referenceInvoice = note.referenceInvoice;
   if (!referenceInvoice?.companySnapshot) throw new Error("Invoice company snapshot missing");
   if (!referenceInvoice?.account) throw new Error("Invoice account missing");
+  const companySettings = await prisma.companySettings.findFirst();
 
   const total =
     Number(note.taxableAmount || 0) +
@@ -78,6 +82,10 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
     total: Number(total.toFixed(2)),
     referenceInvoiceNumber: referenceInvoice.invoiceNumber,
     referenceInvoiceIrn: note.referenceInvoiceIrn || referenceInvoice.irnRecord?.irnNumber,
+    poNumber: referenceInvoice.purchaseOrder?.poNumber || "-",
+    poDate: referenceInvoice.purchaseOrder?.poDate
+      ? referenceInvoice.purchaseOrder.poDate.toISOString().slice(0, 10)
+      : "-",
     company: {
       companyName: referenceInvoice.companySnapshot.companyName,
       legalName: referenceInvoice.companySnapshot.legalName,
@@ -96,6 +104,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
       invoicePhone: referenceInvoice.companySnapshot.invoicePhone,
       invoiceEmail: referenceInvoice.companySnapshot.invoiceEmail,
       taxCalculationMode: referenceInvoice.companySnapshot.taxCalculationMode,
+      logoUrl: companySettings?.logoUrl || null,
     },
     account: {
       companyName: referenceInvoice.account.companyName,

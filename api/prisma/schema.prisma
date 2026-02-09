@@ -10,6 +10,7 @@ datasource db {
 enum UserRole {
   SUPER_ADMIN
   ADMIN
+  USER
 }
 
 enum POStatus {
@@ -24,6 +25,12 @@ enum POServiceType {
   GOODS
   SERVICES
   TRAVEL
+}
+
+enum POBillingType {
+  ONE_TIME
+  MONTHLY_FEE
+  REIMBURSEMENT_LIMIT
 }
 enum InvoiceStatus {
   DRAFT
@@ -141,9 +148,13 @@ model PurchaseOrder {
   poNumber   String   @unique
   accountId  String
   poDate     DateTime
+  startDate  DateTime
+  endDate    DateTime
   validTill  DateTime
   status     POStatus @default(DRAFT)
   serviceType POServiceType @default(SERVICES)
+  billingType POBillingType @default(ONE_TIME)
+  reimbursementLimit Decimal? @db.Decimal(12, 2)
   isActive   Boolean  @default(true)
   immutableAt DateTime?
   immutableReason String?
@@ -248,12 +259,18 @@ model InvoiceItem {
   id          String   @id @default(uuid())
   invoiceId   String
   description String
+  unit        String   @default("NOS")
   quantity    Int
   rate        Decimal  @db.Decimal(12, 2)
   hsnSac      String
   cgstRate    Decimal  @db.Decimal(5, 2)
   sgstRate    Decimal  @db.Decimal(5, 2)
   igstRate    Decimal  @db.Decimal(5, 2)
+  taxableAmount Decimal @db.Decimal(12, 2) @default(0)
+  cgstAmount   Decimal  @db.Decimal(12, 2) @default(0)
+  sgstAmount   Decimal  @db.Decimal(12, 2) @default(0)
+  igstAmount   Decimal  @db.Decimal(12, 2) @default(0)
+  totalAmount  Decimal  @db.Decimal(12, 2) @default(0)
   amount      Decimal  @db.Decimal(12, 2)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
@@ -263,6 +280,8 @@ model CreditNote {
   id               String           @id @default(uuid())
   creditNoteNumber String           @unique
   invoiceId        String
+  poNumber         String?
+  poDate           DateTime?
   creditNoteDate   DateTime
   taxableAmount    Decimal          @db.Decimal(12, 2)
   cgst             Decimal          @db.Decimal(12, 2)

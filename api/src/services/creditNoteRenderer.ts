@@ -14,8 +14,8 @@ const dummy = {
   pan: "ABCDE1234F",
   creditNoteNo: "CN-2020-0001",
   creditNoteDate: "2020-01-01",
-  invoiceNo: "INV-2020-0002",
-  invoiceIrn: "-",
+  poNumber: "PO-2020-0002",
+  poDate: "2020-01-01",
   creditIrn: "-",
   signedQr: "SIGNED-QR-CN-DUMMY",
   reason: "Test",
@@ -44,8 +44,8 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   const pan = text(dto.company?.pan, dummy.pan);
   const creditNoteNo = text(dto.creditNoteNumber, dummy.creditNoteNo);
   const creditNoteDate = text(dto.creditNoteDate, dummy.creditNoteDate);
-  const invoiceNo = text(dto.invoiceNumber, dummy.invoiceNo);
-  const invoiceIrn = text(dto.invoiceIrn, dummy.invoiceIrn);
+  const poNumber = text(dto.poNumber, dummy.poNumber);
+  const poDate = text(dto.poDate, dummy.poDate);
   const reason = text(dto.reason, dummy.reason);
   const creditIrn = text(dto.irn?.irnNumber, dummy.creditIrn);
   const signedQr = text(dto.irn?.signedQr, dummy.signedQr);
@@ -62,8 +62,8 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   doc.fontSize(9)
     .text(`Credit Note No : ${creditNoteNo}`, left + 8, y + 8)
     .text(`Date : ${creditNoteDate}`, left + 8, y + 24)
-    .text(`Invoice No : ${invoiceNo}`, left + 8, y + 40);
-  doc.text(`Invoice IRN : ${invoiceIrn}`, mid, y + 8, { width: pageWidth / 2 - 16 })
+    .text(`PO No : ${poNumber}`, left + 8, y + 40);
+  doc.text(`PO Date : ${poDate}`, mid, y + 8, { width: pageWidth / 2 - 16 })
     .text(`GSTIN : ${gstin}`, mid, y + 24)
     .text(`PAN : ${pan}`, mid, y + 40);
   y += infoHeight + 10;

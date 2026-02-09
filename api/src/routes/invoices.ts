@@ -8,6 +8,7 @@ import {
   createInvoice,
   deleteInvoice,
   downloadInvoicePdf,
+  regenerateInvoicePdf,
   getInvoice,
   listInvoices,
   updateInvoice,
@@ -27,6 +28,7 @@ router.put("/:id", validateBody(invoiceUpdateSchema), asyncHandler(updateInvoice
 router.post("/:id/submit", asyncHandler(submitInvoice));
 router.post("/:id/irn/cancel", asyncHandler(cancelIrn));
 router.post("/:id/cancel", asyncHandler(cancelIrn));
+router.get("/:id/regenerate-pdf", asyncHandler(regenerateInvoicePdf));
 router.get("/:id/pdf", asyncHandler(downloadInvoicePdf));
 router.delete("/:id", asyncHandler(deleteInvoice));
 

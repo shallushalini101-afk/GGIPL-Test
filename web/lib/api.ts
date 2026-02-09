@@ -11,11 +11,15 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    throw new Error("API unreachable. Ensure the backend is running and API_BASE_URL is correct.");
+  }
   if (res.status === 401 && typeof window !== "undefined") {
     localStorage.removeItem("token");
     window.location.href = "/login";

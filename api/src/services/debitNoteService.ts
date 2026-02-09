@@ -27,6 +27,10 @@ export async function createDebitNote(input: {
   if (invoice.status !== "SUBMITTED" && invoice.status !== "IRN_GENERATED") {
     throw new Error("Debit note requires a submitted invoice");
   }
+  const now = new Date();
+  if (invoice.invoiceDate && now < invoice.invoiceDate) {
+    throw new Error("Debit note date cannot be earlier than invoice date");
+  }
 
   const derived = deriveDebitNoteTotals({
     invoiceItems: invoice.items.map((item) => ({

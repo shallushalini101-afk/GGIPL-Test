@@ -44,7 +44,7 @@ export async function listCreditNotes(req: Request, res: Response) {
 
   const notes = await prisma.creditNote.findMany({
     where: filters,
-    include: { items: true, invoice: { include: { irnRecord: true } }, irnRecord: true },
+    include: { items: true, irnRecord: true },
     orderBy: { creditNoteDate: "desc" },
   });
   return res.json(notes.map((note) => withRemaining(withTotals(note))));
@@ -54,7 +54,7 @@ export async function getCreditNote(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.creditNote.findUnique({
     where: { id },
-    include: { items: true, invoice: { include: { irnRecord: true } }, irnRecord: true },
+    include: { items: true, irnRecord: true },
   });
   if (!note) return res.status(404).json({ message: "Credit note not found" });
 
@@ -89,16 +89,32 @@ export async function getCreditNote(req: Request, res: Response) {
 
 export async function createCreditNoteHandler(req: Request, res: Response) {
   const data = req.body as any;
-  const invoice = await prisma.invoice.findUnique({ where: { id: data.invoiceId } });
+  if (data.items) {
+    return res.status(400).json({ message: "Credit notes are amount-based. Items are not supported." });
+  }
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: data.invoiceId },
+    include: { purchaseOrder: true },
+  });
   if (!invoice) return res.status(400).json({ message: "Invoice not found" });
+
+  const poNumber = data.poNumber || invoice.purchaseOrder?.poNumber;
+  const poDate = data.poDate || invoice.purchaseOrder?.poDate?.toISOString().slice(0, 10);
+  if (!poNumber || !poDate) {
+    return res.status(400).json({ message: "PO number and PO date are required" });
+  }
 
   const creditNoteNumber = await generateCreditNoteNumber(new Date(data.creditNoteDate));
   const note = await createCreditNote({
     creditNoteNumber,
     invoiceId: data.invoiceId,
+    poNumber,
+    poDate,
     creditNoteDate: data.creditNoteDate,
     reason: data.reason,
-    items: data.items,
+    baseAmount: data.baseAmount,
+    gstType: data.gstType,
+    gstRate: data.gstRate,
   });
 
   await logAudit({
@@ -115,6 +131,9 @@ export async function createCreditNoteHandler(req: Request, res: Response) {
 export async function updateCreditNote(req: Request, res: Response) {
   const { id } = req.params;
   const data = req.body as any;
+  if (data.items) {
+    return res.status(400).json({ message: "Credit notes are amount-based. Items are not supported." });
+  }
   const result = await updateCreditNoteWithGuard(id, data);
   if (result === "NOT_FOUND") return res.status(404).json({ message: "Credit note not found" });
   if (result === "IMMUTABLE") return res.status(400).json({ message: "This record is immutable and cannot be modified" });
@@ -226,4 +245,15 @@ export async function downloadCreditNotePdf(req: Request, res: Response) {
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename=credit-note-${id}.pdf`);
   return res.send(pdfBuffer);
+}
+
+export async function deleteCreditNote(req: Request, res: Response) {
+  const { id } = req.params;
+  const note = await prisma.creditNote.findUnique({ where: { id }, include: { irnRecord: true } });
+  if (!note) return res.status(404).json({ message: "Credit note not found" });
+  if (note.status !== "DRAFT" || note.irnRecord) {
+    return res.status(400).json({ message: "Only draft documents can be deleted" });
+  }
+  await prisma.creditNote.delete({ where: { id } });
+  return res.json({ message: "Credit note deleted" });
 }

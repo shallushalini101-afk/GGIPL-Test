@@ -5,8 +5,9 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { FileText } from "lucide-react";
+import { FileText, Save } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
+import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 
 const statusBadge = (status: string) => {
   if (status === "IRN_GENERATED") return "badge badge-success";
@@ -15,18 +16,46 @@ const statusBadge = (status: string) => {
   return "badge badge-muted";
 };
 
+const createEmptyItem = () => ({ description: "", quantity: 1, rate: 0, hsnSac: "", unit: "NOS" });
+
 export default function InvoiceDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
+  const [form, setForm] = useState<any>(null);
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const toast = useToast();
 
   async function load() {
     setLoading(true);
     const data = await apiFetch<any>(`/invoices/${id}`);
+    const emp = await apiFetch<any[]>("/employees");
     setInvoice(data);
+    setEmployees(emp || []);
+    const taxType = Number(data?.igst || 0) > 0 ? "IGST" : "CGST_SGST";
+    const items = (data.items || []).map((i: any) => ({
+      description: i.description,
+      quantity: Number(i.quantity || 0),
+      unit: i.unit || "NOS",
+      rate: Number(i.rate || 0),
+      hsnSac: i.hsnSac,
+      cgstRate: Number(i.cgstRate || 0),
+      sgstRate: Number(i.sgstRate || 0),
+      igstRate: Number(i.igstRate || 0),
+    }));
+    setForm({
+      invoiceNumber: data.invoiceNumber || "",
+      invoiceDate: data.invoiceDate?.slice(0, 10),
+      employeeId: data.employeeId,
+      poId: data.poId,
+      taxType,
+      items: items.length > 0 ? items : [createEmptyItem()],
+    });
+    setDirty(false);
     setLoading(false);
   }
 
@@ -34,9 +63,107 @@ export default function InvoiceDetailPage() {
     if (id) load();
   }, [id]);
 
+  useEffect(() => {
+    apiFetch<any>("/invoice-settings")
+      .then((data) => setInvoiceSettings(data || { taxCalculationMode: "TAX_EXCLUSIVE" }))
+      .catch(() => setInvoiceSettings({ taxCalculationMode: "TAX_EXCLUSIVE" }));
+  }, []);
+
+  useEffect(() => {
+    if (form?.items) {
+      recalcInvoice(form.items, form.taxType || "CGST_SGST");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    invoiceSettings.taxCalculationMode,
+    invoiceSettings.defaultCgstRate,
+    invoiceSettings.defaultSgstRate,
+    invoiceSettings.defaultIgstRate,
+  ]);
+
+  function resolveDefaults(taxType: string) {
+    return {
+      cgst: taxType === "IGST" ? 0 : Number(invoiceSettings.defaultCgstRate ?? DEFAULT_GST_RATES.cgst),
+      sgst: taxType === "IGST" ? 0 : Number(invoiceSettings.defaultSgstRate ?? DEFAULT_GST_RATES.sgst),
+      igst: taxType === "IGST" ? Number(invoiceSettings.defaultIgstRate ?? DEFAULT_GST_RATES.igst) : 0,
+    };
+  }
+
+  function applyRatesForTaxType(items: any[], taxType: string) {
+    const defaults = resolveDefaults(taxType);
+    return items.map((i: any) => {
+      const gstRate = Number(i.gstRate || 0);
+      const cgstRate = taxType === "IGST" ? 0 : gstRate / 2;
+      const sgstRate = taxType === "IGST" ? 0 : gstRate / 2;
+      const igstRate = taxType === "IGST" ? gstRate : 0;
+      return {
+        ...i,
+        cgstRate: gstRate > 0 ? cgstRate : defaults.cgst,
+        sgstRate: gstRate > 0 ? sgstRate : defaults.sgst,
+        igstRate: gstRate > 0 ? igstRate : defaults.igst,
+      };
+    });
+  }
+
+  function recalcInvoice(nextItems: any[], nextTaxType: string) {
+    const mode: TaxCalculationMode = (invoiceSettings.taxCalculationMode || "TAX_EXCLUSIVE") as TaxCalculationMode;
+    const totals = calculateInvoiceTotals(nextItems, mode, resolveDefaults(nextTaxType), {
+      applyDefaultsOnZero: true,
+      useItemAmount: false,
+    });
+    setForm((prev: any) => ({
+      ...prev,
+      taxType: nextTaxType,
+      items: totals.items,
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      igst: totals.igst,
+      total: totals.total,
+    }));
+  }
+
+  function updateItem(index: number, patch: Partial<any>) {
+    if (!form) return;
+    const nextItems = (form.items || []).map((i: any, idx: number) => (idx === index ? { ...i, ...patch } : i));
+    recalcInvoice(nextItems, form.taxType || "CGST_SGST");
+    setDirty(true);
+  }
+
+  function addItem() {
+    if (!form) return;
+    const defaults = resolveDefaults(form.taxType || "CGST_SGST");
+    const nextItem = {
+      ...createEmptyItem(),
+      cgstRate: defaults.cgst,
+      sgstRate: defaults.sgst,
+      igstRate: defaults.igst,
+    };
+    const nextItems = [...(form.items || []), nextItem];
+    recalcInvoice(nextItems, form.taxType || "CGST_SGST");
+    setDirty(true);
+  }
+
+  function removeItem(index: number) {
+    if (!form) return;
+    if ((form.items || []).length <= 1) {
+      toast.push("Cannot delete the last item. Invoice must have at least one item", "error");
+      return;
+    }
+    const nextItems = (form.items || []).filter((_: any, idx: number) => idx !== index);
+    recalcInvoice(nextItems, form.taxType || "CGST_SGST");
+    setDirty(true);
+  }
+
   function openPdf() {
     const token = getToken();
     const url = `${API_BASE_URL}/invoices/${id}/pdf`;
+    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  function openRegeneratePdf() {
+    const token = getToken();
+    const url = `${API_BASE_URL}/invoices/${id}/regenerate-pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
@@ -59,6 +186,10 @@ export default function InvoiceDetailPage() {
       toast.push("Cannot issue: not in draft.", "error");
       return;
     }
+    if (dirty) {
+      toast.push("Please save the draft before submitting IRN.", "error");
+      return;
+    }
     try {
       setSaving(true);
       const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
@@ -71,7 +202,48 @@ export default function InvoiceDetailPage() {
     }
   }
 
-  if (loading || !invoice) {
+  async function onSaveDraft() {
+    if (invoice?.status !== "DRAFT") return;
+    try {
+      setSaving(true);
+      const items = form.items || [];
+      if (items.length === 0) {
+        throw new Error("Please add at least one invoice item.");
+      }
+      const invalid = items.find((it: any) => {
+        const description = String(it.description || "").trim();
+        const hsnSac = String(it.hsnSac || "").trim();
+        return !description || !hsnSac || Number(it.quantity || 0) <= 0 || Number(it.rate || 0) <= 0;
+      });
+      if (invalid) {
+        throw new Error("All invoice items must have description, HSN/SAC, quantity, and rate.");
+      }
+      const invoiceNumber = String(form.invoiceNumber || "").trim().toUpperCase();
+      if (!invoiceNumber) {
+        throw new Error("Invoice number is required.");
+      }
+      if (!/^[A-Z0-9][A-Z0-9/-]{2,29}$/.test(invoiceNumber) || invoiceNumber.startsWith("0")) {
+        throw new Error("Invoice number must be 3–30 characters and can contain A–Z, 0–9, /, -");
+      }
+      const payload = {
+        invoiceNumber,
+        invoiceDate: form.invoiceDate,
+        employeeId: form.employeeId,
+        taxType: form.taxType,
+        items,
+      };
+      await apiFetch(`/invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      await load();
+      setDirty(false);
+      toast.push("Draft updated.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to update invoice.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !invoice || !form) {
     return (
       <AppShell>
         <div className="section-card">Loading...</div>
@@ -80,6 +252,7 @@ export default function InvoiceDetailPage() {
   }
 
   const canCancel = invoice.status === "IRN_GENERATED" && invoice.irnRecord?.irnNumber;
+  const isDraft = invoice.status === "DRAFT";
 
   return (
     <AppShell>
@@ -88,33 +261,170 @@ export default function InvoiceDetailPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="section-title">{invoice.invoiceNumber}</h2>
-              <div className="text-sm text-textMuted">PO: {invoice.purchaseOrder?.poNumber || "-"}</div>
+              <div className="text-sm text-textMuted">
+                PO: {invoice.purchaseOrder?.poNumber || "-"}
+              </div>
             </div>
             <span className={statusBadge(invoice.status)}>{invoice.status}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-sm text-textMuted">Invoice Date</div>
-              <div className="text-base">{invoice.invoiceDate?.slice(0, 10)}</div>
+              <label className="text-sm text-textMuted">Invoice Number</label>
+              <input
+                className="input mt-2"
+                value={form.invoiceNumber || ""}
+                disabled={!isDraft}
+                onChange={(e) => {
+                  setForm({ ...form, invoiceNumber: e.target.value });
+                  setDirty(true);
+                }}
+              />
             </div>
             <div>
-              <div className="text-sm text-textMuted">Employee</div>
-              <div className="text-base">{invoice.employee?.name || "-"}</div>
+              <label className="text-sm text-textMuted">Invoice Date</label>
+              <input
+                className="input mt-2"
+                type="date"
+                value={form.invoiceDate || ""}
+                disabled={!isDraft}
+                onChange={(e) => {
+                  setForm({ ...form, invoiceDate: e.target.value });
+                  setDirty(true);
+                }}
+              />
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Employee</label>
+              <select
+                className="input mt-2"
+                value={form.employeeId || ""}
+                disabled={!isDraft}
+                onChange={(e) => {
+                  setForm({ ...form, employeeId: e.target.value });
+                  setDirty(true);
+                }}
+              >
+                <option value="">Select Employee</option>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>{e.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Tax Type</label>
+              <select
+                className="input mt-2"
+                value={form.taxType || "CGST_SGST"}
+                disabled={!isDraft}
+                onChange={(e) => {
+                  const taxType = e.target.value;
+                  const nextItems = applyRatesForTaxType(form.items || [], taxType);
+                  recalcInvoice(nextItems, taxType);
+                  setDirty(true);
+                }}
+              >
+                <option value="CGST_SGST">CGST + SGST</option>
+                <option value="IGST">IGST</option>
+              </select>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Invoice Total</div>
+              <div className="text-base">{formatCurrency(invoice.originalTotal ?? form.total || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Credit Notes Applied</div>
+              <div className="text-base">{formatCurrency(invoice.creditNoteTotal || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Net Payable</div>
+              <div className="text-base">{formatCurrency(invoice.netPayable ?? form.total || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Subtotal</div>
-              <div className="text-base">{formatCurrency(invoice.subtotal || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total</div>
-              <div className="text-base">{formatCurrency(invoice.total || 0)}</div>
+              <div className="text-base">{formatCurrency(form.subtotal || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">CGST / SGST / IGST</div>
               <div className="text-base">
-                {formatCurrency(invoice.cgst || 0)} / {formatCurrency(invoice.sgst || 0)} / {formatCurrency(invoice.igst || 0)}
+                {formatCurrency(form.cgst || 0)} / {formatCurrency(form.sgst || 0)} / {formatCurrency(form.igst || 0)}
               </div>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <div className="form-section-title">Invoice Items</div>
+            <div className="mt-3 table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th>HSN/SAC</th>
+                    <th>Qty</th>
+                    <th>Unit</th>
+                    <th>Rate</th>
+                    <th className="amount-cell">Amount</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.items || []).map((i: any, idx: number) => (
+                    <tr key={idx}>
+                      <td>
+                        <input
+                          className="input"
+                          value={i.description || ""}
+                          disabled={!isDraft}
+                          onChange={(e) => updateItem(idx, { description: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          value={i.hsnSac || ""}
+                          disabled={!isDraft}
+                          onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          type="number"
+                          value={i.quantity || 0}
+                          disabled={!isDraft}
+                          onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          value={i.unit || "NOS"}
+                          disabled={!isDraft}
+                          onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input"
+                          type="number"
+                          value={i.rate || 0}
+                          disabled={!isDraft}
+                          onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
+                        />
+                      </td>
+                      <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
+                      <td>
+                        <button className="btn-ghost" type="button" onClick={() => removeItem(idx)} disabled={!isDraft}>
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-2">
+              <button className="btn" type="button" onClick={addItem} disabled={!isDraft}>Add Item</button>
             </div>
           </div>
 
@@ -142,12 +452,24 @@ export default function InvoiceDetailPage() {
             </div>
           )}
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button className="btn-view" type="button" onClick={openPdf} disabled={invoice.status === "CANCELLED"}>
               <FileText className="h-4 w-4" />
               Download PDF
             </button>
-            <button className="btn-save" type="button" onClick={onSubmitIrn} disabled={saving}>
+            {isDraft && (
+              <button className="btn-view" type="button" onClick={openRegeneratePdf} disabled={saving}>
+                <FileText className="h-4 w-4" />
+                Regenerate PDF
+              </button>
+            )}
+            {isDraft && (
+              <button className="btn-save" type="button" onClick={onSaveDraft} disabled={saving}>
+                {saving ? <div className="spinner" /> : <Save className="h-4 w-4" />}
+                Save Draft
+              </button>
+            )}
+            <button className="btn-save" type="button" onClick={onSubmitIrn} disabled={saving || !isDraft}>
               {saving ? <div className="spinner" /> : null}
               Submit IRN
             </button>
