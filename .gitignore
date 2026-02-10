@@ -1,19 +1,30 @@
-# Common ignores
+# Node / Next.js
 node_modules/
 dist/
 build/
 .next/
 .turbo/
+
+# Env files (keep examples)
 .env*
 !.env.example
+
+# Logs / coverage
 *.log
-prisma/dev.db
-prisma/*.db
 coverage/
+
+# OS junk
 .DS_Store
+Thumbs.db
+
+# Local / secrets
 *.local
 *.pem
 *.key
+
+# Prisma local DBs
+prisma/dev.db
+prisma/*.db
 
 # Compiled artifacts
 *.class
@@ -22,6 +33,7 @@ coverage/
 *.war
 
 # Maven
+target/
 /target/
 
 # JetBrains IDE
@@ -29,9 +41,6 @@ coverage/
 
 # Unit test reports
 TEST*.xml
-
-# Windows
-Thumbs.db
 
 # Applications
 *.app
