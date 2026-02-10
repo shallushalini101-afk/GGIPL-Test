@@ -8,19 +8,30 @@ import { DataTable } from "../../../components/DataTable";
 import { useToast } from "../../../components/ToastProvider";
 import { highlight } from "../../../lib/search";
 import { SearchInput } from "../../../components/SearchInput";
-import { Edit2, Trash2 } from "lucide-react";
+import { Edit2, Trash2, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { ExpandableCreatePanel } from "../../../components/ExpandableCreatePanel";
 
 type Service = {
   id: string;
   name: string;
-  code?: string | null;
   hsnSac: string;
   defaultGst: number;
   description?: string | null;
   isActive: boolean;
 };
+
+function getServiceIcon(service: Service) {
+  const text = `${service.name} ${service.description || ""}`.toLowerCase();
+  if (text.includes("travel") || text.includes("flight") || text.includes("air")) return Plane;
+  if (text.includes("laptop") || text.includes("desktop") || text.includes("computer") || text.includes("it")) return Laptop;
+  if (text.includes("construction") || text.includes("building") || text.includes("civil")) return Building2;
+  if (text.includes("engineering") || text.includes("engineer") || text.includes("maintenance") || text.includes("repair")) return Wrench;
+  if (text.includes("consult") || text.includes("professional") || text.includes("advisory")) return Briefcase;
+  if (text.includes("software") || text.includes("development") || text.includes("code")) return Code2;
+  if (text.includes("transport") || text.includes("logistics") || text.includes("delivery") || text.includes("truck")) return Truck;
+  return Package;
+}
 
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
@@ -45,7 +56,7 @@ export default function ServicesPage() {
     const q = search.trim().toLowerCase();
     if (!q) return services;
     return services.filter((s) =>
-      [s.name, s.code || "", s.hsnSac].some((v) => v.toLowerCase().includes(q))
+      [s.name, s.hsnSac, s.description || ""].some((v) => v.toLowerCase().includes(q))
     );
   }, [services, search]);
 
@@ -105,7 +116,6 @@ export default function ServicesPage() {
     setFieldErrors({});
     setForm({
       name: service.name,
-      code: service.code || "",
       hsnSac: service.hsnSac,
       defaultGst: Number(service.defaultGst),
       description: service.description || "",
@@ -126,11 +136,6 @@ export default function ServicesPage() {
                 {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
               </div>
               <div>
-                <label className="text-sm text-textMuted">Service Code</label>
-                <input className="input mt-2" value={form.code || ""} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-                {fieldErrors.code && <div className="form-error mt-1">{fieldErrors.code}</div>}
-              </div>
-              <div>
                 <label className="text-sm text-textMuted">HSN / SAC</label>
                 <input className="input mt-2" value={form.hsnSac || ""} onChange={(e) => setForm({ ...form, hsnSac: e.target.value })} />
                 {fieldErrors.hsnSac && <div className="form-error mt-1">{fieldErrors.hsnSac}</div>}
@@ -141,7 +146,7 @@ export default function ServicesPage() {
                 {fieldErrors.defaultGst && <div className="form-error mt-1">{fieldErrors.defaultGst}</div>}
               </div>
               <div className="col-span-2">
-                <label className="text-sm text-textMuted">Description</label>
+                <label className="text-sm text-textMuted">Description (optional)</label>
                 <input className="input mt-2" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
                 {fieldErrors.description && <div className="form-error mt-1">{fieldErrors.description}</div>}
               </div>
@@ -178,8 +183,20 @@ export default function ServicesPage() {
         </div>
         <DataTable
           columns={[
+            {
+              key: "icon",
+              header: "",
+              render: (s) => {
+                const Icon = getServiceIcon(s);
+                return (
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[color:var(--accent)] text-textPrimary">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                );
+              },
+            },
             { key: "name", header: "Name", render: (s) => highlight(s.name, search) },
-            { key: "code", header: "Code", render: (s) => highlight(s.code || "-", search) },
+            { key: "description", header: "Description", render: (s) => highlight(s.description || "-", search) },
             { key: "hsn", header: "HSN/SAC", render: (s) => highlight(s.hsnSac, search) },
             { key: "gst", header: "GST %", render: (s) => s.defaultGst },
             { key: "status", header: "Status", render: (s) => (s.isActive ? "Active" : "Inactive") },

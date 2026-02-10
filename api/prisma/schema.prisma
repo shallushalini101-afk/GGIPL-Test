@@ -14,12 +14,14 @@ enum UserRole {
 }
 
 enum POStatus {
-  DRAFT
-  APPROVED
-  PARTIALLY_INVOICED
-  FULLY_INVOICED
-  SUPERSEDED
+  ORIGINAL
   AMENDED_ACTIVE
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
 }
 
 enum POServiceType {
@@ -56,6 +58,8 @@ enum DebitNoteStatus {
 enum TravelInvoiceStatus {
   DRAFT
   ISSUED
+  SUBMITTED
+  PAID
   CANCELLED
 }
 
@@ -152,13 +156,16 @@ model Employee {
 
 model PurchaseOrder {
   id         String   @id @default(uuid())
-  poNumber   String   @unique
+  poNumber   String
+  projectName String?
+  poTitles   String[] @default([])
+  projectStatus ProjectStatus @default(ACTIVE)
   accountId  String
   poDate     DateTime
   validFrom  DateTime
   validTo    DateTime
   totalAmount Decimal @db.Decimal(12, 2)
-  status     POStatus @default(DRAFT)
+  status     POStatus @default(ORIGINAL)
   serviceType POServiceType @default(SERVICES)
   billingType POBillingType @default(ONE_TIME)
   reimbursementLimit Decimal? @db.Decimal(12, 2)

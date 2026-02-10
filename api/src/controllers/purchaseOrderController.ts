@@ -2,7 +2,8 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction, POStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
+import { calculatePoTotal, createTravelRecordsFromPO } from "../services/travelRecordService";
+import { hasTravelService } from "../utils/travelService";
 import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
 import { approvePurchaseOrder, createTravelPOAmendment, ensureNoOverlappingTravelPo } from "../services/purchaseOrderService";
 
@@ -127,8 +128,8 @@ export async function createPurchaseOrder(req: Request, res: Response) {
   if (inactive) {
     return res.status(400).json({ message: "Inactive service cannot be used in PO" });
   }
-  const targetStatus = (data.status ?? "DRAFT") as POStatus;
-  if (data.serviceType === "TRAVEL" && ["APPROVED", "AMENDED_ACTIVE"].includes(targetStatus)) {
+  const targetStatus = (data.status ?? "ORIGINAL") as POStatus;
+  if (data.serviceType === "TRAVEL" && ["ORIGINAL", "AMENDED_ACTIVE"].includes(targetStatus)) {
     try {
       await ensureNoOverlappingTravelPo({ vendorId: data.accountId, validFrom, validTo });
     } catch (err: any) {
@@ -140,12 +141,15 @@ export async function createPurchaseOrder(req: Request, res: Response) {
   const po = await prisma.purchaseOrder.create({
     data: {
       poNumber: data.poNumber,
+      projectName: data.projectName ?? null,
+      poTitles: data.poTitles ?? [],
+      projectStatus: data.projectStatus ?? "ACTIVE",
       accountId: data.accountId,
       poDate: new Date(data.poDate),
       validFrom,
       validTo,
       totalAmount: data.totalAmount ?? poTotal,
-      status: data.status ?? "DRAFT",
+      status: data.status ?? "ORIGINAL",
       serviceType: data.serviceType ?? "SERVICES",
       billingType: data.billingType ?? "ONE_TIME",
       reimbursementLimit: data.reimbursementLimit ?? null,
@@ -156,8 +160,8 @@ export async function createPurchaseOrder(req: Request, res: Response) {
     include: { items: { include: { service: true } }, account: true, employees: { include: { employee: true } } },
   });
 
-  if ((po.status === "APPROVED" || po.status === "AMENDED_ACTIVE") && po.serviceType === "TRAVEL" && data.employeeIds?.length) {
-    await ensureTravelRecordsForPo({ poId: po.id, employeeIds: data.employeeIds, totalAllowedAmount: poTotal });
+  if (["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && hasTravelService(po)) {
+    await createTravelRecordsFromPO(po.id);
   }
 
   await logAudit({
@@ -179,13 +183,13 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
     include: { items: true, employees: true },
   });
   if (!existing) return res.status(404).json({ message: "PO not found" });
-  if (["SUPERSEDED"].includes(existing.status)) {
+  if (existing.supersededByPoId) {
     return res.status(400).json({ message: "Superseded POs cannot be modified" });
   }
 
   const data = req.body as any;
-  const metadataWhitelist = new Set(["poNumber", "poDate", "isActive", "validFrom", "validTo"]);
-  const locked = Boolean(existing.immutableAt) || ["APPROVED", "PARTIALLY_INVOICED", "FULLY_INVOICED", "AMENDED_ACTIVE", "SUPERSEDED"].includes(existing.status);
+  const metadataWhitelist = new Set(["poNumber", "poDate", "isActive", "validFrom", "validTo", "projectName", "poTitles", "projectStatus"]);
+  const locked = Boolean(existing.immutableAt) || ["AMENDED_ACTIVE"].includes(existing.status);
   const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
   if (locked && hasDisallowed) {
     return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
@@ -237,7 +241,7 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
   const nextAccountId = data.accountId ?? existing.accountId;
   const nextValidFrom = data.validFrom ? new Date(data.validFrom) : existing.validFrom;
   const nextValidTo = data.validTo ? new Date(data.validTo) : existing.validTo;
-  if (nextServiceType === "TRAVEL" && ["APPROVED", "AMENDED_ACTIVE"].includes(existing.status)) {
+  if (nextServiceType === "TRAVEL" && ["ORIGINAL", "AMENDED_ACTIVE"].includes(existing.status)) {
     try {
       await ensureNoOverlappingTravelPo({
         vendorId: nextAccountId,
@@ -254,6 +258,9 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
     where: { id },
     data: {
       poNumber: data.poNumber ?? existing.poNumber,
+      projectName: data.projectName ?? existing.projectName,
+      poTitles: data.poTitles ?? existing.poTitles,
+      projectStatus: data.projectStatus ?? existing.projectStatus,
       accountId: data.accountId ?? existing.accountId,
       poDate: data.poDate ? new Date(data.poDate) : existing.poDate,
       validFrom: data.validFrom ? new Date(data.validFrom) : existing.validFrom,
@@ -272,8 +279,8 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
     include: { items: { include: { service: true } }, account: true, employees: { include: { employee: true } } },
   });
 
-  if ((po.status === "APPROVED" || po.status === "AMENDED_ACTIVE") && po.serviceType === "TRAVEL" && data.employeeIds?.length) {
-    await ensureTravelRecordsForPo({ poId: po.id, employeeIds: data.employeeIds, totalAllowedAmount: poTotal });
+  if (["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && hasTravelService(po)) {
+    await createTravelRecordsFromPO(po.id);
   }
 
   await logAudit({
@@ -312,12 +319,18 @@ export async function deletePurchaseOrder(req: Request, res: Response) {
   const { id } = req.params;
   const po = await prisma.purchaseOrder.findUnique({
     where: { id },
-    include: { invoices: true },
+    include: { invoices: true, travelInvoices: true },
   });
   if (!po) return res.status(404).json({ message: "PO not found" });
-  const hasIssuedInvoices = po.invoices.some((inv) => inv.irnStatus !== "CANCELLED");
-  if (po.status !== "DRAFT" || hasIssuedInvoices || po.immutableAt) {
-    return res.status(405).json({ message: "Submitted documents cannot be deleted. Use cancel instead." });
+  if (po.projectStatus === "CANCELLED") {
+    return res.status(405).json({ message: "Cancelled projects cannot be deleted" });
+  }
+  if (po.parentPoId || po.supersededByPoId) {
+    return res.status(405).json({ message: "Amended/superseded POs cannot be deleted" });
+  }
+  const hasAnyInvoices = (po.invoices?.length || 0) > 0 || (po.travelInvoices?.length || 0) > 0;
+  if (hasAnyInvoices) {
+    return res.status(405).json({ message: "Delete invoices before deleting PO" });
   }
   await prisma.purchaseOrder.delete({ where: { id } });
   return res.json({ message: "Purchase order deleted" });

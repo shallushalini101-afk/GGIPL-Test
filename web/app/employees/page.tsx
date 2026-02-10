@@ -9,7 +9,7 @@ import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, Edit2, Trash2, IdCard } from "lucide-react";
+import { Plus, Edit2, Trash2, IdCard, Eye } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
@@ -25,6 +25,14 @@ export default function EmployeesPage() {
   const [search, setSearch] = useState("");
   const [panelOpen, setPanelOpen] = useState(false);
   const toast = useToast();
+  const toFieldErrors = (issues: any[]) => {
+    const next: Record<string, string> = {};
+    for (const issue of issues) {
+      const key = String(issue.path?.[0] ?? "root");
+      if (!next[key]) next[key] = issue.message;
+    }
+    return next;
+  };
 
   async function load() {
     setLoading(true);
@@ -43,6 +51,7 @@ export default function EmployeesPage() {
     const parsed = employeeSchema.safeParse(form);
     if (!parsed.success) {
       setMessage("Invalid employee data");
+      setFieldErrors(toFieldErrors(parsed.error.issues));
       toast.push("Please fill all required fields.", "error");
       return;
     }
@@ -252,6 +261,12 @@ export default function EmployeesPage() {
                 header: "Actions",
                 render: (e) => (
                   <div className="table-actions">
+                    <IconButton
+                      icon={<Eye className="h-4 w-4" />}
+                      tooltip="View Details"
+                      onClick={() => (window.location.href = `/employees/${e.id}`)}
+                      ariaLabel="View Details"
+                    />
                     <IconButton
                       icon={<Edit2 className="h-4 w-4" />}
                       tooltip="Edit Employee"

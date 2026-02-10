@@ -13,6 +13,13 @@ const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const strip = (val: unknown) => (typeof val === "string" ? val.trim() : val);
 const stripLower = (val: unknown) => (typeof val === "string" ? val.trim().toLowerCase() : val);
 const stripUpper = (val: unknown) => (typeof val === "string" ? val.trim().toUpperCase() : val);
+const normalizePhone = (val: unknown) => {
+  if (typeof val !== "string") return val;
+  const digits = val.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+};
 
 const disallowConsecutiveSpaces = (value: string) => !/\s{2,}/.test(value);
 const disallowHtml = (value: string) => !/[<>]/.test(value);
@@ -25,7 +32,7 @@ export const emailField = z
   .preprocess(stripLower, z.string().max(150).regex(EMAIL_REGEX, "Invalid email address"));
 
 export const phoneField = z
-  .preprocess(strip, z.string().regex(PHONE_REGEX, "Phone must be a valid 10-digit Indian number"));
+  .preprocess(normalizePhone, z.string().regex(PHONE_REGEX, "Phone must be a valid 10-digit Indian number"));
 
 export const panField = z
   .preprocess(stripUpper, z.string().regex(PAN_REGEX, "Invalid PAN"));

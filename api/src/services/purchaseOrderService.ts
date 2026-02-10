@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { createTravelRecordsFromPO } from "./travelRecordService";
 
 function rangesOverlap(startA: Date, endA: Date, startB: Date, endB: Date) {
   return startA <= endB && endA >= startB;
@@ -14,7 +15,9 @@ export async function ensureNoOverlappingTravelPo(params: {
     where: {
       accountId: params.vendorId,
       serviceType: "TRAVEL",
-      status: { in: ["APPROVED", "AMENDED_ACTIVE"] },
+      status: { in: ["ORIGINAL", "AMENDED_ACTIVE"] },
+      supersededByPoId: null,
+      projectStatus: { not: "CANCELLED" },
       id: params.excludePoId ? { not: params.excludePoId } : undefined,
     },
     select: { validFrom: true, validTo: true },
@@ -37,46 +40,73 @@ export async function createTravelPOAmendment(params: {
   }
 
   return prisma.$transaction(async (tx) => {
-    const original = await tx.purchaseOrder.findUnique({
+    const source = await tx.purchaseOrder.findUnique({
       where: { id: params.originalPoId },
     });
-    if (!original) throw new Error("Original PO not found");
-    if (original.serviceType !== "TRAVEL") throw new Error("Only travel POs can be amended");
-    if (!["APPROVED", "PARTIALLY_INVOICED"].includes(original.status)) {
-      throw new Error("Original PO must be approved or partially invoiced to amend");
+    if (!source) throw new Error("PO not found");
+    if (!source.isActive) {
+      throw new Error("PO is inactive");
     }
-    if (amendmentStartDate <= original.validFrom) {
-      throw new Error("Amendment start date must be after original validFrom");
+    if (source.supersededByPoId) {
+      throw new Error("PO is already superseded");
+    }
+    if (source.projectStatus === "CANCELLED") {
+      throw new Error("Project is cancelled. Action blocked.");
+    }
+    if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(source.status)) {
+      throw new Error("PO must be original or amended active to amend");
+    }
+    if (amendmentStartDate <= source.validFrom) {
+      throw new Error("Amendment start date must be after current validFrom");
     }
 
     await tx.purchaseOrder.update({
-      where: { id: original.id },
+      where: { id: source.id },
       data: {
-        status: "SUPERSEDED",
         cancellationEffectiveAt: amendmentStartDate,
         cancellationReason: params.reason ?? null,
       },
     });
 
+    const sourceItems = await tx.pOItem.findMany({ where: { poId: source.id } });
+    const sourceEmployees = await tx.purchaseOrderEmployee.findMany({ where: { poId: source.id } });
+
     const amended = await tx.purchaseOrder.create({
       data: {
-        poNumber: `${original.poNumber}-A`,
-        accountId: original.accountId,
-        poDate: original.poDate,
+        poNumber: source.poNumber,
+        projectName: source.projectName,
+        poTitles: source.poTitles,
+        projectStatus: source.projectStatus,
+        accountId: source.accountId,
+        poDate: source.poDate,
         validFrom: amendmentStartDate,
-        validTo: original.validTo,
+        validTo: source.validTo,
         totalAmount: params.newApprovedAmount,
         status: "AMENDED_ACTIVE",
-        serviceType: original.serviceType,
-        billingType: original.billingType,
-        reimbursementLimit: original.reimbursementLimit,
-        isActive: original.isActive,
-        parentPoId: original.id,
+        serviceType: source.serviceType,
+        billingType: source.billingType,
+        reimbursementLimit: source.reimbursementLimit,
+        isActive: source.isActive,
+        parentPoId: source.id,
+        items: {
+          create: sourceItems.map((i) => ({
+            serviceId: i.serviceId,
+            description: i.description,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+            total: i.total,
+            hsnSac: i.hsnSac,
+            gstRate: i.gstRate,
+          })),
+        },
+        employees: {
+          create: sourceEmployees.map((e) => ({ employeeId: e.employeeId })),
+        },
       },
     });
 
     await tx.purchaseOrder.update({
-      where: { id: original.id },
+      where: { id: source.id },
       data: { supersededByPoId: amended.id },
     });
 
@@ -85,23 +115,29 @@ export async function createTravelPOAmendment(params: {
 }
 
 export async function approvePurchaseOrder(poId: string) {
-  const po = await prisma.purchaseOrder.findUnique({ where: { id: poId } });
-  if (!po) {
-    const err: any = new Error("PO not found");
-    err.status = 404;
-    throw err;
-  }
-  if (po.status !== "DRAFT") {
-    const err: any = new Error("Only DRAFT POs can be approved");
+  return prisma.$transaction(async (tx) => {
+    const po = await tx.purchaseOrder.findUnique({ where: { id: poId } });
+    if (!po) {
+      const err: any = new Error("PO not found");
+      err.status = 404;
+      throw err;
+    }
+    const err: any = new Error("Approval is no longer required");
     err.status = 400;
     throw err;
-  }
-  return prisma.purchaseOrder.update({
-    where: { id: poId },
-    data: {
-      status: "APPROVED",
-      approvedAt: new Date(),
-    },
-    include: { items: { include: { service: true } }, account: true, employees: { include: { employee: true } } },
+
+    const updated = await tx.purchaseOrder.update({
+      where: { id: poId },
+      data: {
+        status: po.status,
+      },
+      include: { items: { include: { service: true } }, account: true, employees: { include: { employee: true } } },
+    });
+
+    if (updated.serviceType === "TRAVEL") {
+      await createTravelRecordsFromPO(updated.id, tx);
+    }
+
+    return updated;
   });
 }

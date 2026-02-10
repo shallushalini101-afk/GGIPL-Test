@@ -72,9 +72,7 @@ export async function createInvoiceWithSnapshot(input: {
     if (Number.isNaN(servicePeriodFrom.getTime())) {
       throw new Error("Invalid service period start date");
     }
-    if (po.status === "SUPERSEDED" && po.cancellationEffectiveAt && servicePeriodFrom >= po.cancellationEffectiveAt) {
-      throw new Error("PO has been superseded by an amendment");
-    }
+    // Superseded POs can still be invoiced for remaining balance per policy.
     const poAmount = Number(po.totalAmount || 0);
     const invoicedSum = await tx.invoice.aggregate({
       where: { poId: input.poId, irnStatus: { not: "CANCELLED" } },

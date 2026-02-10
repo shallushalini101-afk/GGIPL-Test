@@ -11,6 +11,16 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
+  if (typeof window !== "undefined" && (path.includes("/auth/login") || path.includes("/auth/register"))) {
+    // Debug log for auth calls
+    // eslint-disable-next-line no-console
+    console.log("[apiFetch] auth request", {
+      url: `${API_BASE_URL}${path}`,
+      method: options.method || "GET",
+      hasToken: Boolean(token),
+    });
+  }
+
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
@@ -19,6 +29,15 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     });
   } catch (err) {
     throw new Error("API unreachable. Ensure the backend is running and API_BASE_URL is correct.");
+  }
+
+  if (typeof window !== "undefined" && (path.includes("/auth/login") || path.includes("/auth/register"))) {
+    // eslint-disable-next-line no-console
+    console.log("[apiFetch] auth response", {
+      url: `${API_BASE_URL}${path}`,
+      status: res.status,
+      ok: res.ok,
+    });
   }
   if (res.status === 401 && typeof window !== "undefined") {
     localStorage.removeItem("token");

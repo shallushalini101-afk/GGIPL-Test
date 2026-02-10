@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
+import { hasTravelService } from "../utils/travelService";
 
 export async function listTravelAdvances(req: Request, res: Response) {
   const { poId, employeeId, status } = req.query as any;
@@ -22,17 +23,17 @@ export async function createTravelAdvance(req: Request, res: Response) {
   const data = req.body as any;
   const po = await prisma.purchaseOrder.findUnique({
     where: { id: data.poId },
-    include: { employees: true },
+    include: { employees: true, items: { include: { service: true } } },
   });
   if (!po) return res.status(400).json({ message: "PO not found" });
-  if (po.serviceType !== "TRAVEL") {
-    return res.status(400).json({ message: "Travel advance can only be created for Travel POs" });
+  if (po.projectStatus === "CANCELLED") {
+    return res.status(400).json({ message: "Project is cancelled. Action blocked." });
   }
-  if (po.status === "SUPERSEDED") {
+  if (!hasTravelService(po)) {
+    return res.status(400).json({ message: "Travel advance can only be created for POs with Travel service items" });
+  }
+  if (po.supersededByPoId) {
     return res.status(400).json({ message: "Cannot raise advance on superseded PO" });
-  }
-  if (po.status === "FULLY_INVOICED") {
-    return res.status(400).json({ message: "Cannot raise advance on fully invoiced PO" });
   }
   const amount = Number(data.amount || 0);
   if (!data.employeeId) {

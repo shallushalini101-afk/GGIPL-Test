@@ -309,7 +309,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       y += rowHeight;
     });
 
-    const totalsHeight = Math.max(50, dto.totals.length * 16 + 12);
+    const amountBlockHeight = dto.amountInWords ? 22 : 0;
+    const totalsHeight = Math.max(50, dto.totals.length * 16 + 12) + amountBlockHeight + (dto.amountInWords ? 6 : 0);
     doc.rect(left, y, pageWidth, totalsHeight).stroke();
     doc.fontSize(9).font("Helvetica");
     dto.totals.forEach((line, idx) => {
@@ -322,13 +323,13 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       doc.text(line.label, left + pageWidth - 180, lineY);
       doc.text(rupee(line.amount), left + pageWidth - 70, lineY, { align: "right", width: 60 });
     });
-    y += totalsHeight + 10;
-
     if (dto.amountInWords) {
-      doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left, y);
-      doc.font("Helvetica").text(dto.amountInWords, left + 110, y, { width: pageWidth - 120 });
-      y += advance(dto.amountInWords, 9);
+      const amountBlockY = y + totalsHeight - amountBlockHeight - 6;
+      doc.rect(left + 6, amountBlockY, pageWidth - 12, amountBlockHeight).stroke();
+      doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 12, amountBlockY + 6);
+      doc.font("Helvetica").text(dto.amountInWords, left + 120, amountBlockY + 6, { width: pageWidth - 132 });
     }
+    y += totalsHeight + 12;
 
     if (dto.notes && dto.notes.length > 0) {
       doc.fontSize(8).font("Helvetica");
@@ -336,7 +337,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       dto.notes.forEach((note, idx) => {
         doc.text(`${idx + 1}. ${note}`, left, y + 12 + idx * 12);
       });
-      y += 12 + dto.notes.length * 12 + 6;
+      y += 12 + dto.notes.length * 12 + 14;
     }
 
     if (dto.preparedBy || dto.checkedBy) {
@@ -355,6 +356,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     }
 
     if (dto.extraTables && dto.extraTables.length > 0) {
+      doc.addPage();
+      y = doc.page.margins.top;
       dto.extraTables.forEach((table) => {
         if (table.title) {
           doc.fontSize(9).font("Helvetica-Bold").text(table.title, left, y, { width: pageWidth, align: "center" });

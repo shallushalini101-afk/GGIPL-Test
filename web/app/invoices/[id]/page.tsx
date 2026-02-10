@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, RefreshCw, Save, Send, XCircle } from "lucide-react";
+import { Download, Save, Send, XCircle } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { TravelItemsTable } from "../components/TravelItemsTable";
@@ -160,12 +160,6 @@ export default function InvoiceDetailPage() {
   }
 
   function openPdf() {
-    const token = getToken();
-    const url = `${API_BASE_URL}/invoices/${id}/pdf`;
-    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
-  }
-
-  function openRegeneratePdf() {
     const token = getToken();
     const url = `${API_BASE_URL}/invoices/${id}/regenerate-pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
@@ -478,15 +472,6 @@ export default function InvoiceDetailPage() {
               disabled={invoice.status === "CANCELLED"}
               ariaLabel="Download PDF"
             />
-            {isDraft && !isTravel && (
-              <IconButton
-                icon={<RefreshCw className="h-4 w-4" />}
-                tooltip="Regenerate PDF"
-                onClick={openRegeneratePdf}
-                disabled={saving}
-                ariaLabel="Regenerate PDF"
-              />
-            )}
             {isDraft && !isTravel && (
               <IconButton
                 icon={<Save className="h-4 w-4" />}

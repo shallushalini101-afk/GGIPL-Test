@@ -19,7 +19,7 @@ export async function issueTravelInvoiceWithIrn(
   return prisma.travelInvoice.update({
     where: { id },
     data: {
-      status: "ISSUED",
+      status: "SUBMITTED",
       irn: irnResult.irnNumber,
       ackNo: irnResult.ackNumber,
       ackDate: irnResult.ackDate,

@@ -7,6 +7,7 @@ import { generateInvoicePdf } from "../services/pdfService";
 import { buildIrnPayload } from "../services/irnPayloadBuilder";
 import { addTravelInvoiceItem, createInvoiceWithSnapshot, deleteTravelInvoiceItem, submitInvoiceWithIrn, updateInvoiceWithGuard, updateTravelInvoiceItem } from "../services/invoiceService";
 import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
+import { hasTravelService, isTravelItem } from "../utils/travelService";
 
 /**
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
@@ -92,6 +93,13 @@ export async function createInvoice(req: Request, res: Response) {
     include: { items: { include: { service: true } } },
   });
   if (!po) return res.status(400).json({ message: "PO not found" });
+  if (po.projectStatus === "CANCELLED") {
+    return res.status(400).json({ message: "Project is cancelled. Action blocked." });
+  }
+    const isLegacySuperseded = po.status === "SUPERSEDED";
+    if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && !po.supersededByPoId && !isLegacySuperseded) {
+      return res.status(400).json({ message: "Invoices can only be created for active or superseded POs" });
+    }
   const invoiceDate = new Date(data.invoiceDate);
   const today = new Date();
   if (Number.isNaN(invoiceDate.getTime())) {
@@ -106,7 +114,17 @@ export async function createInvoice(req: Request, res: Response) {
 
   let items = data.items;
   if (!items || items.length === 0) {
-    items = mapPurchaseOrderItemsToInvoiceItems(po.items);
+    const nonTravelPoItems = (po.items || []).filter((item: any) => !isTravelItem({ description: item.description, service: item.service }));
+    items = mapPurchaseOrderItemsToInvoiceItems(nonTravelPoItems);
+  }
+  if (hasTravelService(po)) {
+    const containsTravel = (items || []).some((item: any) => isTravelItem({ description: item.description }));
+    if (containsTravel) {
+      return res.status(400).json({ message: "Travel items must be invoiced from the Travel Invoices page" });
+    }
+    if (!items || items.length < 1) {
+      return res.status(400).json({ message: "This PO has only Travel items. Use the Travel Invoices page." });
+    }
   }
   if (!items || items.length < 1) {
     return res.status(400).json({ message: "Invoice must contain at least one item" });
@@ -316,9 +334,10 @@ export async function deleteInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.invoice.findUnique({ where: { id }, include: { irnRecord: true } });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
-  if (invoice.status !== "DRAFT" || invoice.irnRecord) {
-    return res.status(405).json({ message: "Submitted documents cannot be deleted. Use cancel instead." });
-  }
+    const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irnRecord;
+    if (!canDeleteDraft) {
+      return res.status(405).json({ message: "Cannot delete invoice once IRN is issued or cancelled" });
+    }
   await prisma.invoice.delete({ where: { id } });
   return res.json({ message: "Invoice deleted" });
 }

@@ -58,10 +58,16 @@ export default function UsersPage() {
     try {
       setSaving(true);
       if (editingId) {
-        const { email, role, password, ...rest } = parsed.data;
+        const { email, role, password, phone, label, ...rest } = parsed.data;
         const basePayload: any = { ...rest };
         if (password && password.trim().length > 0) {
           basePayload.password = password;
+        }
+        if (phone && phone.trim().length > 0) {
+          basePayload.phone = phone;
+        }
+        if (label && label.trim().length > 0) {
+          basePayload.label = label;
         }
         const updatePayload = currentRole === "SUPER_ADMIN" ? { ...basePayload, role } : basePayload;
         await apiFetch(`/users/${editingId}`, { method: "PUT", body: JSON.stringify(updatePayload) });

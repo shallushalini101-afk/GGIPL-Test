@@ -42,7 +42,6 @@ const INDIA_STATES = [
 
 export const companySettingsSchema = z.object({
   companyName: nameField,
-  legalName: nameField,
   address: safeTextField(500),
   state: z.enum(INDIA_STATES as [string, ...string[]]),
   country: z.literal("India"),
@@ -52,5 +51,4 @@ export const companySettingsSchema = z.object({
   pan: panField,
   gstin: gstinField,
   invoiceFooterNotes: safeTextField(500),
-  logoUrl: z.string().url().optional().nullable().or(z.literal("")),
 });

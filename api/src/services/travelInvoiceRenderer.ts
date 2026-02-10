@@ -114,9 +114,11 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   });
   y += rowH + 12;
 
-  // Amount in words (placed immediately after billing summary, before terms)
-  doc.fontSize(9).text(`Amount in Words: ${rupee(dto.total)} Only`, left, y);
-  y += 18;
+  const amountBlockHeight = 20;
+  doc.rect(left, y, pageWidth, amountBlockHeight).stroke();
+  doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 8, y + 6);
+  doc.font("Helvetica").text(`${rupee(dto.total)} Only`, left + 120, y + 6, { width: pageWidth - 128 });
+  y += amountBlockHeight + 12;
   const termsHeight = 70;
   doc.rect(left, y, pageWidth, termsHeight).stroke();
   doc.fontSize(9).font("Helvetica-Bold").text("Terms & Conditions:", left + 8, y + 8);
@@ -126,6 +128,17 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   doc.font("Helvetica-Bold").text("For GG Instruments Pvt Ltd", left + pageWidth - 220, y + 12);
   doc.font("Helvetica").text("Authorised Signatory", left + pageWidth - 190, y + 44);
   y += termsHeight + 18;
+
+  const signBlockHeight = 64;
+  const signBlockGap = 10;
+  const halfWidth = (pageWidth - signBlockGap) / 2;
+  doc.rect(left, y, halfWidth, signBlockHeight).stroke();
+  doc.rect(left + halfWidth + signBlockGap, y, halfWidth, signBlockHeight).stroke();
+  doc.fontSize(9).font("Helvetica-Bold").text("Prepared By", left + 8, y + 8);
+  doc.fontSize(9).font("Helvetica-Bold").text("Checked By", left + halfWidth + signBlockGap + 8, y + 8);
+  doc.font("Helvetica").text("GG Instruments Pvt Ltd", left + 8, y + 26);
+  doc.font("Helvetica").text("GG Instruments Pvt Ltd", left + halfWidth + signBlockGap + 8, y + 26);
+  y += signBlockHeight + 18;
 
   // Travel expense details table
   doc.fontSize(9).font("Helvetica-Bold").text(`Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`, left, y, { width: pageWidth, align: "center" });

@@ -3,7 +3,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        primary: "#2563EB",
+        primary: "#E00000",
         dark: "#0B0F19",
         surface: "#FFFFFF",
         background: "#F6F8FB",
@@ -11,7 +11,7 @@ module.exports = {
         border: "#E5E7EB",
         textPrimary: "#1F2937",
         textMuted: "#6B7280",
-        accent: "#2563EB",
+        accent: "#E00000",
       },
       fontFamily: {
         display: ["'Space Grotesk'", "sans-serif"],

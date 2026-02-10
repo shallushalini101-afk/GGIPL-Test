@@ -26,9 +26,9 @@ export const employeeSchema = z.object({
   dateOfBirth: z.string().min(1),
   aadharNumber: aadhaarField,
   panNumber: panField,
-  pfAccountNumber: z.string().min(1).optional(),
+  pfAccountNumber: z.string().min(1).optional().or(z.literal("")),
   uanNumber: z.string().regex(UAN_REGEX, "UAN must be 12 digits"),
-  esiNumber: z.string().min(1).optional(),
+  esiNumber: z.string().min(1).optional().or(z.literal("")),
   isActive: z.boolean().optional(),
 });
 

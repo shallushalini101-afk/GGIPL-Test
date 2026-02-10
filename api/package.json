@@ -15,6 +15,9 @@
     "test:gst": "tsx --test tests/gstValidation.test.ts",
     "test:guardrails": "tsx scripts/guardrails.ts"
   },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
   "dependencies": {
     "bcrypt": "^5.1.1",
     "cookie-parser": "^1.4.6",

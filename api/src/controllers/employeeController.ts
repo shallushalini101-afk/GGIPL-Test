@@ -8,6 +8,13 @@ export async function listEmployees(_req: Request, res: Response) {
   return res.json(employees);
 }
 
+export async function getEmployee(req: Request, res: Response) {
+  const { id } = req.params;
+  const employee = await prisma.employee.findUnique({ where: { id } });
+  if (!employee) return res.status(404).json({ message: "Employee not found" });
+  return res.json(employee);
+}
+
 export async function createEmployee(req: Request, res: Response) {
   const data = req.body as any;
   const employee = await prisma.employee.create({

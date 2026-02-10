@@ -23,6 +23,9 @@ export const poItemSchema = z.object({
 
 const purchaseOrderBaseSchema = z.object({
   poNumber: z.string().min(1, "PO Number is required"),
+  projectName: safeTextField(120).optional(),
+  poTitles: z.array(safeTextField(200)).optional(),
+  projectStatus: z.enum(["ACTIVE", "COMPLETED", "CANCELLED"]).optional(),
   accountId: z.string().uuid("Account is required"),
   employeeIds: z.array(z.string().uuid("Invalid employee"))
     .min(1, "At least one employee is required"),
@@ -46,7 +49,7 @@ const purchaseOrderBaseSchema = z.object({
 });
 
 export const purchaseOrderSchema = purchaseOrderBaseSchema.extend({
-  status: z.enum(["DRAFT", "APPROVED", "PARTIALLY_INVOICED", "FULLY_INVOICED", "SUPERSEDED", "AMENDED_ACTIVE"]).optional(),
+  status: z.enum(["ORIGINAL", "AMENDED_ACTIVE"]).optional(),
 }).superRefine((val, ctx) => {
   const start = new Date(val.validFrom);
   const end = new Date(val.validTo);

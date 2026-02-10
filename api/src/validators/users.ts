@@ -14,8 +14,8 @@ export const createUserSchema = z.object({
 export const updateUserSchema = z.object({
   name: nameField.optional(),
   role: z.enum(["SUPER_ADMIN", "ADMIN", "USER"]).optional(),
-  phone: phoneField.optional(),
-  label: z.string().min(1).optional(),
+  phone: phoneField.optional().or(z.literal("")),
+  label: z.string().min(1).optional().or(z.literal("")),
   isActive: z.boolean().optional(),
-  password: z.string().min(6).optional(),
+  password: z.string().min(6).optional().or(z.literal("")),
 });

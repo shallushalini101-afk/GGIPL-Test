@@ -1,5 +1,6 @@
 import { assembleTravelInvoicePrint } from "./travelInvoiceAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO } from "./documentPdfRenderer";
+import { amountToWords } from "../utils/amountToWords";
 import path from "node:path";
 
 const defaultNotes = [
@@ -74,6 +75,7 @@ export async function generateTravelInvoicePdf(id: string) {
       { label: "SGST Total", amount: Number(dto.sgst || 0) },
       { label: "Invoice Total", amount: Number(dto.total || 0), bold: true },
     ],
+    amountInWords: amountToWords(Number(dto.total || 0)),
     irn: dto.irn
       ? {
           irnNumber: dto.irn.irnNumber,

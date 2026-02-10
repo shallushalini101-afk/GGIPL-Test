@@ -222,7 +222,8 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     y += rowHeight;
   });
 
-  const totalsHeight = 80;
+  const amountBlockHeight = 18;
+  const totalsHeight = 96;
   doc.rect(left, y, pageWidth, totalsHeight).stroke();
   doc.fontSize(9);
   const totalTaxable = items.reduce((sum, i) => sum + Number(i.amount || 0), 0);
@@ -239,14 +240,12 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.font("Helvetica-Bold").text(`Invoice Total`, left + pageWidth - 180, y + 58);
   doc.text(rupee(grandTotal), left + pageWidth - 70, y + 58, { align: "right", width: 60 });
 
-  y += totalsHeight + 10;
+  const amountBlockY = y + totalsHeight - amountBlockHeight - 6;
+  doc.rect(left + 6, amountBlockY, pageWidth - 12, amountBlockHeight).stroke();
+  doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 12, amountBlockY + 4);
+  doc.font("Helvetica").text(dummyText(grandTotal), left + 120, amountBlockY + 4, { width: pageWidth - 132 });
 
-  // Amount in words (placed immediately after billing summary, before terms)
-  doc.fontSize(9).font("Helvetica");
-  doc.text(`Tax Payable (In Words): ${dummyText(grandTotal)}`, left, y);
-  y += 14;
-  doc.text(`Invoice Value (In Words): ${dummyText(grandTotal)}`, left, y);
-  y += 18;
+  y += totalsHeight + 14;
 
   doc.fontSize(8).text("Terms & Conditions:", left, y);
   doc.text("1. All disputes subject to Bangalore Jurisdiction only.", left, y + 12);

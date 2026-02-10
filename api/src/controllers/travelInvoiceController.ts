@@ -2,12 +2,12 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { generateTravelNumber } from "../utils/numbering";
 import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
 import { MockIrnService } from "../services/irnService";
 import { buildTravelInvoiceIrnPayload } from "../services/irnPayloadBuilder";
 import { issueTravelInvoiceWithIrn } from "../services/travelInvoiceService";
+import { filterTravelItems, hasTravelService } from "../utils/travelService";
 
 export async function listTravelInvoices(req: Request, res: Response) {
   const { dateFrom, dateTo, employeeId } = req.query as any;
@@ -39,14 +39,24 @@ export async function getTravelInvoice(req: Request, res: Response) {
 
 export async function createTravelInvoice(req: Request, res: Response) {
   const data = req.body as any;
-  const trNumber = data.trNumber || (await generateTravelNumber(new Date(data.invoiceDate)));
+  const trNumber = String(data.trNumber || "").trim();
+  if (!trNumber) {
+    return res.status(400).json({ message: "Travel invoice number is required" });
+  }
   const po = await prisma.purchaseOrder.findUnique({
     where: { id: data.poId },
-    include: { items: true, employees: true },
+    include: { items: { include: { service: true } }, employees: true },
   });
   if (!po) return res.status(400).json({ message: "PO not found" });
-  if (po.serviceType !== "TRAVEL") {
-    return res.status(400).json({ message: "TR Invoice allowed only for TRAVEL POs" });
+  if (po.projectStatus === "CANCELLED") {
+    return res.status(400).json({ message: "Project is cancelled. Action blocked." });
+  }
+  const isLegacySuperseded = po.status === "SUPERSEDED";
+  if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && !po.supersededByPoId && !isLegacySuperseded) {
+    return res.status(400).json({ message: "Travel invoices can only be created for active or superseded POs" });
+  }
+  if (!hasTravelService(po)) {
+    return res.status(400).json({ message: "Travel invoices require Travel service items on the PO" });
   }
   if (po.billingType === "REIMBURSEMENT_LIMIT") {
     const used = await prisma.travelInvoice.aggregate({
@@ -84,7 +94,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
       cgst: data.cgst,
       sgst: data.sgst,
       total: data.total,
-      status: "DRAFT",
+      status: data.status ?? "DRAFT",
       advancePaid: data.advancePaid ?? 0,
       billsSubmitted: data.billsSubmitted ?? 0,
       billsPendingSubmission: data.billsPendingSubmission ?? 0,
@@ -97,7 +107,8 @@ export async function createTravelInvoice(req: Request, res: Response) {
     include: { items: true, purchaseOrder: true, employee: true },
   });
 
-  const poTotal = calculatePoTotal(po.items || []);
+  const travelItems = filterTravelItems(po.items || [], po.serviceType);
+  const poTotal = calculatePoTotal(travelItems || []);
   await ensureTravelRecordsForPo({
     poId: po.id,
     employeeIds: [data.employeeId],
@@ -138,17 +149,94 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   }
 
   const data = req.body as any;
-  const metadataWhitelist = new Set(["trNumber", "invoiceDate"]);
-  const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
-  if (hasDisallowed) {
-    return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
+  if (existing.status !== "DRAFT") {
+    const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status"]);
+    const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
+    if (hasDisallowed) {
+      return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
+    }
+
+    const invoice = await prisma.travelInvoice.update({
+      where: { id },
+      data: {
+        trNumber: data.trNumber ?? existing.trNumber,
+        invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+        status: data.status ?? existing.status,
+      },
+      include: { items: true },
+    });
+
+    await logAudit({
+      entityType: "TravelInvoice",
+      entityId: invoice.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      before: existing,
+      after: { ...invoice, auditReason: "Metadata correction after submission" },
+    });
+
+    return res.json(invoice);
   }
+
+  const poId = data.poId ?? existing.poId;
+  const employeeId = data.employeeId ?? existing.employeeId;
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id: poId },
+    include: { items: { include: { service: true } }, employees: true },
+  });
+  if (!po) return res.status(400).json({ message: "PO not found" });
+  if (!hasTravelService(po)) {
+    return res.status(400).json({ message: "Travel invoices require Travel service items on the PO" });
+  }
+  const employeeAssigned = po.employees?.some((e) => e.employeeId === employeeId);
+  if (!employeeAssigned) {
+    return res.status(400).json({ message: "Employee not assigned to this Purchase Order" });
+  }
+  if (po.billingType === "REIMBURSEMENT_LIMIT") {
+    const used = await prisma.travelInvoice.aggregate({
+      where: { poId: po.id, status: { not: "CANCELLED" }, id: { not: existing.id } },
+      _sum: { total: true },
+    });
+    const limit = Number(po.reimbursementLimit || 0);
+    const incomingTotal = Number(data.total ?? existing.total ?? 0);
+    if (limit > 0 && Number(used._sum.total || 0) + incomingTotal > limit) {
+      return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
+    }
+  }
+
+  const normalizedItems = (data.items || existing.items || []).map((item: any) => {
+    const amount = item.amount && Number(item.amount) > 0 ? Number(item.amount) : Number(item.quantity) * Number(item.rate);
+    return {
+      ...item,
+      amount,
+      fromDate: new Date(item.fromDate),
+      toDate: new Date(item.toDate),
+    };
+  });
 
   const invoice = await prisma.travelInvoice.update({
     where: { id },
     data: {
       trNumber: data.trNumber ?? existing.trNumber,
+      poId,
+      employeeId,
       invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+      status: data.status ?? existing.status,
+      subtotal: data.subtotal ?? existing.subtotal,
+      cgst: data.cgst ?? existing.cgst,
+      sgst: data.sgst ?? existing.sgst,
+      total: data.total ?? existing.total,
+      advancePaid: data.advancePaid ?? existing.advancePaid,
+      billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
+      billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
+      amendmentNeeded: data.amendmentNeeded ?? existing.amendmentNeeded,
+      invoicesRaised: data.invoicesRaised ?? existing.invoicesRaised,
+      billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
+      poBalanceRemaining: data.poBalanceRemaining ?? existing.poBalanceRemaining,
+      items: {
+        deleteMany: {},
+        create: normalizedItems,
+      },
     },
     include: { items: true },
   });
@@ -159,7 +247,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     action: AuditAction.UPDATE,
     userId: req.user!.id,
     before: existing,
-    after: { ...invoice, auditReason: "Metadata correction after submission" },
+    after: { ...invoice, auditReason: "Draft travel invoice updated" },
   });
 
   return res.json(invoice);
@@ -214,7 +302,7 @@ export async function cancelTravelInvoice(req: Request, res: Response) {
   const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
   if (invoice.status === "CANCELLED") return res.status(400).json({ message: "IRN already cancelled" });
-  if (invoice.status !== "ISSUED" || !invoice.irn) {
+  if (!["SUBMITTED", "ISSUED"].includes(invoice.status) || !invoice.irn) {
     return res.status(400).json({ message: "Travel invoice must be issued before IRN cancellation" });
   }
 
@@ -241,9 +329,10 @@ export async function deleteTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
-  if (invoice.status !== "DRAFT" || invoice.irn) {
-    return res.status(405).json({ message: "Submitted documents cannot be deleted. Use cancel instead." });
-  }
+    const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irn;
+    if (!canDeleteDraft) {
+      return res.status(405).json({ message: "Cannot delete travel invoice once IRN is issued or cancelled" });
+    }
   await prisma.travelInvoice.delete({ where: { id } });
   return res.json({ message: "Travel invoice deleted" });
 }

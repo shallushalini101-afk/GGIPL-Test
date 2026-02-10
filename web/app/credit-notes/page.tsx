@@ -6,7 +6,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { Plus, Receipt, Trash2, Eye, Download } from "lucide-react";
+import { Plus, Receipt, Trash2, Eye, Download, Send } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
@@ -60,6 +60,21 @@ export default function CreditNotesPage() {
     }
   }
 
+  async function onIssue(note: any) {
+    if (note.status !== "DRAFT" || note.irnRecord) {
+      toast.push("Only draft notes can be issued", "error");
+      return;
+    }
+    if (!confirm("Generate IRN for this credit note?")) return;
+    try {
+      await apiFetch(`/credit-notes/${note.id}/issue`, { method: "POST" });
+      toast.push("IRN generated.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to generate IRN.", "error");
+    }
+  }
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -78,6 +93,19 @@ export default function CreditNotesPage() {
               {loading && <LoadingSpinner />}
             </div>
           </div>
+          <div className="mb-4 text-sm text-textMuted">
+            Total Available Credit:{" "}
+            {formatCurrency(
+              notes.reduce((sum, note) => {
+                const remainingTaxable = Number(note.remainingTaxable || 0);
+                const remainingGst =
+                  Number(note.remainingCgst || 0) +
+                  Number(note.remainingSgst || 0) +
+                  Number(note.remainingIgst || 0);
+                return sum + remainingTaxable + remainingGst;
+              }, 0)
+            )}
+          </div>
           <DataTable
             columns={[
               {
@@ -90,8 +118,28 @@ export default function CreditNotesPage() {
                 ),
                 render: (note) => (
                   <div className="space-y-1">
-                    <div className="cell-title">{highlight(note.creditNoteNumber, search)}</div>
-                    <div className="cell-subtle">PO: {highlight(note.poNumber || "-", search)} ({note.poDate?.slice(0, 10) || "-"})</div>
+                    <button
+                      className="cell-title text-primary underline text-left"
+                      type="button"
+                      onClick={() => openDetails(note.id)}
+                    >
+                      {highlight(note.creditNoteNumber, search)}
+                    </button>
+                    <div className="cell-subtle">
+                      PO: {highlight(note.poNumber || "-", search)} (
+                      {note.invoiceId ? (
+                        <button
+                          className="text-primary underline"
+                          type="button"
+                          onClick={() => { window.location.href = `/invoices/${note.invoiceId}`; }}
+                        >
+                          {note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-"}
+                        </button>
+                      ) : (
+                        note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-"
+                      )}
+                      )
+                    </div>
                   </div>
                 ),
               },
@@ -117,6 +165,13 @@ export default function CreditNotesPage() {
                       tooltip="Details"
                       onClick={() => openDetails(note.id)}
                       ariaLabel="Details"
+                    />
+                    <IconButton
+                      icon={<Send className="h-4 w-4" />}
+                      tooltip={note.status === "DRAFT" && !note.irnRecord ? "Generate IRN" : "Only draft notes can be issued"}
+                      onClick={() => onIssue(note)}
+                      disabled={note.status !== "DRAFT" || note.irnRecord}
+                      ariaLabel="Generate IRN"
                     />
                     <IconButton
                       icon={<Download className="h-4 w-4" />}

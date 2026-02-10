@@ -18,10 +18,10 @@ export function AppIcon() {
     <button
       type="button"
       onClick={goHome}
-      className="flex items-center gap-3 text-xl font-bold text-textPrimary"
+      className="flex items-center gap-4 text-3xl font-bold text-textPrimary"
       aria-label="GG Instruments Pvt Ltd"
     >
-      <img src="/gg-logo.png" alt="GG Instruments Pvt Ltd" className="h-10 w-auto" />
+      <img src="/gg-logo.png" alt="GG Instruments Pvt Ltd" className="h-14 w-auto" />
     </button>
   );
 }

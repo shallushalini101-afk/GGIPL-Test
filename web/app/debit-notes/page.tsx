@@ -6,7 +6,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { Plus, Receipt, Trash2, Eye, Download } from "lucide-react";
+import { Plus, Receipt, Trash2, Eye, Download, Send } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
@@ -60,6 +60,21 @@ export default function DebitNotesPage() {
     }
   }
 
+  async function onIssue(note: any) {
+    if (note.status !== "DRAFT" || note.irn) {
+      toast.push("Only draft notes can be issued", "error");
+      return;
+    }
+    if (!confirm("Generate IRN for this debit note?")) return;
+    try {
+      await apiFetch(`/debit-notes/${note.id}/issue`, { method: "POST" });
+      toast.push("IRN generated.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to generate IRN.", "error");
+    }
+  }
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -78,6 +93,9 @@ export default function DebitNotesPage() {
               {loading && <LoadingSpinner />}
             </div>
           </div>
+          <div className="mb-4 text-sm text-textMuted">
+            Total Available Debit: {formatCurrency(notes.reduce((sum, note) => sum + Number(note.total || 0), 0))}
+          </div>
           <DataTable
             columns={[
               {
@@ -90,8 +108,28 @@ export default function DebitNotesPage() {
                 ),
                 render: (note) => (
                   <div className="space-y-1">
-                    <div className="cell-title">{highlight(note.debitNoteNumber, search)}</div>
-                    <div className="cell-subtle">Invoice: {highlight(note.referenceInvoice?.invoiceNumber || "-", search)}</div>
+                    <button
+                      className="cell-title text-primary underline text-left"
+                      type="button"
+                      onClick={() => (window.location.href = `/debit-notes/${note.id}`)}
+                    >
+                      {highlight(note.debitNoteNumber, search)}
+                    </button>
+                    <div className="cell-subtle">
+                      PO: {highlight(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-", search)} (
+                      {note.referenceInvoice?.id ? (
+                        <button
+                          className="text-primary underline"
+                          type="button"
+                          onClick={() => { window.location.href = `/invoices/${note.referenceInvoice.id}`; }}
+                        >
+                          {highlight(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-", search)}
+                        </button>
+                      ) : (
+                        highlight(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-", search)
+                      )}
+                      )
+                    </div>
                   </div>
                 ),
               },
@@ -117,6 +155,13 @@ export default function DebitNotesPage() {
                       tooltip="Details"
                       onClick={() => (window.location.href = `/debit-notes/${note.id}`)}
                       ariaLabel="Details"
+                    />
+                    <IconButton
+                      icon={<Send className="h-4 w-4" />}
+                      tooltip={note.status === "DRAFT" && !note.irn ? "Generate IRN" : "Only draft notes can be issued"}
+                      onClick={() => onIssue(note)}
+                      disabled={note.status !== "DRAFT" || note.irn}
+                      ariaLabel="Generate IRN"
                     />
                     <IconButton
                       icon={<Download className="h-4 w-4" />}

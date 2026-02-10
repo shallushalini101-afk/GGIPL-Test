@@ -9,12 +9,23 @@ import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, FileText, Trash2, Eye, Download } from "lucide-react";
+import { Plus, FileText, Trash2, Eye, Download, Send } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../lib/gstCalculator";
 import { IconButton } from "../../components/ui/IconButton";
+
+function isTravelItem(item: any) {
+  const text = `${item?.service?.name || ""} ${item?.description || ""}`.toLowerCase();
+  return text.includes("travel");
+}
+
+function hasNonTravelItems(po: any) {
+  if (!po) return false;
+  const items = po.items || [];
+  return items.some((item: any) => !isTravelItem(item));
+}
 
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -34,13 +45,24 @@ export default function InvoicesPage() {
   const toast = useToast();
   const searchParams = useSearchParams();
   const initPoRef = useRef(false);
+  const poLabel = (po: any) => {
+    const project = (po.projectName || (po.poTitles && po.poTitles[0]) || "").trim();
+    const employees = (po.employees || [])
+      .map((pe: any) => pe.employee?.name)
+      .filter(Boolean)
+      .join(", ");
+    const parts = [po.poNumber];
+    if (project) parts.push(project);
+    if (employees) parts.push(employees);
+    return parts.join(" - ");
+  };
 
   async function load() {
     setLoading(true);
     const data = await apiFetch<any[]>("/invoices");
     setInvoices(data);
     const poData = await apiFetch<any[]>("/purchase-orders");
-    setPos(poData);
+    setPos((poData || []).filter((po) => hasNonTravelItems(po)));
     const emp = await apiFetch<any[]>("/employees");
     setEmployees(emp);
     const noteData = await apiFetch<any[]>("/credit-notes?status=ISSUED");
@@ -139,10 +161,16 @@ export default function InvoicesPage() {
       recalcInvoice([emptyItem], form.taxType || "CGST_SGST");
       return;
     }
-    const items = await apiFetch<any[]>(`/purchase-orders/${poId}/items`);
+    const po = await apiFetch<any>(`/purchase-orders/${poId}`);
+    const items = (po?.items || []).filter((item: any) => !isTravelItem(item));
     const mapped = applyRatesForTaxType(
       items.map((i: any) => ({
-        ...i,
+        description: i.description || i.service?.name || "",
+        hsnSac: i.hsnSac || i.service?.hsnSac || "",
+        quantity: Number(i.quantity || 0),
+        unit: "NOS",
+        rate: Number(i.unitPrice || 0),
+        gstRate: Number(i.gstRate || 0),
         fromPo: true,
       })),
       form.taxType || "CGST_SGST"
@@ -308,7 +336,7 @@ export default function InvoicesPage() {
 
   async function onDelete(inv: any) {
     if (inv.status !== "DRAFT" || inv.irnRecord) {
-      toast.push("Cannot delete issued invoices. Cancel IRN instead.", "error");
+      toast.push("Cannot delete invoice once IRN is issued or cancelled", "error");
       return;
     }
     if (!confirm("Delete this invoice?")) return;
@@ -318,6 +346,21 @@ export default function InvoicesPage() {
       await load();
     } catch (err: any) {
       toast.push(err.message || "Failed to delete invoice.", "error");
+    }
+  }
+
+  async function onSubmitIrn(inv: any) {
+    if (inv.status !== "DRAFT" || inv.irnRecord) {
+      toast.push("Only draft invoices can be submitted", "error");
+      return;
+    }
+    if (!confirm("Generate IRN for this invoice?")) return;
+    try {
+      await apiFetch(`/invoices/${inv.id}/submit`, { method: "POST" });
+      toast.push("IRN submitted.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to submit IRN.", "error");
     }
   }
 
@@ -334,12 +377,11 @@ export default function InvoicesPage() {
                   <select className="input mt-2" value={form.poId || ""} onChange={(e) => onPoChange(e.target.value)}>
                     <option value="">Select PO</option>
                     {pos.map((p) => {
-                      const isSuperseded = p.status === "SUPERSEDED";
-                      const disabled = isSuperseded;
+                      const isSuperseded = Boolean(p.supersededByPoId);
                       const suffix = isSuperseded ? " (Superseded)" : "";
                       return (
-                        <option key={p.id} value={p.id} disabled={disabled}>
-                          {p.poNumber}{suffix}
+                        <option key={p.id} value={p.id}>
+                          {poLabel(p)}{suffix}
                         </option>
                       );
                     })}
@@ -397,7 +439,9 @@ export default function InvoicesPage() {
                   <div className="mt-2">
                     <div className="text-sm text-textMuted">Services in selected PO</div>
                     {poItems.length === 0 ? (
-                      <div className="text-sm text-textMuted mt-1">No items found for this PO.</div>
+                      <div className="text-sm text-textMuted mt-1">
+                        This PO has only Travel items. Use the Travel Invoices page.
+                      </div>
                     ) : (
                       <div className="mt-2 text-sm text-textMuted">
                         {poItems.map((i: any, idx: number) => (
@@ -520,44 +564,59 @@ export default function InvoicesPage() {
                 </div>
               </div>
 
-              <div className="mt-6">
-                <div className="form-section-title">Apply Credit Notes</div>
-                <div className="text-sm text-textMuted mb-2">
-                  Select credit notes to reduce GST payable. Enter taxable amount to apply.
-                </div>
-                {creditNotes.length === 0 && (
-                  <div className="text-sm text-textMuted">No issued credit notes available.</div>
-                )}
-                {creditNotes.length > 0 && (
-                  <div className="space-y-3">
+                <div className="mt-6">
+                  <div className="form-section-title">Apply Credit Notes</div>
+                  <div className="text-sm text-textMuted mb-2">
+                    Select credit notes to reduce GST payable. Enter taxable amount to apply.
+                  </div>
+                  {creditNotes.length > 0 && (
+                    <div className="text-sm text-textMuted mb-2">
+                      Total Available Credit:{" "}
+                      {formatCurrency(
+                        creditNotes.reduce((sum, note) => {
+                          const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
+                          return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                        }, 0)
+                      )}
+                    </div>
+                  )}
+                  {creditNotes.length === 0 && (
+                    <div className="text-sm text-textMuted">No issued credit notes available.</div>
+                  )}
+                  {creditNotes.length > 0 && (
+                    <div className="space-y-3">
                     {creditNotes.map((note) => {
                       const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
                       const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
                       const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
                       const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
                       const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
-                      const appliedTaxable = Number(selection.applyTaxable || 0);
-                      const appliedCgst = appliedTaxable * cgstRate;
-                      const appliedSgst = appliedTaxable * sgstRate;
-                      const appliedIgst = appliedTaxable * igstRate;
-                      return (
-                        <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
-                          <input
-                            type="checkbox"
-                            checked={selection.selected}
+                        const appliedTaxable = Number(selection.applyTaxable || 0);
+                        const appliedCgst = appliedTaxable * cgstRate;
+                        const appliedSgst = appliedTaxable * sgstRate;
+                        const appliedIgst = appliedTaxable * igstRate;
+                        const availableTotal = remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                        return (
+                          <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
+                            <input
+                              type="checkbox"
+                              checked={selection.selected}
                             onChange={(e) =>
                               setCreditNoteSelections({
                                 ...creditNoteSelections,
                                 [note.id]: { ...selection, selected: e.target.checked },
                               })
                             }
-                          />
-                          <div className="flex-1">
-                            <div className="text-sm font-semibold">{note.creditNoteNumber}</div>
-                            <div className="text-xs text-textMuted">
-                              Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
+                            />
+                            <div className="flex-1">
+                              <div className="text-sm font-semibold">{note.creditNoteNumber}</div>
+                              <div className="text-xs text-textMuted">
+                                Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
+                              </div>
+                              <div className="text-xs text-textMuted">
+                                Available Credit: {formatCurrency(availableTotal)}
+                              </div>
                             </div>
-                          </div>
                           <div className="flex flex-col items-end gap-2">
                             <input
                               className="input w-40"
@@ -617,7 +676,13 @@ export default function InvoicesPage() {
                 ),
                 render: (inv) => (
                   <div className="space-y-1">
-                    <div>{highlight(inv.invoiceNumber, search)}</div>
+                    <button
+                      className="text-primary underline"
+                      type="button"
+                      onClick={() => openDetails(inv.id)}
+                    >
+                      {highlight(inv.invoiceNumber, search)}
+                    </button>
                   </div>
                 ),
               },
@@ -658,13 +723,30 @@ export default function InvoicesPage() {
               {
                 key: "creditNotes",
                 header: "Credit Notes",
-                render: (inv) => (inv.creditNotes && inv.creditNotes.length > 0 ? inv.creditNotes.map((c: any) => c.creditNoteNumber).join(", ") : "-"),
+                render: (inv) =>
+                  inv.creditNotes && inv.creditNotes.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {inv.creditNotes.map((c: any) => (
+                        <button
+                          key={c.id || c.creditNoteNumber}
+                          className="text-primary underline"
+                          type="button"
+                          onClick={() => { window.location.href = `/credit-notes/${c.id}`; }}
+                        >
+                          {c.creditNoteNumber}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    "-"
+                  ),
               },
               {
                 key: "actions",
                 header: "Actions",
                 render: (inv) => {
                   const canDelete = inv.status === "DRAFT" && !inv.irnRecord;
+                  const canSubmitIrn = inv.status === "DRAFT" && !inv.irnRecord;
                   return (
                     <div className="table-actions">
                       <IconButton
@@ -672,6 +754,13 @@ export default function InvoicesPage() {
                         tooltip="Details"
                         onClick={() => openDetails(inv.id)}
                         ariaLabel="Details"
+                      />
+                      <IconButton
+                        icon={<Send className="h-4 w-4" />}
+                        tooltip={canSubmitIrn ? "Generate IRN" : "Only draft invoices can be submitted"}
+                        onClick={() => onSubmitIrn(inv)}
+                        disabled={!canSubmitIrn}
+                        ariaLabel="Generate IRN"
                       />
                       <IconButton
                         icon={<Download className="h-4 w-4" />}
@@ -682,7 +771,7 @@ export default function InvoicesPage() {
                       />
                       <IconButton
                         icon={<Trash2 className="h-4 w-4" />}
-                        tooltip={canDelete ? "Delete" : "Submitted invoices cannot be deleted"}
+                        tooltip="Delete"
                         onClick={() => onDelete(inv)}
                         disabled={!canDelete}
                         ariaLabel="Delete"

@@ -1,4 +1,6 @@
 import { prisma } from "../config/prisma";
+import type { Prisma } from "@prisma/client";
+import { filterTravelItems, hasTravelService } from "../utils/travelService";
 
 export function calculatePoTotal(items: Array<{ total: any }>) {
   return items.reduce((sum, item) => sum + Number(item.total || 0), 0);
@@ -25,6 +27,34 @@ export async function ensureTravelRecordsForPo(params: {
       },
     });
   }
+}
+
+export async function createTravelRecordsFromPO(
+  poId: string,
+  tx: Prisma.TransactionClient = prisma
+) {
+  const existingCount = await tx.travelRecord.count({ where: { poId } });
+  if (existingCount > 0) return;
+
+  const po = await tx.purchaseOrder.findUnique({
+    where: { id: poId },
+    include: { employees: true, items: { include: { service: true } } },
+  });
+  if (!po) {
+    throw new Error("PO not found");
+  }
+  if (!hasTravelService(po)) return;
+  if (po.projectStatus === "CANCELLED") {
+    throw new Error("Project is cancelled. Action blocked.");
+  }
+  const travelItems = filterTravelItems(po.items || [], po.serviceType);
+  if (!po.employees || po.employees.length === 0 || travelItems.length === 0) {
+    throw new Error("Cannot activate Travel PO without travel details");
+  }
+
+  const employeeIds = po.employees.map((pe) => pe.employeeId);
+  const totalAllowedAmount = calculatePoTotal(travelItems as Array<{ total: any }>);
+  await ensureTravelRecordsForPo({ poId, employeeIds, totalAllowedAmount });
 }
 
 export async function applyAdvancePayment(params: { poId: string; employeeId: string; amount: number }) {

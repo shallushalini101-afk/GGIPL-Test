@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, User } from "lucide-react";
+import { ChevronDown, User, UserCircle, LogOut } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -56,7 +56,7 @@ export function ProfileMenu() {
   return (
     <div className="relative" ref={containerRef}>
       <button
-        className="flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm text-textPrimary"
+        className="flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm text-textPrimary bg-white hover:bg-[color:var(--accent)] transition"
         onClick={() => setOpen((prev) => !prev)}
         type="button"
       >
@@ -68,13 +68,19 @@ export function ProfileMenu() {
       {open && (
         <div className="absolute right-0 mt-2 w-40 rounded-lg border border-border bg-white shadow-sm">
           <button
-            className="w-full px-4 py-2 text-left text-sm text-textPrimary hover:bg-[color:var(--primary-soft)]"
+            className="w-full px-4 py-2 text-left text-sm text-textPrimary hover:bg-[color:var(--accent)] flex items-center gap-2"
             type="button"
             onClick={goProfile}
           >
+            <UserCircle className="h-4 w-4 text-sky-700" />
             Profile
           </button>
-          <button className="w-full px-4 py-2 text-left text-sm text-textPrimary hover:bg-[color:var(--primary-soft)]" type="button" onClick={logout}>
+          <button
+            className="w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50 flex items-center gap-2"
+            type="button"
+            onClick={logout}
+          >
+            <LogOut className="h-4 w-4 text-red-600" />
             Logout
           </button>
         </div>

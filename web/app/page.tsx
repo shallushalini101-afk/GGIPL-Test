@@ -13,29 +13,39 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [debugLines, setDebugLines] = useState<string[]>([]);
   const router = useRouter();
   const toast = useToast();
+
+  const pushDebug = (line: string) =>
+    setDebugLines((prev) => [...prev.slice(-6), `${new Date().toLocaleTimeString()} ${line}`]);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) router.replace("/dashboard");
+    pushDebug(`api base: ${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api"}`);
+    pushDebug(`origin: ${typeof window !== "undefined" ? window.location.origin : "server"}`);
   }, [router]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    pushDebug("submit handler fired");
     setError(null);
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
+      pushDebug("validation failed");
       setError("Invalid credentials format");
       toast.push("Invalid credentials format.", "error");
       return;
     }
     try {
       setSaving(true);
+      pushDebug("calling /auth/login");
       const res = await apiFetch<{ token: string }>("/auth/login", {
         method: "POST",
         body: JSON.stringify(parsed.data),
       });
+      pushDebug("login success");
       if (remember) {
         localStorage.setItem("token", res.token);
       } else {
@@ -92,11 +102,25 @@ export default function LoginPage() {
 
         <div className="auth-label" />
         <div className="auth-actions">
-          <button className="auth-button" type="submit" disabled={saving}>
+          <button
+            className="auth-button"
+            type="submit"
+            disabled={saving}
+            onClick={() => pushDebug("login button click")}
+          >
             {saving ? "Signing in..." : "Login"}
           </button>
           <button className="auth-link-inline" type="button">Forgot Your Password?</button>
         </div>
+
+        {debugLines.length > 0 && (
+          <>
+            <div className="auth-label" />
+            <div className="text-xs text-textMuted whitespace-pre-line">
+              {debugLines.join("\n")}
+            </div>
+          </>
+        )}
       </form>
     </AuthShell>
   );

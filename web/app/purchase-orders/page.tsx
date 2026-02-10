@@ -7,36 +7,29 @@ import { ExpandableCreatePanel } from "../../components/ExpandableCreatePanel";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, ClipboardList, CalendarDays, Users as UsersIcon, BadgeCheck, Edit2, Trash2, CheckCircle, FileText, RotateCcw, Clock } from "lucide-react";
+import { Plus, ClipboardList, CalendarDays, Users as UsersIcon, BadgeCheck, Edit2, Trash2, FileText, RotateCcw, Clock, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { IconButton } from "../../components/ui/IconButton";
 
-const renderPOIndicators = (po: any) => {
-  const hasFlags = Boolean(po.isAmended || po.hasTravelAdvance);
-  if (!hasFlags) {
-    return <span className="text-textMuted text-xs">-</span>;
-  }
-  return (
-    <div className="flex flex-wrap gap-1">
-      {po.isAmended && <span className="badge badge-warning">Amended</span>}
-      {po.hasTravelAdvance && <span className="badge badge-info">Advance</span>}
-    </div>
-  );
-};
+  const renderPOIndicators = (po: any) => {
+    if (po.isAmended) {
+      return <span className="badge badge-warning">Amended</span>;
+    }
+    return <span className="badge badge-dark">Original</span>;
+  };
 
-const renderServiceType = (po: any) => {
-  const type = String(po.serviceType || "SERVICES").toUpperCase();
-  const label =
-    type === "TRAVEL" ? "Travel" :
-    type === "GOODS" ? "Goods" :
-    "Services";
-  const cls =
-    type === "TRAVEL" ? "badge badge-info" :
-    type === "GOODS" ? "badge badge-warning" :
-    "badge badge-muted";
-  return <span className={cls}>{label}</span>;
+const getServiceIcon = (service?: any, fallbackText?: string) => {
+  const text = `${service?.name || ""} ${service?.code || ""} ${service?.description || ""} ${fallbackText || ""}`.toLowerCase();
+  if (text.includes("travel") || text.includes("flight") || text.includes("air")) return Plane;
+  if (text.includes("laptop") || text.includes("desktop") || text.includes("computer") || text.includes("it")) return Laptop;
+  if (text.includes("construction") || text.includes("building") || text.includes("civil")) return Building2;
+  if (text.includes("engineering") || text.includes("engineer") || text.includes("maintenance") || text.includes("repair")) return Wrench;
+  if (text.includes("consult") || text.includes("professional") || text.includes("advisory")) return Briefcase;
+  if (text.includes("software") || text.includes("development") || text.includes("code")) return Code2;
+  if (text.includes("transport") || text.includes("logistics") || text.includes("delivery") || text.includes("truck")) return Truck;
+  return Package;
 };
 
 export default function PurchaseOrdersPage() {
@@ -44,7 +37,15 @@ export default function PurchaseOrdersPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({ items: [], employeeIds: [], serviceType: "SERVICES", billingType: "ONE_TIME" });
+  const [form, setForm] = useState<any>({
+    items: [],
+    employeeIds: [],
+    serviceType: "SERVICES",
+    billingType: "ONE_TIME",
+    projectStatus: "ACTIVE",
+    projectName: "",
+    poTitles: [],
+  });
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [item, setItem] = useState<any>({
     serviceId: "",
@@ -79,11 +80,12 @@ export default function PurchaseOrdersPage() {
     return date.toLocaleDateString("en-GB");
   };
   const canAmendPO = (po: any) =>
-    po?.serviceType === "TRAVEL" &&
-    ["APPROVED"].includes(po?.status);
+    ["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status) &&
+    po?.projectStatus !== "CANCELLED" &&
+    !po?.supersededByPoId;
   const canCreateInvoice = (po: any) =>
-    ["APPROVED", "PARTIALLY_INVOICED", "AMENDED_ACTIVE"].includes(po?.status) &&
-    po?.status !== "SUPERSEDED";
+    ["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status) &&
+    po?.projectStatus !== "CANCELLED";
 
   async function load() {
     setLoading(true);
@@ -102,6 +104,9 @@ export default function PurchaseOrdersPage() {
     load();
   }, []);
 
+  const selectedService = services.find((s) => s.id === item.serviceId);
+  const SelectedServiceIcon = getServiceIcon(selectedService, item.description);
+
   function addItem() {
     const total = Number(item.quantity) * Number(item.unitPrice);
     setForm((prev: any) => ({
@@ -109,6 +114,12 @@ export default function PurchaseOrdersPage() {
       items: [...(prev.items || []), { ...item, total }],
     }));
     setItem({ serviceId: "", description: "", quantity: 1, unitPrice: 0, total: 0, hsnSac: "", gstRate: 0 });
+  }
+  function removeItem(index: number) {
+    setForm((prev: any) => ({
+      ...prev,
+      items: (prev.items || []).filter((_: any, idx: number) => idx !== index),
+    }));
   }
 
   async function onCreate(close: () => void) {
@@ -120,23 +131,35 @@ export default function PurchaseOrdersPage() {
         return;
       }
       setSaving(true);
+      const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
       if (editingId) {
         const payload = metadataOnly
           ? {
               poNumber: form.poNumber,
+              projectName: normalizedProjectName,
+              poTitles: form.poTitles,
+              projectStatus: form.projectStatus,
               poDate: form.poDate,
               validFrom: form.validFrom,
               validTo: form.validTo,
               isActive: form.isActive,
             }
-          : form;
+          : { ...form, projectName: normalizedProjectName };
       await apiFetch(`/purchase-orders/${editingId}`, { method: "PUT", body: JSON.stringify(payload) });
       toast.push("Purchase order updated.", "success");
       } else {
-      await apiFetch("/purchase-orders", { method: "POST", body: JSON.stringify(form) });
+      await apiFetch("/purchase-orders", { method: "POST", body: JSON.stringify({ ...form, projectName: normalizedProjectName }) });
       toast.push("Purchase order created.", "success");
       }
-      setForm({ items: [], employeeIds: [], serviceType: "SERVICES", billingType: "ONE_TIME" });
+      setForm({
+        items: [],
+        employeeIds: [],
+        serviceType: "SERVICES",
+        billingType: "ONE_TIME",
+        projectStatus: "ACTIVE",
+        projectName: "",
+        poTitles: [],
+      });
       setEditingId(null);
       setMetadataOnly(false);
       await load();
@@ -167,16 +190,6 @@ export default function PurchaseOrdersPage() {
       await load();
     } catch (err: any) {
       toast.push(err.message || "Failed to delete PO.", "error");
-    }
-  }
-
-  async function approvePo(poId: string) {
-    try {
-      await apiFetch(`/purchase-orders/${poId}/approve`, { method: "POST" });
-      setPos((prev) => prev.map((po) => (po.id === poId ? { ...po, status: "APPROVED" } : po)));
-      toast.push("PO Approved", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to approve PO", "error");
     }
   }
 
@@ -229,16 +242,19 @@ export default function PurchaseOrdersPage() {
   }
 
   function startEdit(po: any) {
-    if (po.status === "SUPERSEDED") {
+    if (po.supersededByPoId) {
       toast.push("Superseded POs cannot be edited.", "error");
       return;
     }
     setEditingId(po.id);
     setPanelOpen(true);
     setFieldErrors({});
-    setMetadataOnly(Boolean(po.immutableAt) || po.status !== "DRAFT");
+    setMetadataOnly(Boolean(po.immutableAt) || po.status !== "ORIGINAL");
     setForm({
       poNumber: po.poNumber,
+      projectName: po.projectName || "",
+      poTitles: po.projectName ? [po.projectName] : [],
+      projectStatus: po.projectStatus || "ACTIVE",
       accountId: po.accountId,
       employeeIds: (po.employees || []).map((pe: any) => pe.employeeId),
       poDate: po.poDate?.slice(0, 10),
@@ -274,15 +290,28 @@ export default function PurchaseOrdersPage() {
                   Only non-financial details can be edited after submission.
                 </div>
               )}
-              <div className="form-grid">
+            <div className="form-grid">
+              <div>
+                <label className="text-sm text-textMuted">PO Number</label>
+                <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+                {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
+              </div>
                 <div>
-                  <label className="text-sm text-textMuted">PO Number</label>
-                  <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
-                  {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">Account</label>
-                  <select className="input mt-2" disabled={metadataOnly} value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
+                  <label className="text-sm text-textMuted">Project Status</label>
+                  <select
+                  className="input mt-2"
+                  value={form.projectStatus || "ACTIVE"}
+                  onChange={(e) => setForm({ ...form, projectStatus: e.target.value })}
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+                {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Account</label>
+                <select className="input mt-2" disabled={metadataOnly} value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
                     <option value="">Select Account</option>
                     {accounts.filter((a) => a.isActive).map((a) => (
                       <option key={a.id} value={a.id}>{a.companyName}</option>
@@ -343,8 +372,21 @@ export default function PurchaseOrdersPage() {
                       })}
                     </div>
                   )}
-                  {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
+              {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
+              <div className="mt-4">
+                <div className="form-section-title">Project / PO Title</div>
+                <div className="mt-3">
+                  <input
+                    className="input max-w-md"
+                    value={form.projectName || ""}
+                    placeholder="Project / PO Title"
+                    onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
+                    disabled={metadataOnly}
+                  />
+                  {fieldErrors.projectName && <div className="form-error mt-2">{fieldErrors.projectName}</div>}
                 </div>
+              </div>
+            </div>
                 <div>
                   <label className="text-sm text-textMuted">PO Date</label>
                   <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
@@ -370,15 +412,6 @@ export default function PurchaseOrdersPage() {
                     onChange={(e) => setForm({ ...form, totalAmount: Number(e.target.value) })}
                   />
                   {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">Service Type</label>
-                  <select className="input mt-2" disabled={metadataOnly} value={form.serviceType || "SERVICES"} onChange={(e) => setForm({ ...form, serviceType: e.target.value })}>
-                    <option value="GOODS">GOODS</option>
-                    <option value="SERVICES">SERVICES</option>
-                    <option value="TRAVEL">TRAVEL</option>
-                  </select>
-                  {fieldErrors.serviceType && <div className="form-error mt-1">{fieldErrors.serviceType}</div>}
                 </div>
                 <div>
                   <label className="text-sm text-textMuted">Billing Type</label>
@@ -443,6 +476,14 @@ export default function PurchaseOrdersPage() {
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
+                    {item.serviceId && (
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1 text-xs text-textMuted">
+                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[color:var(--accent)] text-textPrimary">
+                          <SelectedServiceIcon className="h-3.5 w-3.5" />
+                        </span>
+                        <span>{selectedService?.name || item.description || "Service"}</span>
+                      </div>
+                    )}
                   </div>
                   <div className="col-span-2">
                     <label className="text-sm text-textMuted">Item Description</label>
@@ -468,9 +509,30 @@ export default function PurchaseOrdersPage() {
                     <button className="btn w-full" disabled={metadataOnly} onClick={addItem} type="button">Add</button>
                   </div>
                 </div>
-                <ul className="mt-2 text-sm text-textMuted">
+                <ul className="mt-2 space-y-2 text-sm text-textMuted">
                   {(form.items || []).map((i: any, idx: number) => (
-                    <li key={idx}>{i.description} - {i.quantity} x {formatCurrency(i.unitPrice || 0)} = {formatCurrency(i.total || 0)}</li>
+                    <li key={idx} className="flex items-center justify-between gap-3 rounded-md border border-border bg-white px-3 py-2">
+                      <div className="flex items-center gap-3">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[color:var(--accent)] text-textPrimary">
+                          {(() => {
+                            const service = services.find((s) => s.id === i.serviceId);
+                            const Icon = getServiceIcon(service, i.description);
+                            return <Icon className="h-4 w-4" />;
+                          })()}
+                        </span>
+                        <span>
+                          {i.description} - {i.quantity} x {formatCurrency(i.unitPrice || 0)} = {formatCurrency(i.total || 0)}
+                        </span>
+                      </div>
+                      <button
+                        className="btn-ghost"
+                        type="button"
+                        disabled={metadataOnly}
+                        onClick={() => removeItem(idx)}
+                      >
+                        Remove
+                      </button>
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -504,19 +566,46 @@ export default function PurchaseOrdersPage() {
                 ),
                 render: (po) => (
                   <div className="cell-stack">
-                    <button
-                      className="cell-title text-primary underline text-left"
-                      type="button"
-                      onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
-                    >
+                      <button
+                        className="text-red-700 font-bold no-underline text-left hover:text-red-800"
+                        type="button"
+                        onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+                      >
                       {highlight(po.poNumber, search)}
                     </button>
                     <span className="cell-subtle">{po.account?.companyName || "-"}</span>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {renderServiceType(po)}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(po.items || []).length === 0 ? (
+                          <span className="text-[11px] text-textMuted">No services</span>
+                        ) : (
+                          Array.from(
+                            new Map(
+                              (po.items || []).map((item: any) => {
+                                const label = item?.service?.name || item?.description || "Service";
+                                const Icon = getServiceIcon(item?.service, label);
+                                return [label, { label, Icon }];
+                              })
+                            ).values()
+                          ).map((svc: any) => (
+                            <span key={svc.label} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-2.5 py-1 text-[11px] text-textMuted">
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[color:var(--accent)] text-textPrimary">
+                                <svc.Icon className="h-3 w-3" />
+                              </span>
+                              <span>{svc.label}</span>
+                            </span>
+                          ))
+                        )}
+                        {po.hasTravelAdvance && (
+                          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-2.5 py-1 text-[11px] text-textMuted">
+                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black text-white">
+                              A
+                            </span>
+                            <span>Advance</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ),
+                  ),
                 className: "align-top",
               },
               {
@@ -539,9 +628,14 @@ export default function PurchaseOrdersPage() {
                       <div className="text-xs text-textMuted">-</div>
                     ) : (
                       (po.employees || []).map((pe: any) => (
-                        <div key={pe.employeeId} className="text-xs leading-tight">
+                        <button
+                          key={pe.employeeId}
+                          className="text-xs leading-tight text-primary underline text-left"
+                          type="button"
+                          onClick={() => { window.location.href = `/employees/${pe.employeeId}`; }}
+                        >
                           {highlight(pe.employee?.name || "-", search)}
-                        </div>
+                        </button>
                       ))
                     )}
                     <div className="text-[11px] text-textMuted">{(po.employees || []).length} selected</div>
@@ -603,22 +697,19 @@ export default function PurchaseOrdersPage() {
                 header: (
                   <span className="inline-flex items-center gap-2">
                     <BadgeCheck className="h-4 w-4" />
-                    Status
+                    Project Status
                   </span>
                 ),
-                render: (po) => (
-                  <span
-                    className={`badge ${
-                      po.status === "SUPERSEDED"
-                        ? "badge-danger"
-                        : po.status === "FULLY_INVOICED"
-                        ? "badge-muted"
-                        : "badge-success"
-                    }`}
-                  >
-                    {po.status || "DRAFT"}
-                  </span>
-                ),
+                render: (po) => {
+                  const status = po.projectStatus || "ACTIVE";
+                  const cls =
+                    status === "CANCELLED"
+                      ? "badge badge-danger"
+                      : status === "COMPLETED"
+                      ? "badge badge-muted"
+                      : "badge badge-success";
+                  return <span className={cls}>{status}</span>;
+                },
                 className: "align-top",
               },
               {
@@ -627,21 +718,21 @@ export default function PurchaseOrdersPage() {
                 render: (po) => (
                   <div className="table-actions">
                     <IconButton
-                      icon={<CheckCircle className="h-4 w-4" />}
-                      tooltip={po.status === "DRAFT" ? "Approve PO" : "Only DRAFT POs can be approved"}
-                      onClick={() => approvePo(po.id)}
-                      disabled={po.status !== "DRAFT"}
-                      ariaLabel="Approve PO"
-                    />
-                    <IconButton
                       icon={<RotateCcw className="h-4 w-4" />}
-                      tooltip={
-                        canAmendPO(po)
-                          ? "Create Amendment"
-                          : "Only APPROVED Travel POs can be amended"
-                      }
+                      tooltip="Create Amendment"
                       onClick={() => {
-                        if (!canAmendPO(po)) return;
+                        if (po.projectStatus === "CANCELLED") {
+                          toast.push("Project is cancelled.", "error");
+                          return;
+                        }
+                        if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
+                          toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be amended.", "error");
+                          return;
+                        }
+                        if (po.supersededByPoId) {
+                          toast.push("This PO is superseded. Amend the latest PO.", "error");
+                          return;
+                        }
                         setAmendTarget(po);
                         setAmendmentStartDate("");
                         setNewAmount("");
@@ -649,43 +740,57 @@ export default function PurchaseOrdersPage() {
                         setAmendError(null);
                         setShowAmendmentModal(true);
                       }}
-                      disabled={!canAmendPO(po)}
                       ariaLabel="Create Amendment"
                     />
                     <IconButton
                       icon={<FileText className="h-4 w-4" />}
-                      tooltip={
-                        canCreateInvoice(po)
-                          ? "Create Invoice"
-                          : "Only approved POs can be invoiced"
-                      }
+                      tooltip="Create Invoice"
                       onClick={() => {
-                        if (!canCreateInvoice(po)) return;
+                        if (po.projectStatus === "CANCELLED") {
+                          toast.push("Project is cancelled.", "error");
+                          return;
+                        }
+                        if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
+                          toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be invoiced.", "error");
+                          return;
+                        }
                         window.location.href = `/invoices?poId=${po.id}`;
                       }}
-                      disabled={!canCreateInvoice(po)}
                       ariaLabel="Create Invoice"
                     />
                     <IconButton
                       icon={<Clock className="h-4 w-4" />}
                       tooltip="History"
                       onClick={() => {
-                        window.location.href = `/purchase-orders/${po.id}#amendments`;
+                        window.location.href = `/purchase-orders/${po.id}/history`;
                       }}
                       ariaLabel="History"
                     />
                     <IconButton
                       icon={<Edit2 className="h-4 w-4" />}
-                      tooltip={po.status === "SUPERSEDED" ? "Superseded POs cannot be edited" : "Edit PO"}
-                      onClick={() => startEdit(po)}
-                      disabled={po.status === "SUPERSEDED"}
+                      tooltip={po.supersededByPoId ? "Superseded POs cannot be edited" : "Edit PO"}
+                      onClick={() => { window.location.href = `/purchase-orders/${po.id}/edit`; }}
+                      disabled={Boolean(po.supersededByPoId)}
                       ariaLabel="Edit PO"
                     />
                     <IconButton
                       icon={<Trash2 className="h-4 w-4" />}
-                      tooltip={po.status === "DRAFT" ? "Delete PO" : "Submitted POs cannot be deleted"}
-                      onClick={() => onDelete(po.id)}
-                      disabled={po.status !== "DRAFT"}
+                      tooltip="Delete PO"
+                      onClick={() => {
+                        if ((po.invoices || []).length > 0) {
+                          toast.push("Cannot delete PO because invoices are generated. Delete invoices first.", "error");
+                          return;
+                        }
+                        if (po.parentPoId || po.supersededByPoId) {
+                          toast.push("Cannot delete amended/superseded PO.", "error");
+                          return;
+                        }
+                        if (po.projectStatus === "CANCELLED") {
+                          toast.push("Cancelled projects cannot be deleted.", "error");
+                          return;
+                        }
+                        onDelete(po.id);
+                      }}
                       ariaLabel="Delete PO"
                     />
                   </div>
@@ -694,6 +799,7 @@ export default function PurchaseOrdersPage() {
               },
             ]}
             data={pos.filter((po) => {
+              if (po.supersededByPoId) return false;
               const q = search.trim().toLowerCase();
               if (!q) return true;
               return [

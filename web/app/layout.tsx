@@ -2,9 +2,18 @@ import "./globals.css";
 import { Space_Grotesk, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { ToastProvider } from "../components/ToastProvider";
+import type { Metadata } from "next";
 
 const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display" });
 const body = IBM_Plex_Sans({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-body" });
+
+export const metadata: Metadata = {
+  title: {
+    default: "GGI App",
+    template: "%s | GGI App",
+  },
+  description: "GG Instruments Pvt Ltd internal application.",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

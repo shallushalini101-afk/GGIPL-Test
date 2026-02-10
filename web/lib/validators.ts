@@ -28,7 +28,18 @@ const emailField = z
   .max(150)
   .regex(EMAIL_REGEX, "Invalid email address");
 
-const phoneField = z.string().trim().regex(PHONE_REGEX, "Phone must be a valid 10-digit Indian number");
+const normalizePhone = (value: string) => {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+};
+
+const phoneField = z
+  .string()
+  .trim()
+  .transform(normalizePhone)
+  .refine((value) => PHONE_REGEX.test(value), "Phone must be a valid 10-digit Indian number");
 const panField = z.string().trim().toUpperCase().regex(PAN_REGEX, "Invalid PAN");
 const gstinField = z.string().trim().toUpperCase().length(15).regex(GSTIN_REGEX, "Invalid GSTIN");
 const ifscField = z.string().trim().toUpperCase().regex(IFSC_REGEX, "Invalid IFSC");
@@ -59,8 +70,8 @@ export const userSchema = z.object({
   email: emailField,
   password: z.union([z.string().min(6), z.literal("")]).optional(),
   role: z.enum(["SUPER_ADMIN", "ADMIN", "USER"]),
-  phone: phoneField.optional(),
-  label: z.string().min(1).optional(),
+  phone: phoneField.optional().or(z.literal("")),
+  label: z.string().min(1).optional().or(z.literal("")),
 });
 
 export const employeeSchema = z.object({
@@ -77,9 +88,9 @@ export const employeeSchema = z.object({
   dateOfBirth: z.string().min(1),
   aadharNumber: aadhaarField,
   panNumber: panField,
-  pfAccountNumber: z.string().optional(),
+  pfAccountNumber: z.string().optional().or(z.literal("")),
   uanNumber: z.string().length(12),
-  esiNumber: z.string().optional(),
+  esiNumber: z.string().optional().or(z.literal("")),
 });
 
 const INDIA_STATES = [
@@ -123,7 +134,6 @@ const INDIA_STATES = [
 
 export const companySettingsSchema = z.object({
   companyName: nameField,
-  legalName: nameField,
   address: safeTextField(500),
   state: z.enum(INDIA_STATES as [string, ...string[]]),
   country: z.literal("India"),
@@ -133,7 +143,6 @@ export const companySettingsSchema = z.object({
   pan: panField,
   gstin: gstinField,
   invoiceFooterNotes: safeTextField(500),
-  logoUrl: z.string().url().optional().nullable().or(z.literal("")),
 });
 
 const STATE_CODE_REGEX = /^[0-9]{2}$/;

@@ -20,6 +20,14 @@ export default function CompanySettingsPage() {
   const [saving, setSaving] = useState(false);
   const [invoiceSaving, setInvoiceSaving] = useState(false);
   const toast = useToast();
+  const toFieldErrors = (issues: any[]) => {
+    const next: Record<string, string> = {};
+    for (const issue of issues) {
+      const key = String(issue.path?.[0] ?? "root");
+      if (!next[key]) next[key] = issue.message;
+    }
+    return next;
+  };
 
   useEffect(() => {
     apiFetch<any>("/auth/me")
@@ -52,6 +60,7 @@ export default function CompanySettingsPage() {
     }
     const parsed = companySettingsSchema.safeParse(payload);
     if (!parsed.success) {
+      setFieldErrors(toFieldErrors(parsed.error.issues));
       setMessage("Please fill all required fields correctly.");
       toast.push("Please fill all required fields correctly.", "error");
       return;
@@ -86,6 +95,7 @@ export default function CompanySettingsPage() {
     };
     const parsed = invoiceSettingsSchema.safeParse(payload);
     if (!parsed.success) {
+      setInvoiceFieldErrors(toFieldErrors(parsed.error.issues));
       setInvoiceMessage("Please fill invoice settings correctly.");
       toast.push("Please fill invoice settings correctly.", "error");
       return;
@@ -124,11 +134,6 @@ export default function CompanySettingsPage() {
               <label className="text-sm text-textMuted">Company Name</label>
               <input className="input mt-2" value={form.companyName || ""} onChange={(e) => updateField("companyName", e.target.value)} />
               {fieldErrors.companyName && <div className="form-error mt-1">{fieldErrors.companyName}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Legal Name</label>
-              <input className="input mt-2" value={form.legalName || ""} onChange={(e) => updateField("legalName", e.target.value)} />
-              {fieldErrors.legalName && <div className="form-error mt-1">{fieldErrors.legalName}</div>}
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Address</label>
@@ -177,10 +182,6 @@ export default function CompanySettingsPage() {
               <label className="text-sm text-textMuted">GSTIN</label>
               <input className="input mt-2" value={form.gstin || ""} onChange={(e) => updateField("gstin", e.target.value)} />
               {fieldErrors.gstin && <div className="form-error mt-1">{fieldErrors.gstin}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Logo URL</label>
-              <input className="input mt-2" value={form.logoUrl || ""} onChange={(e) => updateField("logoUrl", e.target.value)} />
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Invoice Footer Notes</label>

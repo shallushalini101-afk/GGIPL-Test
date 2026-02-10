@@ -9,6 +9,7 @@ import { formatCurrency } from "../../../lib/formatCurrency";
 
 export default function CreateCreditNotePage() {
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [pos, setPos] = useState<any[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [form, setForm] = useState<any>({
     baseAmount: 0,
@@ -21,6 +22,7 @@ export default function CreateCreditNotePage() {
 
   useEffect(() => {
     apiFetch<any[]>("/invoices").then(setInvoices);
+    apiFetch<any[]>("/purchase-orders").then(setPos);
   }, []);
 
   function computeTotals(baseAmount: number, gstType: string, gstRate: number) {
@@ -40,6 +42,7 @@ export default function CreateCreditNotePage() {
     setSelectedInvoice(invoice);
     const poNumber = invoice?.purchaseOrder?.poNumber || "";
     const poDate = invoice?.purchaseOrder?.poDate?.slice(0, 10) || "";
+    const invoiceDate = invoice?.invoiceDate?.slice(0, 10) || "";
     const subtotal = Number(invoice?.subtotal || 0);
     const igst = Number(invoice?.igst || 0);
     const cgst = Number(invoice?.cgst || 0);
@@ -51,10 +54,41 @@ export default function CreateCreditNotePage() {
       invoiceId: id,
       poNumber,
       poDate,
+      creditNoteDate: invoiceDate,
       gstType,
       gstRate: Number(gstRate.toFixed(2)),
     });
   }
+
+  const availableInvoices = invoices.filter((inv) => {
+    if (!form.poId) return false;
+    const matchesPo = inv.purchaseOrder?.id === form.poId || inv.poId === form.poId;
+    if (!matchesPo) return false;
+    if (inv.irnStatus === "CANCELLED") return false;
+    if (!inv.irnRecord) return false;
+    return inv.status === "SUBMITTED" || inv.status === "IRN_GENERATED";
+  });
+
+  function onPoChange(poId: string) {
+    setForm((prev: any) => ({
+      ...prev,
+      poId,
+      invoiceId: "",
+      poNumber: "",
+      poDate: "",
+    }));
+    setSelectedInvoice(null);
+  }
+
+  const poLabel = (po: any) => {
+    const project = po.projectName || (po.poTitles || [])[0] || "";
+    const employees = (po.employees || [])
+      .map((pe: any) => pe.employee?.name)
+      .filter(Boolean)
+      .join(", ");
+    const parts = [po.poNumber, project, employees].filter(Boolean);
+    return parts.join(" - ");
+  };
 
   const totals = computeTotals(Number(form.baseAmount || 0), form.gstType || "CGST_SGST", Number(form.gstRate || 0));
   const usedTaxable = (selectedInvoice?.creditNotes || [])
@@ -67,7 +101,8 @@ export default function CreateCreditNotePage() {
     try {
       setFieldErrors({});
       setSaving(true);
-      await apiFetch("/credit-notes", { method: "POST", body: JSON.stringify(form) });
+      const { poId, ...payload } = form || {};
+      await apiFetch("/credit-notes", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Credit note created.", "success");
       window.location.href = "/credit-notes";
     } catch (err: any) {
@@ -88,10 +123,25 @@ export default function CreateCreditNotePage() {
         <h2 className="section-title">Create Credit Note</h2>
         <div className="form-grid">
           <div>
+            <label className="text-sm text-textMuted">Purchase Order</label>
+            <select className="input mt-2" value={form.poId || ""} onChange={(e) => onPoChange(e.target.value)}>
+              <option value="">Select PO</option>
+              {pos.map((po) => (
+                <option key={po.id} value={po.id}>{poLabel(po)}</option>
+              ))}
+            </select>
+            {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
+          </div>
+          <div>
             <label className="text-sm text-textMuted">Reference Invoice</label>
-            <select className="input mt-2" value={form.invoiceId || ""} onChange={(e) => onInvoiceChange(e.target.value)}>
-              <option value="">Select Invoice</option>
-              {invoices.map((inv) => (
+            <select
+              className="input mt-2"
+              value={form.invoiceId || ""}
+              onChange={(e) => onInvoiceChange(e.target.value)}
+              disabled={!form.poId}
+            >
+              <option value="">{form.poId ? "Select Invoice" : "Select PO first"}</option>
+              {availableInvoices.map((inv) => (
                 <option key={inv.id} value={inv.id}>{inv.invoiceNumber}</option>
               ))}
             </select>
@@ -99,7 +149,13 @@ export default function CreateCreditNotePage() {
           </div>
           <div>
             <label className="text-sm text-textMuted">Credit Note Date</label>
-            <input className="input mt-2" type="date" value={form.creditNoteDate || ""} onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })} />
+            <input
+              className="input mt-2"
+              type="date"
+              min={selectedInvoice?.invoiceDate?.slice(0, 10) || undefined}
+              value={form.creditNoteDate || ""}
+              onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })}
+            />
             {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
           </div>
           <div>

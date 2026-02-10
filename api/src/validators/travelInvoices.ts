@@ -14,10 +14,11 @@ export const travelExpenseSchema = z.object({
 });
 
 export const travelInvoiceSchema = z.object({
-  trNumber: z.string().min(1).optional(),
+  trNumber: z.string().min(1),
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
   invoiceDate: z.string().min(1),
+  status: z.enum(["DRAFT", "SUBMITTED", "PAID", "ISSUED", "CANCELLED"]).optional(),
   subtotal: positiveMoneyField,
   cgst: moneyField,
   sgst: moneyField,

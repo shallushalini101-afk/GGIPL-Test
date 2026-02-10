@@ -158,6 +158,11 @@ export default function CreditNoteDetailPage() {
   const remainingTaxable = invoice ? Math.max(0, Number(invoice.subtotal || 0) - usedTaxable) : null;
   const formTaxable = Number(form.baseAmount || 0);
   const exceedsRemaining = remainingTaxable != null && formTaxable > remainingTaxable;
+  const remainingTotal =
+    Number(note.remainingTaxable || 0) +
+    Number(note.remainingCgst || 0) +
+    Number(note.remainingSgst || 0) +
+    Number(note.remainingIgst || 0);
 
   return (
     <AppShell>
@@ -166,7 +171,21 @@ export default function CreditNoteDetailPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="section-title">{note.creditNoteNumber}</h2>
-              <div className="text-sm text-textMuted">PO: {note.poNumber || "-"}</div>
+              <div className="text-sm text-textMuted">
+                PO: {note.poNumber || "-"} (
+                {invoice?.id ? (
+                  <button
+                    className="text-primary underline"
+                    type="button"
+                    onClick={() => { window.location.href = `/invoices/${invoice.id}`; }}
+                  >
+                    {invoice?.invoiceNumber || note.invoiceNumber || "-"}
+                  </button>
+                ) : (
+                  invoice?.invoiceNumber || note.invoiceNumber || "-"
+                )}
+                )
+              </div>
             </div>
             <span className={statusBadge(note.status)}>{note.status}</span>
           </div>
@@ -195,6 +214,10 @@ export default function CreditNoteDetailPage() {
             <div>
               <div className="text-sm text-textMuted">Adjusted Taxable</div>
               <div className="text-base">{formatCurrency(note.adjustedTaxableAmount || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Available Credit</div>
+              <div className="text-base">{formatCurrency(remainingTotal)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Remaining Taxable</div>

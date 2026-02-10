@@ -47,12 +47,27 @@ export default function TravelDashboardPage() {
           </div>
         </div>
         <div className="rounded-lg border border-border bg-white px-4 py-3 text-sm text-textMuted">
-          Travel records are auto-generated from approved Travel POs.
+          Travel records are auto-generated from active Travel POs.
         </div>
         <DataTable
           columns={[
             { key: "po", header: "PO #", render: (r) => highlight(r.poNumber || "-", search) },
-            { key: "employee", header: "Employee", render: (r) => highlight(r.employeeName || "-", search) },
+            {
+              key: "employee",
+              header: "Employee",
+              render: (r) =>
+                r.employeeId ? (
+                  <button
+                    className="text-primary underline text-left"
+                    type="button"
+                    onClick={() => { window.location.href = `/employees/${r.employeeId}`; }}
+                  >
+                    {highlight(r.employeeName || "-", search)}
+                  </button>
+                ) : (
+                  highlight(r.employeeName || "-", search)
+                ),
+            },
             { key: "allowed", header: <span className="amount-cell block w-full">Total Allowed</span>, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
             { key: "advance", header: <span className="amount-cell block w-full">Advance Paid</span>, render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
             { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },

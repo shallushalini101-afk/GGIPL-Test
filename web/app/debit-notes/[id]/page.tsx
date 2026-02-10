@@ -161,7 +161,21 @@ export default function DebitNoteDetailPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="section-title">{note.debitNoteNumber}</h2>
-              <div className="text-sm text-textMuted">Invoice: {note.referenceInvoice?.invoiceNumber || "-"}</div>
+              <div className="text-sm text-textMuted">
+                PO: {note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"} (
+                {note.referenceInvoice?.id ? (
+                  <button
+                    className="text-primary underline"
+                    type="button"
+                    onClick={() => { window.location.href = `/invoices/${note.referenceInvoice.id}`; }}
+                  >
+                    {note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"}
+                  </button>
+                ) : (
+                  note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"
+                )}
+                )
+              </div>
             </div>
             <span className={statusBadge(note.status)}>{note.status}</span>
           </div>
@@ -178,6 +192,10 @@ export default function DebitNoteDetailPage() {
             <div>
               <div className="text-sm text-textMuted">Taxable Amount</div>
               <div className="text-base">{formatCurrency(note.taxableAmount || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Available Debit</div>
+              <div className="text-base">{formatCurrency(note.total || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Total</div>

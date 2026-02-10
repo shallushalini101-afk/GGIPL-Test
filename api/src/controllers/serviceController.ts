@@ -15,7 +15,6 @@ export async function createService(req: Request, res: Response) {
   const service = await prisma.serviceType.create({
     data: {
       name: data.name,
-      code: data.code || null,
       hsnSac: data.hsnSac,
       defaultGst: data.defaultGst,
       description: data.description || null,
@@ -44,7 +43,6 @@ export async function updateService(req: Request, res: Response) {
     where: { id },
     data: {
       name: data.name ?? existing.name,
-      code: data.code ?? existing.code,
       hsnSac: data.hsnSac ?? existing.hsnSac,
       defaultGst: data.defaultGst ?? existing.defaultGst,
       description: data.description ?? existing.description,

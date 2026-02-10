@@ -153,6 +153,9 @@ export async function generateCreditNotePdf(creditNoteId: string) {
     title: "CREDIT NOTE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     sectionTitle: "Credit Note details",
+    amountInWords: amountToWords(Number(dto.total || 0)),
+    preparedBy: "GG Instruments Pvt Ltd",
+    checkedBy: "GG Instruments Pvt Ltd",
     company: {
       name: dto.company.companyName,
       legalName: dto.company.legalName,
@@ -192,7 +195,14 @@ export async function generateCreditNotePdf(creditNoteId: string) {
     },
     items: toItems(dto.items),
     totals,
-    irn: undefined,
+    irn: dto.irn
+      ? {
+          irnNumber: dto.irn.irnNumber,
+          signedQr: dto.irn.signedQr,
+          ackNumber: dto.irn.ackNumber,
+          ackDate: dto.irn.ackDate,
+        }
+      : undefined,
     notes: defaultNotes,
     reason: dto.reason,
   };
@@ -217,6 +227,9 @@ export async function generateDebitNotePdf(debitNoteId: string) {
     title: "DEBIT NOTE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     sectionTitle: "Debit Note details",
+    amountInWords: amountToWords(Number(dto.total || 0)),
+    preparedBy: "GG Instruments Pvt Ltd",
+    checkedBy: "GG Instruments Pvt Ltd",
     company: {
       name: dto.company.companyName,
       legalName: dto.company.legalName,
@@ -268,7 +281,14 @@ export async function generateDebitNotePdf(debitNoteId: string) {
       },
     ],
     totals,
-    irn: undefined,
+    irn: dto.irn
+      ? {
+          irnNumber: dto.irn.irnNumber,
+          signedQr: dto.irn.signedQr,
+          ackNumber: dto.irn.ackNumber,
+          ackDate: dto.irn.ackDate,
+        }
+      : undefined,
     notes: defaultNotes,
   };
 

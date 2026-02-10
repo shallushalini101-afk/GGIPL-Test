@@ -9,6 +9,7 @@ import { Plus, AlertTriangle } from "lucide-react";
 
 export default function CreateDebitNotePage() {
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [pos, setPos] = useState<any[]>([]);
   const [form, setForm] = useState<any>({ taxableAmount: 0 });
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -19,6 +20,8 @@ export default function CreateDebitNotePage() {
   async function load() {
     const data = await apiFetch<any[]>("/invoices");
     setInvoices(data);
+    const poData = await apiFetch<any[]>("/purchase-orders");
+    setPos(poData);
   }
 
   useEffect(() => {
@@ -30,6 +33,33 @@ export default function CreateDebitNotePage() {
     setSelectedInvoice(invoice);
     setForm({ ...form, referenceInvoiceId: id });
   }
+
+  function onPoChange(poId: string) {
+    setForm((prev: any) => ({
+      ...prev,
+      poId,
+      referenceInvoiceId: "",
+    }));
+    setSelectedInvoice(null);
+  }
+
+  const availableInvoices = invoices.filter((inv) => {
+    if (!form.poId) return false;
+    const matchesPo = inv.purchaseOrder?.id === form.poId || inv.poId === form.poId;
+    if (!matchesPo) return false;
+    if (inv.irnStatus === "CANCELLED") return false;
+    return inv.status === "SUBMITTED" || inv.status === "IRN_GENERATED";
+  });
+
+  const poLabel = (po: any) => {
+    const project = po.projectName || (po.poTitles || [])[0] || "";
+    const employees = (po.employees || [])
+      .map((pe: any) => pe.employee?.name)
+      .filter(Boolean)
+      .join(", ");
+    const parts = [po.poNumber, project, employees].filter(Boolean);
+    return parts.join(" - ");
+  };
 
   function getInvoiceSlab() {
     const items = selectedInvoice?.items || [];
@@ -59,7 +89,8 @@ export default function CreateDebitNotePage() {
     try {
       setFieldErrors({});
       setSaving(true);
-      await apiFetch("/debit-notes", { method: "POST", body: JSON.stringify(form) });
+      const { poId, ...payload } = form || {};
+      await apiFetch("/debit-notes", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Debit note created.", "success");
       window.location.href = "/debit-notes";
     } catch (err: any) {
@@ -96,20 +127,33 @@ export default function CreateDebitNotePage() {
 
           <div className="form-grid">
             <div>
+              <label className="text-sm text-textMuted">Purchase Order</label>
+              <select
+                className="input mt-2"
+                value={form.poId || ""}
+                onChange={(e) => onPoChange(e.target.value)}
+              >
+                <option value="">Select PO</option>
+                {pos.map((po) => (
+                  <option key={po.id} value={po.id}>{poLabel(po)}</option>
+                ))}
+              </select>
+              {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
+            </div>
+            <div>
               <label className="text-sm text-textMuted">Reference Invoice</label>
               <select
                 className="input mt-2"
                 value={form.referenceInvoiceId || ""}
                 onChange={(e) => onInvoiceChange(e.target.value)}
+                disabled={!form.poId}
               >
-                <option value="">Select Invoice</option>
-                {invoices
-                  .filter((inv) => inv.status === "SUBMITTED" || inv.status === "IRN_GENERATED")
-                  .map((inv) => (
-                    <option key={inv.id} value={inv.id}>
-                      {inv.invoiceNumber}
-                    </option>
-                  ))}
+                <option value="">{form.poId ? "Select Invoice" : "Select PO first"}</option>
+                {availableInvoices.map((inv) => (
+                  <option key={inv.id} value={inv.id}>
+                    {inv.invoiceNumber}
+                  </option>
+                ))}
               </select>
               {fieldErrors.referenceInvoiceId && <div className="form-error mt-1">{fieldErrors.referenceInvoiceId}</div>}
             </div>

@@ -12,6 +12,9 @@ export async function updateCompanySettings(req: Request, res: Response) {
   const existing = await prisma.companySettings.findFirst();
   const data = req.body as any;
   if (data.logoUrl === "") data.logoUrl = null;
+  if (!data.legalName) {
+    data.legalName = data.companyName;
+  }
 
   let settings;
   if (!existing) {
