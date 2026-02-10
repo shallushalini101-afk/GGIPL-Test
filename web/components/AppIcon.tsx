@@ -13,7 +13,7 @@ export function AppIcon() {
     }
     router.push("/login");
   }
-
+  
   return (
     <button
       type="button"

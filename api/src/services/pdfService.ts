@@ -125,29 +125,26 @@ export async function generateInvoicePdf(invoiceId: string) {
 
 export async function generateCreditNotePdf(creditNoteId: string) {
   const dto = await assembleCreditNotePrint(creditNoteId);
+  const taxable = Number(dto.taxableAmount || 0);
+  const gstTotal = Number(dto.cgst || 0) + Number(dto.sgst || 0) + Number(dto.igst || 0);
+  const totalRate = taxable > 0 ? Number(((gstTotal / taxable) * 100).toFixed(2)) : 0;
+  const igstRate = Number(dto.igst || 0) > 0 ? totalRate : 0;
+  const cgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
+  const sgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
+  const description = `Rejection of Invoice due to changes in value (Invoice No: ${dto.referenceInvoiceNumber}, dated ${dto.referenceInvoiceDate}, Employee Name: ${dto.employeeName}).`;
 
   const totals = [
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
-    { label: "Adjusted Taxable", amount: Number(dto.adjustedTaxableAmount || 0) },
-    { label: "Remaining Taxable", amount: Number(dto.remainingTaxableAmount || 0) },
-    { label: "Credit Note Total", amount: Number(dto.total || 0), bold: true },
   ];
   if (Number(dto.igst || 0) > 0) {
-    totals.splice(3, 0,
-      { label: "IGST", amount: Number(dto.igst || 0) },
-      { label: "Adjusted IGST", amount: Number(dto.adjustedIgst || 0) },
-      { label: "Remaining IGST", amount: Number(dto.remainingIgst || 0) }
-    );
+    totals.push({ label: "IGST", amount: Number(dto.igst || 0) });
   } else {
-    totals.splice(3, 0,
+    totals.push(
       { label: "CGST", amount: Number(dto.cgst || 0) },
-      { label: "Adjusted CGST", amount: Number(dto.adjustedCgst || 0) },
-      { label: "Remaining CGST", amount: Number(dto.remainingCgst || 0) },
-      { label: "SGST", amount: Number(dto.sgst || 0) },
-      { label: "Adjusted SGST", amount: Number(dto.adjustedSgst || 0) },
-      { label: "Remaining SGST", amount: Number(dto.remainingSgst || 0) }
+      { label: "SGST", amount: Number(dto.sgst || 0) }
     );
   }
+  totals.push({ label: "Credit Note Total", amount: Number(dto.total || 0), bold: true });
 
   const doc: DocumentPdfDTO = {
     title: "CREDIT NOTE",
@@ -193,7 +190,19 @@ export async function generateCreditNotePdf(creditNoteId: string) {
       pincode: dto.account.pincode,
       gstin: dto.account.gstNumber,
     },
-    items: toItems(dto.items),
+    items: [
+      {
+        description,
+        hsnSac: dto.items?.[0]?.hsnSac || "-",
+        quantity: 1,
+        unit: "Nos",
+        rate: taxable,
+        taxableAmount: taxable,
+        cgstRate,
+        sgstRate,
+        igstRate,
+      },
+    ],
     totals,
     irn: dto.irn
       ? {
@@ -204,7 +213,6 @@ export async function generateCreditNotePdf(creditNoteId: string) {
         }
       : undefined,
     notes: defaultNotes,
-    reason: dto.reason,
   };
 
   return renderDocumentPdf(doc);
@@ -212,14 +220,24 @@ export async function generateCreditNotePdf(creditNoteId: string) {
 
 export async function generateDebitNotePdf(debitNoteId: string) {
   const dto = await assembleDebitNotePrint(debitNoteId);
+  const taxable = Number(dto.taxableAmount || 0);
+  const gstTotal = Number(dto.cgst || 0) + Number(dto.sgst || 0) + Number(dto.igst || 0);
+  const totalRate = taxable > 0 ? Number(((gstTotal / taxable) * 100).toFixed(2)) : 0;
+  const igstRate = Number(dto.igst || 0) > 0 ? totalRate : 0;
+  const cgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
+  const sgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
+  const description = `Debit note raised against Invoice No: ${dto.referenceInvoiceNumber}, dated ${dto.referenceInvoiceDate}, Employee Name: ${dto.employeeName}.`;
 
   const totals = [
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
-    { label: "CGST", amount: Number(dto.cgst || 0) },
-    { label: "SGST", amount: Number(dto.sgst || 0) },
   ];
   if (Number(dto.igst || 0) > 0) {
     totals.push({ label: "IGST", amount: Number(dto.igst || 0) });
+  } else {
+    totals.push(
+      { label: "CGST", amount: Number(dto.cgst || 0) },
+      { label: "SGST", amount: Number(dto.sgst || 0) }
+    );
   }
   totals.push({ label: "Debit Note Total", amount: Number(dto.total || 0), bold: true });
 
@@ -269,15 +287,15 @@ export async function generateDebitNotePdf(debitNoteId: string) {
     },
     items: [
       {
-        description: "Debit Note Adjustment",
+        description,
         hsnSac: "-",
         quantity: 1,
         unit: "Nos",
-        rate: Number(dto.taxableAmount || 0),
-        taxableAmount: Number(dto.taxableAmount || 0),
-        cgstRate: Number(dto.taxableAmount || 0) > 0 ? Number(dto.cgst || 0) / Number(dto.taxableAmount) * 100 : 0,
-        sgstRate: Number(dto.taxableAmount || 0) > 0 ? Number(dto.sgst || 0) / Number(dto.taxableAmount) * 100 : 0,
-        igstRate: Number(dto.taxableAmount || 0) > 0 ? Number(dto.igst || 0) / Number(dto.taxableAmount) * 100 : 0,
+        rate: taxable,
+        taxableAmount: taxable,
+        cgstRate,
+        sgstRate,
+        igstRate,
       },
     ],
     totals,

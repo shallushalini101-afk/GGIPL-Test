@@ -60,7 +60,7 @@ export async function createCreditNote(input: {
   poNumber: string;
   poDate: string;
   creditNoteDate: string;
-  reason: string;
+  reason?: string;
   baseAmount: number;
   gstType: "CGST_SGST" | "IGST";
   gstRate: number;
@@ -98,7 +98,7 @@ export async function createCreditNote(input: {
       sgst: computed.sgst,
       igst: computed.igst,
       total: computed.total,
-      reason: input.reason,
+      reason: input.reason ?? "",
       status: "DRAFT",
     },
     include: { items: true },

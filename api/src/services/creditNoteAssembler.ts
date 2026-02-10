@@ -17,6 +17,9 @@ export type CreditNotePrintDTO = {
   remainingIgst: number;
   total: number;
   reason: string;
+  referenceInvoiceNumber: string;
+  referenceInvoiceDate: string;
+  employeeName: string;
   poNumber: string;
   poDate: string;
   items: Array<{
@@ -75,7 +78,7 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     include: {
       items: true,
       irnRecord: true,
-    invoice: { include: { companySnapshot: true, account: true } },
+    invoice: { include: { companySnapshot: true, account: true, employee: true } },
     },
   });
 
@@ -103,6 +106,11 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     remainingIgst: Number((Number(creditNote.igst || 0) - Number(creditNote.adjustedIgst || 0)).toFixed(2)),
     total: Number(creditNote.total),
     reason: creditNote.reason,
+    referenceInvoiceNumber: creditNote.invoice?.invoiceNumber || "-",
+    referenceInvoiceDate: creditNote.invoice?.invoiceDate
+      ? creditNote.invoice.invoiceDate.toISOString().slice(0, 10)
+      : "-",
+    employeeName: creditNote.invoice?.employee?.name || "-",
     poNumber: creditNote.poNumber || "-",
     poDate: creditNote.poDate ? creditNote.poDate.toISOString().slice(0, 10) : "-",
     items: creditNote.items.length > 0

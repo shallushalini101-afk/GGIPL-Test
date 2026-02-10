@@ -182,6 +182,7 @@ export default function EmployeeDetailPage() {
                               tooltip="View PO"
                               onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
                               ariaLabel="View PO"
+                              className="icon-button-eye"
                             />
                           </div>
                         </td>

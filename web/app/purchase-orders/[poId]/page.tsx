@@ -6,7 +6,7 @@ import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { useToast } from "../../../components/ToastProvider";
-import { Clock, FileText, RotateCcw, Wallet, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, CircleDollarSign } from "lucide-react";
+import { Clock, RotateCcw, Wallet, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, CircleDollarSign, Edit2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 
 const getServiceIcon = (service?: any, fallbackText?: string) => {
@@ -96,6 +96,9 @@ export default function PurchaseOrderDetailPage() {
     ["SUBMITTED", "ISSUED"].includes(t.status)
   );
   const paidTravelInvoices = travelInvoices.filter((t) => t.status === "PAID");
+  const totalContractValue = Number(po.poAmount ?? po.totalAmount ?? 0);
+  const projectTitle = po.projectName || (po.poTitles && po.poTitles[0]) || "";
+  const serviceItemsTotal = (po.items || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0);
 
   async function submitAmendment() {
     setAmendError(null);
@@ -181,10 +184,29 @@ export default function PurchaseOrderDetailPage() {
     <AppShell>
       <div className="space-y-6">
         <div className="section-card space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="section-title text-red-700 font-bold">{po.poNumber}</h2>
-              <div className="text-sm text-textMuted">{po.account?.companyName || "-"}</div>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="space-y-2">
+              <div className="text-2xl font-bold text-red-700">{po.poNumber}</div>
+              {projectTitle && <div className="text-sm text-textMuted">{projectTitle}</div>}
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                {po.account?.companyName && (
+                  <span className="inline-flex items-center rounded-full bg-black px-2.5 py-1 text-xs font-semibold text-white">
+                    {po.account.companyName}
+                  </span>
+                )}
+                <span
+                  className={`badge ${
+                    po.projectStatus === "CANCELLED"
+                      ? "badge-danger"
+                      : po.projectStatus === "COMPLETED"
+                      ? "badge-muted"
+                      : "badge-success"
+                  }`}
+                >
+                  {po.projectStatus || "ACTIVE"}
+                </span>
+                {po.isAmended && <span className="badge badge-warning">Amended</span>}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {(po.items || []).length === 0 ? (
                   <span className="text-[11px] text-textMuted">No services</span>
@@ -207,97 +229,71 @@ export default function PurchaseOrderDetailPage() {
                   ))
                 )}
               </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <span className={`badge ${
-                  po.serviceType === "TRAVEL"
-                    ? "badge-info"
-                    : po.serviceType === "GOODS"
-                    ? "badge-warning"
-                    : "badge-muted"
-                }`}>
-                  {po.serviceType === "TRAVEL" ? "Travel" : po.serviceType === "GOODS" ? "Goods" : "Services"}
-                </span>
-                {po.isAmended && <span className="badge badge-warning">Amended</span>}
-                <span
-                  className={`badge ${
-                    po.projectStatus === "CANCELLED"
-                      ? "badge-danger"
-                      : po.projectStatus === "COMPLETED"
-                      ? "badge-muted"
-                      : "badge-success"
-                  }`}
-                >
-                  {po.projectStatus || "ACTIVE"}
-                </span>
-              </div>
             </div>
-            <div className="table-actions">
-              <IconButton
-                icon={<RotateCcw className="h-4 w-4" />}
-                tooltip="Create Amendment"
-                onClick={() => {
-                  if (po.projectStatus === "CANCELLED") {
-                    toast.push("Project is cancelled.", "error");
-                    return;
-                  }
-                  if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
-                    toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be amended.", "error");
-                    return;
-                  }
-                  if (po.supersededByPoId) {
-                    toast.push("This PO is superseded. Amend the latest PO.", "error");
-                    return;
-                  }
-                  setShowAmendmentModal(true);
-                }}
-                ariaLabel="Create Amendment"
-              />
-              {po.serviceType === "TRAVEL" && (
+            <div className="flex flex-col items-start gap-3 lg:items-end">
+              <div className="text-right">
+                <div className="text-2xl font-semibold">{formatCurrency(totalContractValue)}</div>
+                <div className="text-xs text-textMuted uppercase tracking-wide">Total Contract Value</div>
+              </div>
+              <div className="table-actions">
                 <IconButton
-                  icon={<Wallet className="h-4 w-4" />}
-                  tooltip={
-                    canCreateAdvance(po)
-                      ? "Create Travel Advance"
-                      : po.projectStatus === "CANCELLED"
-                      ? "Project is cancelled"
-                      : "Cannot raise advance on superseded PO"
-                  }
-                  onClick={() => {
-                    if (!canCreateAdvance(po)) return;
-                    setShowAdvanceModal(true);
-                  }}
-                  disabled={!canCreateAdvance(po)}
-                  ariaLabel="Create Travel Advance"
+                  icon={<Edit2 className="h-4 w-4" />}
+                  tooltip={po.supersededByPoId ? "Superseded POs cannot be edited" : "Edit PO"}
+                  onClick={() => { window.location.href = `/purchase-orders/${po.id}/edit`; }}
+                  disabled={Boolean(po.supersededByPoId)}
+                  ariaLabel="Edit PO"
                 />
-              )}
-              <IconButton
-                icon={<Clock className="h-4 w-4" />}
-                tooltip="History"
-                onClick={() => { window.location.href = `/purchase-orders/${po.id}/history`; }}
-                ariaLabel="History"
-              />
-              <IconButton
-                icon={<FileText className="h-4 w-4" />}
-                tooltip="Create Invoice"
-                onClick={() => {
-                  if (po.projectStatus === "CANCELLED") {
-                    toast.push("Project is cancelled.", "error");
-                    return;
-                  }
-                  if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
-                    toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be invoiced.", "error");
-                    return;
-                  }
-                  window.location.href = `/invoices?poId=${po.id}`;
-                }}
-                ariaLabel="Create Invoice"
-              />
-              <IconButton
-                icon={<CircleDollarSign className="h-4 w-4" />}
-                tooltip="Financials"
-                onClick={() => { window.location.href = `/purchase-orders/${po.id}/financials`; }}
-                ariaLabel="Financials"
-              />
+                <IconButton
+                  icon={<Clock className="h-4 w-4" />}
+                  tooltip="History"
+                  onClick={() => { window.location.href = `/purchase-orders/${po.id}/history`; }}
+                  ariaLabel="History"
+                />
+                <IconButton
+                  icon={<CircleDollarSign className="h-4 w-4" />}
+                  tooltip="Financials"
+                  onClick={() => { window.location.href = `/purchase-orders/${po.id}/financials`; }}
+                  ariaLabel="Financials"
+                />
+                <IconButton
+                  icon={<RotateCcw className="h-4 w-4" />}
+                  tooltip="Create Amendment"
+                  onClick={() => {
+                    if (po.projectStatus === "CANCELLED") {
+                      toast.push("Project is cancelled.", "error");
+                      return;
+                    }
+                    if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
+                      toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be amended.", "error");
+                      return;
+                    }
+                    if (po.supersededByPoId) {
+                      toast.push("This PO is superseded. Amend the latest PO.", "error");
+                      return;
+                    }
+                    setShowAmendmentModal(true);
+                  }}
+                  ariaLabel="Create Amendment"
+                />
+                {po.serviceType === "TRAVEL" && (
+                  <IconButton
+                    icon={<Wallet className="h-4 w-4" />}
+                    tooltip={
+                      canCreateAdvance(po)
+                        ? "Create Travel Advance"
+                        : po.projectStatus === "CANCELLED"
+                        ? "Project is cancelled"
+                        : "Cannot raise advance on superseded PO"
+                    }
+                    onClick={() => {
+                      if (!canCreateAdvance(po)) return;
+                      setShowAdvanceModal(true);
+                    }}
+                    disabled={!canCreateAdvance(po)}
+                    ariaLabel="Create Travel Advance"
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -471,7 +467,7 @@ export default function PurchaseOrderDetailPage() {
             <div className="mt-4 space-y-6">
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <div className="text-sm text-textMuted">Assignment</div>
+                  <div className="text-sm font-semibold tracking-wide text-textMuted">ASSIGNMENT</div>
                   {(po.employees || []).length === 0 ? (
                     <div className="mt-2 text-sm text-textMuted">No employees assigned.</div>
                   ) : (
@@ -497,7 +493,7 @@ export default function PurchaseOrderDetailPage() {
                   )}
                 </div>
                 <div>
-                  <div className="text-sm text-textMuted">Contract Terms</div>
+                  <div className="text-sm font-semibold tracking-wide text-textMuted">CONTRACT TERMS</div>
                   <div className="mt-3 space-y-2 text-sm">
                     <div><span className="text-textMuted">Start Date:</span> {po.validFrom?.slice(0, 10) || "-"}</div>
                     <div><span className="text-textMuted">End Date:</span> {po.validTo?.slice(0, 10) || "-"}</div>
@@ -507,8 +503,8 @@ export default function PurchaseOrderDetailPage() {
                 </div>
               </div>
 
-              <div className="section-card">
-                <div className="section-title text-primary">Budget Utilization</div>
+              <div className="section-card border border-blue-200 bg-blue-50/40">
+                <div className="section-title text-primary">Travel Budget Utilization</div>
                 {(() => {
                   const allocated = Number(po.poAmount ?? po.totalAmount ?? 0);
                   const invoiced = Number(po.invoicedAmount ?? 0);
@@ -517,17 +513,17 @@ export default function PurchaseOrderDetailPage() {
                   return (
                     <div className="mt-4 space-y-3">
                       <div className="grid grid-cols-3 gap-4 text-sm">
-                        <div>
+                        <div className="rounded-md bg-white px-4 py-3">
                           <div className="text-textMuted">Allocated Budget</div>
-                          <div className="text-base font-semibold">{formatCurrency(allocated)}</div>
+                          <div className="text-base font-semibold text-red-600">{formatCurrency(allocated)}</div>
                         </div>
-                        <div>
+                        <div className="rounded-md bg-white px-4 py-3">
                           <div className="text-textMuted">Invoiced</div>
-                          <div className="text-base font-semibold">{formatCurrency(invoiced)}</div>
+                          <div className="text-base font-semibold text-emerald-600">{formatCurrency(invoiced)}</div>
                         </div>
-                        <div>
+                        <div className="rounded-md bg-white px-4 py-3">
                           <div className="text-textMuted">Remaining</div>
-                          <div className="text-base font-semibold">{formatCurrency(remaining)}</div>
+                          <div className="text-base font-semibold text-blue-600">{formatCurrency(remaining)}</div>
                         </div>
                       </div>
                       <div>
@@ -553,17 +549,18 @@ export default function PurchaseOrderDetailPage() {
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>Description</th>
-                        <th>HSN/SAC</th>
+                        <th>Service No</th>
+                        <th>Service / Item</th>
+                        <th>Billing Type</th>
+                        <th>Rate</th>
                         <th>Qty</th>
-                        <th>Unit Price</th>
-                        <th>GST %</th>
                         <th className="amount-cell">Total</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(po.items || []).map((item: any) => (
+                      {(po.items || []).map((item: any, index: number) => (
                         <tr key={item.id}>
+                          <td className="font-semibold">{String(index + 1).padStart(5, "0")}</td>
                           <td>
                             <div className="flex items-center gap-3">
                               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[color:var(--accent)] text-textPrimary">
@@ -572,17 +569,24 @@ export default function PurchaseOrderDetailPage() {
                                   return <Icon className="h-3.5 w-3.5" />;
                                 })()}
                               </span>
-                              <span>{item.description}</span>
+                              <span>{item.description || item?.service?.name || "Service"}</span>
                             </div>
                           </td>
-                          <td>{item.hsnSac}</td>
-                          <td>{item.quantity}</td>
+                          <td>
+                            <span className="badge badge-muted">{item.billingType || po.billingType || "Monthly"}</span>
+                          </td>
                           <td>{formatCurrency(item.unitPrice || 0)}</td>
-                          <td>{Number(item.gstRate || 0)}</td>
+                          <td>{item.quantity}</td>
                           <td className="amount-cell">{formatCurrency(item.total || 0)}</td>
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={5} className="text-right font-semibold">Total</td>
+                        <td className="amount-cell font-semibold">{formatCurrency(serviceItemsTotal)}</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>
@@ -596,7 +600,7 @@ export default function PurchaseOrderDetailPage() {
                 <div className="text-sm text-textMuted mt-2">No invoices yet.</div>
               ) : (
                 <div className="mt-3 table-wrap">
-                  <table className="table">
+                  <table className="table table-auto">
                     <thead>
                       <tr>
                         <th>Invoice Number</th>
@@ -626,45 +630,6 @@ export default function PurchaseOrderDetailPage() {
                   </table>
                 </div>
               )}
-              <div className="mt-6">
-                <div className="section-title">Travel Invoices (Submitted)</div>
-                {submittedTravelInvoices.length === 0 ? (
-                  <div className="text-sm text-textMuted mt-2">No submitted travel invoices.</div>
-                ) : (
-                  <div className="mt-3 table-wrap">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>TR No</th>
-                          <th>Employee</th>
-                          <th>Date</th>
-                          <th className="amount-cell">Total</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {submittedTravelInvoices.map((ti: any) => (
-                          <tr key={ti.id}>
-                            <td>
-                              <button
-                                className="text-primary underline"
-                                type="button"
-                                onClick={() => { window.location.href = `/travel-invoices/${ti.id}`; }}
-                              >
-                                {ti.trNumber}
-                              </button>
-                            </td>
-                            <td>{ti.employee?.name || "-"}</td>
-                            <td>{ti.invoiceDate?.slice(0, 10) || "-"}</td>
-                            <td className="amount-cell">{formatCurrency(ti.total || 0)}</td>
-                            <td>{ti.status || "-"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -680,7 +645,7 @@ export default function PurchaseOrderDetailPage() {
                       <div className="text-sm text-textMuted mt-2">No paid travel invoices found.</div>
                     ) : (
                       <div className="mt-3 table-wrap">
-                        <table className="table">
+                        <table className="table table-auto table-fit">
                           <thead>
                             <tr>
                               <th>TR No</th>
@@ -736,7 +701,7 @@ export default function PurchaseOrderDetailPage() {
                       <div className="text-sm text-textMuted mt-2">No advances recorded.</div>
                     ) : (
                       <div className="mt-3 table-wrap">
-                        <table className="table">
+                        <table className="table table-auto table-fit">
                           <thead>
                             <tr>
                               <th>Employee</th>
@@ -762,15 +727,15 @@ export default function PurchaseOrderDetailPage() {
                                       </button>
                                     ) : (
                                       adv.employee?.name || "-"
-                                    )}
-                                  </td>
-                                  <td className="amount-cell">{formatCurrency(adv.amount || 0)}</td>
-                                  <td className="amount-cell">{formatCurrency(adv.usedAmount || 0)}</td>
-                                  <td className="amount-cell">{formatCurrency(remaining)}</td>
-                                  <td>{adv.status || "-"}</td>
-                                </tr>
-                              );
-                            })}
+                                  )}
+                                </td>
+                                <td className="amount-cell">{formatCurrency(adv.amount || 0)}</td>
+                                <td className="amount-cell">{formatCurrency(adv.usedAmount || 0)}</td>
+                                <td className="amount-cell">{formatCurrency(remaining)}</td>
+                                <td>{adv.status || "-"}</td>
+                              </tr>
+                            );
+                          })}
                           </tbody>
                         </table>
                       </div>

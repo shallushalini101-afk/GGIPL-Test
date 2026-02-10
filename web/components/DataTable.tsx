@@ -7,6 +7,7 @@ type Column<T> = {
   header: ReactNode;
   render: (row: T) => ReactNode;
   className?: string;
+  label?: string;
 };
 
 type DataTableProps<T> = {
@@ -14,9 +15,10 @@ type DataTableProps<T> = {
   data: T[];
   pageSize?: number;
   paginate?: boolean;
+  stackOnSmall?: boolean;
 };
 
-export function DataTable<T>({ columns, data, pageSize = 10, paginate = true }: DataTableProps<T>) {
+export function DataTable<T>({ columns, data, pageSize = 10, paginate = true, stackOnSmall = false }: DataTableProps<T>) {
   const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(data.length / pageSize));
 
@@ -49,7 +51,7 @@ export function DataTable<T>({ columns, data, pageSize = 10, paginate = true }: 
   }, [page, totalPages, paginate]);
 
   return (
-    <div className="space-y-2">
+    <div className={`space-y-2 ${stackOnSmall ? "table-stack" : ""}`}>
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -64,11 +66,14 @@ export function DataTable<T>({ columns, data, pageSize = 10, paginate = true }: 
           <tbody>
             {paged.map((row, idx) => (
               <tr key={idx}>
-                {columns.map((col) => (
-                  <td key={col.key} className={col.className}>
+                {columns.map((col) => {
+                  const label = col.label ?? (typeof col.header === "string" ? col.header : "");
+                  return (
+                    <td key={col.key} className={col.className} data-label={label}>
                     {col.render(row)}
-                  </td>
-                ))}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

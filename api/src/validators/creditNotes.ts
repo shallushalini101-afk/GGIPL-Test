@@ -6,7 +6,7 @@ export const creditNoteSchema = z.object({
   poNumber: z.string().min(1),
   poDate: z.string().min(1),
   creditNoteDate: z.string().min(1),
-  reason: safeTextField(500),
+  reason: safeTextField(500).optional(),
   baseAmount: positiveMoneyField,
   gstType: z.enum(["CGST_SGST", "IGST"]),
   gstRate: moneyField,

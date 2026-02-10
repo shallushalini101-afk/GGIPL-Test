@@ -81,7 +81,6 @@ export type DocumentPdfDTO = {
   totals: DocumentPdfTotals[];
   irn?: DocumentPdfIRN;
   notes?: string[];
-  reason?: string;
   extraTables?: DocumentPdfExtraTable[];
 };
 
@@ -219,7 +218,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     y += infoBoxHeight;
 
     if (dto.buyer) {
-      const buyerBoxHeight = 96;
+      const buyerBoxHeight = 112;
       const consignee = dto.consignee || dto.buyer;
       doc.rect(left, y, pageWidth / 2, buyerBoxHeight).stroke();
       doc.rect(left + pageWidth / 2, y, pageWidth / 2, buyerBoxHeight).stroke();
@@ -228,24 +227,17 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       doc.font("Helvetica")
         .text(`Name : ${text(dto.buyer.name)}`, left + 8, y + 22)
         .text(`Address : ${text(dto.buyer.address)}, ${text(dto.buyer.city)} - ${text(dto.buyer.pincode)}`, left + 8, y + 38, { width: pageWidth / 2 - 16 })
-        .text(`State : ${text(dto.buyer.state)}`, left + 8, y + 70)
-        .text(`State Code : ${text(dto.buyer.stateCode)}`, left + 140, y + 70)
-        .text(`GSTIN No : ${text(dto.buyer.gstin)}`, left + 8, y + 84);
+        .text(`State : ${text(dto.buyer.state)}`, left + 8, y + 68)
+        .text(`State Code : ${text(dto.buyer.stateCode)}`, left + 8, y + 82)
+        .text(`GSTIN No : ${text(dto.buyer.gstin)}`, left + 8, y + 96);
 
       doc.font("Helvetica")
         .text(`Name : ${text(consignee.name)}`, left + pageWidth / 2 + 8, y + 22)
         .text(`Address : ${text(consignee.address)}, ${text(consignee.city)} - ${text(consignee.pincode)}`, left + pageWidth / 2 + 8, y + 38, { width: pageWidth / 2 - 16 })
-        .text(`State : ${text(consignee.state)}`, left + pageWidth / 2 + 8, y + 70)
-        .text(`State Code : ${text(consignee.stateCode)}`, left + pageWidth / 2 + 140, y + 70)
-        .text(`GSTIN No : ${text(consignee.gstin)}`, left + pageWidth / 2 + 8, y + 84);
+        .text(`State : ${text(consignee.state)}`, left + pageWidth / 2 + 8, y + 68)
+        .text(`State Code : ${text(consignee.stateCode)}`, left + pageWidth / 2 + 8, y + 82)
+        .text(`GSTIN No : ${text(consignee.gstin)}`, left + pageWidth / 2 + 8, y + 96);
       y += buyerBoxHeight + 10;
-    }
-
-    if (dto.reason) {
-      doc.fontSize(9).font("Helvetica-Bold").text("Reason", left, y);
-      y += 12;
-      doc.fontSize(9).font("Helvetica").text(dto.reason, left, y, { width: pageWidth });
-      y += 20;
     }
 
     const colWidths = [20, 140, 50, 25, 30, 45, 55, 30, 35, 30, 35, 40];
@@ -263,15 +255,15 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       "SGST Amt",
       "Total",
     ];
-    const rowHeight = 24;
+    const baseRowHeight = 24;
     let x = left;
-    doc.rect(left, y, pageWidth, rowHeight).stroke();
+    doc.rect(left, y, pageWidth, baseRowHeight).stroke();
     doc.fontSize(8).font("Helvetica-Bold");
     headers.forEach((h, i) => {
       doc.text(h, x + 2, y + 6, { width: colWidths[i] - 4, align: "center" });
       x += colWidths[i];
     });
-    y += rowHeight;
+    y += baseRowHeight;
 
     const items = dto.items.length > 0 ? dto.items : [
       { description: "-", hsnSac: "-", quantity: 0, unit: "-", rate: 0, taxableAmount: 0, cgstRate: 0, sgstRate: 0, igstRate: 0 },
@@ -280,6 +272,9 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.font("Helvetica").fontSize(8);
     items.forEach((item, idx) => {
       x = left;
+      const descWidth = colWidths[1] - 4;
+      const descHeight = doc.heightOfString(String(item.description || "-"), { width: descWidth });
+      const rowHeight = Math.max(baseRowHeight, descHeight + 12);
       doc.rect(left, y, pageWidth, rowHeight).stroke();
       const taxable = Number(item.taxableAmount || 0);
       const cgstAmt = Number(item.cgstAmount ?? taxable * (Number(item.cgstRate || 0) / 100));
@@ -356,6 +351,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     }
 
     if (dto.extraTables && dto.extraTables.length > 0) {
+      const rowHeight = baseRowHeight;
       doc.addPage();
       y = doc.page.margins.top;
       dto.extraTables.forEach((table) => {

@@ -12,11 +12,35 @@ export async function listAccounts(_req: Request, res: Response) {
 
 export async function createAccount(req: Request, res: Response) {
   const data = req.body as any;
+  const pan = String(data.pan || "").toUpperCase();
+  const gstNumber = String(data.gstNumber || "").toUpperCase();
+  const duplicate = await prisma.account.findFirst({
+    where: {
+      OR: [
+        { pan: { equals: pan, mode: "insensitive" } },
+        { gstNumber: { equals: gstNumber, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true, pan: true, gstNumber: true },
+  });
+  if (duplicate) {
+    const errors: Array<{ field: string; message: string }> = [];
+    if (duplicate.pan?.toUpperCase() === pan) {
+      errors.push({ field: "pan", message: "PAN already exists for another company." });
+    }
+    if (duplicate.gstNumber?.toUpperCase() === gstNumber) {
+      errors.push({ field: "gstNumber", message: "GSTIN already exists for another company." });
+    }
+    return res.status(400).json({
+      message: "Duplicate PAN/GSTIN.",
+      errors: errors.length > 0 ? errors : [{ field: "pan", message: "PAN/GSTIN already exists for another company." }],
+    });
+  }
   const account = await prisma.account.create({
     data: {
       companyName: data.companyName,
-      pan: data.pan,
-      gstNumber: data.gstNumber,
+      pan,
+      gstNumber,
       isActive: data.isActive ?? true,
       email: data.email,
       phoneNumber: data.phoneNumber,
@@ -50,12 +74,37 @@ export async function updateAccount(req: Request, res: Response) {
   if (!existing) return res.status(404).json({ message: "Account not found" });
 
   const data = req.body as any;
+  const pan = data.pan != null ? String(data.pan).toUpperCase() : existing.pan;
+  const gstNumber = data.gstNumber != null ? String(data.gstNumber).toUpperCase() : existing.gstNumber;
+  const duplicate = await prisma.account.findFirst({
+    where: {
+      id: { not: id },
+      OR: [
+        { pan: { equals: pan, mode: "insensitive" } },
+        { gstNumber: { equals: gstNumber, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true, pan: true, gstNumber: true },
+  });
+  if (duplicate) {
+    const errors: Array<{ field: string; message: string }> = [];
+    if (duplicate.pan?.toUpperCase() === pan) {
+      errors.push({ field: "pan", message: "PAN already exists for another company." });
+    }
+    if (duplicate.gstNumber?.toUpperCase() === gstNumber) {
+      errors.push({ field: "gstNumber", message: "GSTIN already exists for another company." });
+    }
+    return res.status(400).json({
+      message: "Duplicate PAN/GSTIN.",
+      errors: errors.length > 0 ? errors : [{ field: "pan", message: "PAN/GSTIN already exists for another company." }],
+    });
+  }
   const account = await prisma.account.update({
     where: { id },
     data: {
       companyName: data.companyName ?? existing.companyName,
-      pan: data.pan ?? existing.pan,
-      gstNumber: data.gstNumber ?? existing.gstNumber,
+      pan,
+      gstNumber,
       isActive: data.isActive ?? existing.isActive,
       email: data.email ?? existing.email,
       phoneNumber: data.phoneNumber ?? existing.phoneNumber,

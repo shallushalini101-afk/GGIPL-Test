@@ -79,3 +79,47 @@ export async function deleteEmployee(req: Request, res: Response) {
 
   return res.json({ message: "Employee deactivated" });
 }
+
+export async function deleteEmployeePermanent(req: Request, res: Response) {
+  const { id } = req.params;
+  const existing = await prisma.employee.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      _count: {
+        select: {
+          purchaseOrders: true,
+          invoices: true,
+          travelInvoices: true,
+          travelRecords: true,
+          travelAdvances: true,
+        },
+      },
+    },
+  });
+  if (!existing) return res.status(404).json({ message: "Employee not found" });
+
+  const relatedCount =
+    existing._count.purchaseOrders +
+    existing._count.invoices +
+    existing._count.travelInvoices +
+    existing._count.travelRecords +
+    existing._count.travelAdvances;
+  if (relatedCount > 0) {
+    return res.status(400).json({
+      message: "Cannot delete employee with related records. Deactivate instead.",
+    });
+  }
+
+  await prisma.employee.delete({ where: { id } });
+
+  await logAudit({
+    entityType: "Employee",
+    entityId: existing.id,
+    action: AuditAction.DELETE,
+    userId: req.user!.id,
+    before: existing,
+  });
+
+  return res.json({ message: "Employee deleted permanently" });
+}

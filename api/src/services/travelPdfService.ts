@@ -75,6 +75,8 @@ export async function generateTravelInvoicePdf(id: string) {
       { label: "SGST Total", amount: Number(dto.sgst || 0) },
       { label: "Invoice Total", amount: Number(dto.total || 0), bold: true },
     ],
+    preparedBy: "GG Instruments Pvt Ltd",
+    checkedBy: "GG Instruments Pvt Ltd",
     amountInWords: amountToWords(Number(dto.total || 0)),
     irn: dto.irn
       ? {

@@ -111,7 +111,7 @@ export async function createCreditNoteHandler(req: Request, res: Response) {
     poNumber,
     poDate,
     creditNoteDate: data.creditNoteDate,
-    reason: data.reason,
+    reason: data.reason ?? "",
     baseAmount: data.baseAmount,
     gstType: data.gstType,
     gstRate: data.gstRate,

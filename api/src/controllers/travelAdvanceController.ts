@@ -2,7 +2,8 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { hasTravelService } from "../utils/travelService";
+import { hasTravelService, filterTravelItems } from "../utils/travelService";
+import { applyAdvancePayment, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
 
 export async function listTravelAdvances(req: Request, res: Response) {
   const { poId, employeeId, status } = req.query as any;
@@ -53,6 +54,15 @@ export async function createTravelAdvance(req: Request, res: Response) {
     },
     include: { employee: true },
   });
+
+  const travelItems = filterTravelItems(po.items || [], po.serviceType);
+  const poTotal = calculatePoTotal(travelItems as Array<{ total: any }>);
+  await ensureTravelRecordsForPo({
+    poId: po.id,
+    employeeIds: [data.employeeId],
+    totalAllowedAmount: poTotal,
+  });
+  await applyAdvancePayment({ poId: po.id, employeeId: data.employeeId, amount });
 
   await logAudit({
     entityType: "TravelAdvance",

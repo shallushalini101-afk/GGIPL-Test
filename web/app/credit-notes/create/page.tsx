@@ -168,11 +168,6 @@ export default function CreateCreditNotePage() {
             <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
             {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
           </div>
-          <div className="col-span-2">
-            <label className="text-sm text-textMuted">Reason</label>
-            <input className="input mt-2" value={form.reason || ""} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-            {fieldErrors.reason && <div className="form-error mt-1">{fieldErrors.reason}</div>}
-          </div>
         </div>
 
         <div>

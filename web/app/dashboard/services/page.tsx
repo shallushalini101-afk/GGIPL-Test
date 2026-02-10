@@ -3,14 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
-import { extractFieldErrors } from "../../../lib/validationErrors";
 import { DataTable } from "../../../components/DataTable";
 import { useToast } from "../../../components/ToastProvider";
 import { highlight } from "../../../lib/search";
 import { SearchInput } from "../../../components/SearchInput";
-import { Edit2, Trash2, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package } from "lucide-react";
+import { Edit2, Trash2, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, Plus } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
-import { ExpandableCreatePanel } from "../../../components/ExpandableCreatePanel";
 
 type Service = {
   id: string;
@@ -36,11 +34,6 @@ function getServiceIcon(service: Service) {
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [search, setSearch] = useState("");
-  const [form, setForm] = useState<Partial<Service>>({ isActive: true });
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
   const toast = useToast();
 
   async function load() {
@@ -60,45 +53,6 @@ export default function ServicesPage() {
     );
   }, [services, search]);
 
-  async function onSave() {
-    setFieldErrors({});
-    if (!form.name || !form.hsnSac || form.defaultGst == null) {
-      toast.push("Name, HSN/SAC, and GST are required.", "error");
-      return false;
-    }
-    try {
-      setSaving(true);
-      if (editingId) {
-        await apiFetch(`/services/${editingId}`, {
-          method: "PUT",
-          body: JSON.stringify(form),
-        });
-        toast.push("Service updated.", "success");
-      } else {
-        await apiFetch("/services", {
-          method: "POST",
-          body: JSON.stringify(form),
-        });
-        toast.push("Service created.", "success");
-      }
-      setForm({ isActive: true });
-      setEditingId(null);
-      await load();
-      setPanelOpen(false);
-      return true;
-    } catch (err: any) {
-      const fe = extractFieldErrors(err);
-      if (fe) {
-        setFieldErrors(fe);
-        return false;
-      }
-      toast.push(err.message || "Failed to save service.", "error");
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function onDelete(id: string) {
     if (!confirm("Delete this service?")) return;
     try {
@@ -110,76 +64,18 @@ export default function ServicesPage() {
     }
   }
 
-  function startEdit(service: Service) {
-    setEditingId(service.id);
-    setPanelOpen(true);
-    setFieldErrors({});
-    setForm({
-      name: service.name,
-      hsnSac: service.hsnSac,
-      defaultGst: Number(service.defaultGst),
-      description: service.description || "",
-      isActive: service.isActive,
-    });
-  }
-
   return (
     <AppShell>
-      <ExpandableCreatePanel title="Services" open={panelOpen} onOpenChange={setPanelOpen}>
-        {(close) => (
-          <>
-            <div className="form-section-title">Service Details</div>
-            <div className="form-grid">
-              <div>
-                <label className="text-sm text-textMuted">Service Name</label>
-                <input className="input mt-2" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">HSN / SAC</label>
-                <input className="input mt-2" value={form.hsnSac || ""} onChange={(e) => setForm({ ...form, hsnSac: e.target.value })} />
-                {fieldErrors.hsnSac && <div className="form-error mt-1">{fieldErrors.hsnSac}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Default GST %</label>
-                <input className="input mt-2" type="number" value={form.defaultGst ?? ""} onChange={(e) => setForm({ ...form, defaultGst: Number(e.target.value) })} />
-                {fieldErrors.defaultGst && <div className="form-error mt-1">{fieldErrors.defaultGst}</div>}
-              </div>
-              <div className="col-span-2">
-                <label className="text-sm text-textMuted">Description (optional)</label>
-                <input className="input mt-2" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-                {fieldErrors.description && <div className="form-error mt-1">{fieldErrors.description}</div>}
-              </div>
-              <label className="flex items-center gap-2 text-sm text-textMuted">
-                <input type="checkbox" checked={form.isActive ?? true} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-                Active
-              </label>
-            </div>
-            <div className="flex gap-2">
-              <button
-                className="btn-save"
-                onClick={async () => {
-                  const ok = await onSave();
-                  if (ok) close();
-                }}
-                disabled={saving}
-              >
-                {saving ? "Saving..." : editingId ? "Update Service" : "Create Service"}
-              </button>
-              {editingId && (
-                <button className="btn-ghost" type="button" onClick={() => { setEditingId(null); setForm({ isActive: true }); close(); setPanelOpen(false); }}>
-                  Cancel
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </ExpandableCreatePanel>
-
       <div className="section-card space-y-4">
         <div className="section-header">
           <h2 className="section-title">Service List</h2>
-          <SearchInput className="max-w-sm" placeholder="Search services..." value={search} onChange={setSearch} />
+          <div className="flex items-center gap-3">
+            <SearchInput className="max-w-sm" placeholder="Search services..." value={search} onChange={setSearch} />
+            <button className="btn-icon" onClick={() => { window.location.href = "/dashboard/services/create"; }}>
+              <Plus className="h-5 w-5" />
+              <span>Create Service</span>
+            </button>
+          </div>
         </div>
         <DataTable
           columns={[
@@ -208,7 +104,7 @@ export default function ServicesPage() {
                   <IconButton
                     icon={<Edit2 className="h-4 w-4" />}
                     tooltip="Edit Service"
-                    onClick={() => startEdit(s)}
+                    onClick={() => { window.location.href = `/dashboard/services/${s.id}/edit`; }}
                     ariaLabel="Edit Service"
                   />
                   <IconButton

@@ -1,0 +1,363 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AppShell } from "../../../components/AppShell";
+import { apiFetch } from "../../../lib/api";
+import { useToast } from "../../../components/ToastProvider";
+import { Plus, Trash2, X } from "lucide-react";
+import { formatCurrency } from "../../../lib/formatCurrency";
+
+export default function CreatePurchaseOrderPage() {
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
+  const [form, setForm] = useState<any>({
+    items: [],
+    employeeIds: [],
+    serviceType: "SERVICES",
+    billingType: "MONTHLY_FEE",
+    projectStatus: "ACTIVE",
+    projectName: "",
+    poTitles: [],
+  });
+  const [item, setItem] = useState<any>({
+    serviceId: "",
+    description: "",
+    quantity: 1,
+    unitPrice: 0,
+    total: 0,
+    hsnSac: "",
+    gstRate: 0,
+    billingType: "MONTHLY_FEE",
+  });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const toast = useToast();
+
+  async function load() {
+    setLoading(true);
+    const emp = await apiFetch<any[]>("/employees");
+    const acc = await apiFetch<any[]>("/accounts");
+    const svc = await apiFetch<any[]>("/services");
+    setEmployees(emp);
+    setAccounts(acc);
+    setServices(svc);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  function addItem() {
+    const base = Number(item.quantity) * Number(item.unitPrice);
+    const gst = (base * Number(item.gstRate || 0)) / 100;
+    const total = Number((base + gst).toFixed(2));
+    setForm((prev: any) => ({
+      ...prev,
+      items: [...(prev.items || []), { ...item, total }],
+    }));
+    setItem({
+      serviceId: "",
+      description: "",
+      quantity: 1,
+      unitPrice: 0,
+      total: 0,
+      hsnSac: "",
+      gstRate: 0,
+      billingType: "MONTHLY_FEE",
+    });
+  }
+
+  function removeItem(index: number) {
+    setForm((prev: any) => ({
+      ...prev,
+      items: (prev.items || []).filter((_: any, idx: number) => idx !== index),
+    }));
+  }
+
+  async function onCreate() {
+    setMessage(null);
+    setFieldErrors({});
+    try {
+      if (!form.employeeIds || form.employeeIds.length === 0) {
+        toast.push("Please select at least one employee.", "error");
+        return;
+      }
+      setSaving(true);
+      const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
+      await apiFetch("/purchase-orders", { method: "POST", body: JSON.stringify({ ...form, projectName: normalizedProjectName }) });
+      toast.push("Purchase order created.", "success");
+      window.location.href = "/purchase-orders";
+    } catch (err: any) {
+      if (err?.status === 400 && Array.isArray(err.errors)) {
+        const next: Record<string, string> = {};
+        err.errors.forEach((e: any) => {
+          if (e?.field && !next[e.field]) next[e.field] = e.message;
+        });
+        setFieldErrors(next);
+        setMessage(null);
+        return;
+      }
+      setMessage(err.message);
+      toast.push(err.message || "Failed to create PO.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="section-card">Loading...</div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="section-card space-y-4">
+          <div className="section-title">Create Purchase Order</div>
+
+          <div className="section-card space-y-4">
+            <div className="form-section-title">Contract Details</div>
+            <div className="form-grid">
+              <div>
+                <label className="text-sm text-textMuted">PO Number</label>
+                <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+                {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">PO Date</label>
+                <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
+              </div>
+              <div className="col-span-2">
+                <label className="text-sm text-textMuted">PO Title / Project Name</label>
+                <input
+                  className="input mt-2"
+                  value={form.projectName || ""}
+                  placeholder="Project Name"
+                  onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
+                />
+                {fieldErrors.projectName && <div className="form-error mt-1">{fieldErrors.projectName}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Client Account</label>
+                <select className="input mt-2" value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
+                  <option value="">Select Account</option>
+                  {accounts.filter((a) => a.isActive).map((a) => (
+                    <option key={a.id} value={a.id}>{a.companyName}</option>
+                  ))}
+                </select>
+                {fieldErrors.accountId && <div className="form-error mt-1">{fieldErrors.accountId}</div>}
+              </div>
+              <div className="col-span-2">
+                <label className="text-sm text-textMuted">Assign Employees</label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <select
+                    className="input max-w-sm"
+                    value=""
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      if (!nextId) return;
+                      if ((form.employeeIds || []).includes(nextId)) return;
+                      setForm({ ...form, employeeIds: [...(form.employeeIds || []), nextId] });
+                    }}
+                  >
+                    <option value="">Select Employee</option>
+                    {employees.filter((e) => e.isActive).map((e) => (
+                      <option key={e.id} value={e.id}>{e.name}</option>
+                    ))}
+                  </select>
+                </div>
+                {(form.employeeIds || []).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                    {(form.employeeIds || []).map((id: string) => {
+                      const emp = employees.find((e) => e.id === id);
+                      return (
+                        <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
+                          {emp?.name || "Employee"}
+                          <button
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
+                            type="button"
+                            aria-label="Remove employee"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
+                              })
+                            }
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Project Status</label>
+                <select
+                  className="input mt-2"
+                  value={form.projectStatus || "ACTIVE"}
+                  onChange={(e) => setForm({ ...form, projectStatus: e.target.value })}
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+                {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Start Date</label>
+                <input className="input mt-2" type="date" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
+                {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">End Date</label>
+                <input className="input mt-2" type="date" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+                {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Total Amount</label>
+                <input
+                  className="input mt-2"
+                  type="number"
+                  value={form.totalAmount ?? ""}
+                  onChange={(e) => setForm({ ...form, totalAmount: Number(e.target.value) })}
+                />
+                {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
+              </div>
+              <label className="flex items-center gap-2 text-sm text-textMuted">
+                <input
+                  type="checkbox"
+                  checked={form.isActive ?? true}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                />
+                Active
+              </label>
+            </div>
+          </div>
+
+          <div className="section-card space-y-4">
+            <div className="form-section-title">Cost Breakdown & Items</div>
+            <div className="grid grid-cols-6 gap-2 mt-1">
+              <div className="col-span-2">
+                <label className="text-sm text-textMuted">Service Name</label>
+                <select
+                  className="input mt-2"
+                  value={item.serviceId}
+                  onChange={(e) => {
+                    const service = services.find((s) => s.id === e.target.value);
+                    setItem({
+                      ...item,
+                      serviceId: e.target.value,
+                      hsnSac: service?.hsnSac || "",
+                      gstRate: Number(service?.defaultGst || 0),
+                      description: service?.name || "",
+                    });
+                  }}
+                >
+                  <option value="">Select Service</option>
+                  {services.filter((s) => s.isActive).map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Billing Type</label>
+                <select
+                  className="input mt-2"
+                  value={item.billingType || "MONTHLY_FEE"}
+                  onChange={(e) => setItem({ ...item, billingType: e.target.value })}
+                >
+                  <option value="ONE_TIME">One Time</option>
+                  <option value="MONTHLY_FEE">Monthly Fee</option>
+                  <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Rate</label>
+                <input className="input mt-2" type="number" value={item.unitPrice} onChange={(e) => setItem({ ...item, unitPrice: Number(e.target.value) })} />
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Quantity</label>
+                <input className="input mt-2" type="number" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
+              </div>
+              <div className="flex items-end">
+                <button className="btn w-full" onClick={addItem} type="button">Add Items</button>
+              </div>
+            </div>
+
+            <div className="mt-4 table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Service No</th>
+                    <th>Service Name</th>
+                    <th>Billing Type</th>
+                    <th className="amount-cell">Rate</th>
+                    <th className="amount-cell">Quantity</th>
+                    <th className="amount-cell">Total</th>
+                    <th className="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.items || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center text-sm text-textMuted">No services added.</td>
+                    </tr>
+                  ) : (
+                    (form.items || []).map((i: any, idx: number) => {
+                      const base = Number(i.quantity || 0) * Number(i.unitPrice || 0);
+                      const gst = (base * Number(i.gstRate || 0)) / 100;
+                      const total = Number((base + gst).toFixed(2));
+                      return (
+                        <tr key={idx}>
+                          <td>{idx + 1}</td>
+                          <td>{i.description || "-"}</td>
+                          <td>{i.billingType || "-"}</td>
+                          <td className="amount-cell">{formatCurrency(i.unitPrice || 0)}</td>
+                          <td className="amount-cell">{i.quantity || 0}</td>
+                          <td className="amount-cell">{formatCurrency(total)}</td>
+                          <td className="text-right">
+                            <button
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-500 text-white disabled:opacity-50"
+                              type="button"
+                              onClick={() => removeItem(idx)}
+                              aria-label="Delete"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {message && <div className="form-error mt-2">{message}</div>}
+          <div className="mt-4 flex gap-3">
+            <button className="btn-icon" onClick={onCreate} disabled={saving}>
+              {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
+              <span>{saving ? "Saving..." : "Create PO"}</span>
+            </button>
+            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/purchase-orders"; }}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+

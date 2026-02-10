@@ -45,6 +45,20 @@ export default function CreditNotesPage() {
     window.location.href = `/credit-notes/${id}`;
   }
 
+  function openPreview(id: string) {
+    window.location.href = `/credit-notes/${id}/preview`;
+  }
+
+  function formatPoNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("PO-") ? value : `PO-${value}`;
+  }
+
+  function formatInvNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("INV-") ? value : `Inv-${value}`;
+  }
+
   async function onDelete(note: any) {
     if (note.status !== "DRAFT") {
       toast.push("Invoice already issued, cannot delete", "error");
@@ -126,17 +140,17 @@ export default function CreditNotesPage() {
                       {highlight(note.creditNoteNumber, search)}
                     </button>
                     <div className="cell-subtle">
-                      PO: {highlight(note.poNumber || "-", search)} (
+                      {formatPoNumber(note.poNumber || "-")} (
                       {note.invoiceId ? (
                         <button
                           className="text-primary underline"
                           type="button"
                           onClick={() => { window.location.href = `/invoices/${note.invoiceId}`; }}
                         >
-                          {note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-"}
+                          {formatInvNumber(note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-")}
                         </button>
                       ) : (
-                        note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-"
+                        formatInvNumber(note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-")
                       )}
                       )
                     </div>
@@ -163,8 +177,9 @@ export default function CreditNotesPage() {
                     <IconButton
                       icon={<Eye className="h-4 w-4" />}
                       tooltip="Details"
-                      onClick={() => openDetails(note.id)}
+                      onClick={() => openPreview(note.id)}
                       ariaLabel="Details"
+                      className="icon-button-eye"
                     />
                     <IconButton
                       icon={<Send className="h-4 w-4" />}

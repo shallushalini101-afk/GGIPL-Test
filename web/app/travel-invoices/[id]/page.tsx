@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Send, XCircle, Pencil, Save, Plus, Trash2 } from "lucide-react";
+import { Download, Send, XCircle, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 
@@ -75,6 +75,14 @@ export default function TravelInvoiceDetailPage() {
     window.open(url + (token ? `&token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
+  function openPreview() {
+    if (invoice.status === "CANCELLED") {
+      toast.push("Cancelled invoices cannot be previewed", "error");
+      return;
+    }
+    window.location.href = `/travel-invoices/${id}/preview`;
+  }
+
   function recalcTotals(nextItems: any[], nextCgst: number, nextSgst: number) {
     const subtotal = nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const total = Number(subtotal) + Number(nextCgst || 0) + Number(nextSgst || 0);
@@ -82,10 +90,6 @@ export default function TravelInvoiceDetailPage() {
   }
 
   async function onIssue() {
-    if (!canIssue) {
-      toast.push("Cannot issue: not in draft.", "error");
-      return;
-    }
     if (!confirm("Issue this travel invoice? This will generate IRN.")) return;
     try {
       setSaving(true);
@@ -114,7 +118,6 @@ export default function TravelInvoiceDetailPage() {
   }
 
   async function onSaveDraft() {
-    if (!isDraft) return;
     if (!form) return;
     try {
       setSaving(true);
@@ -174,10 +177,9 @@ export default function TravelInvoiceDetailPage() {
     );
   }
 
-  const canIssue = invoice.status === "DRAFT" && !invoice.irn;
-  const canCancel = (invoice.status === "SUBMITTED" || invoice.status === "ISSUED") && invoice.irn;
-  const isDraft = invoice.status === "DRAFT";
-  const canEditStatus = invoice.status !== "CANCELLED";
+  const canIssue = true;
+  const canCancel = Boolean(invoice.irn);
+  const canEditStatus = true;
   const statusChanged = form?.status && form.status !== invoice.status;
 
   return (
@@ -195,7 +197,7 @@ export default function TravelInvoiceDetailPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <div className="text-sm text-textMuted">Invoice Date</div>
-              {isDraft && editMode ? (
+              {editMode ? (
                 <input
                   className="input mt-2"
                   type="date"
@@ -215,7 +217,7 @@ export default function TravelInvoiceDetailPage() {
             </div>
             <div>
               <div className="text-sm text-textMuted">Status</div>
-              {canEditStatus && (editMode || !isDraft) ? (
+              {canEditStatus && editMode ? (
                 <select
                   className="input mt-2"
                   value={form.status || "DRAFT"}
@@ -242,7 +244,7 @@ export default function TravelInvoiceDetailPage() {
             </div>
           </div>
 
-          {isDraft && editMode && (
+          {editMode && (
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="text-sm text-textMuted">CGST</div>
@@ -275,7 +277,7 @@ export default function TravelInvoiceDetailPage() {
             </div>
           )}
 
-          {isDraft && editMode && (
+          {editMode && (
             <div className="mt-2">
               <div className="form-section-title">Expense Items</div>
               <div className="mt-3 table-wrap">
@@ -482,14 +484,20 @@ export default function TravelInvoiceDetailPage() {
           )}
 
           <div className="table-actions">
-            {isDraft && (
-              <IconButton
-                icon={<Pencil className="h-4 w-4" />}
-                tooltip={editMode ? "Exit Edit" : "Edit Draft"}
-                onClick={() => setEditMode((v) => !v)}
-                ariaLabel="Edit Draft"
-              />
-            )}
+            <IconButton
+              icon={<Pencil className="h-4 w-4" />}
+              tooltip={editMode ? "Exit Edit" : "Edit"}
+              onClick={() => setEditMode((v) => !v)}
+              ariaLabel="Edit"
+            />
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              tooltip="Preview PDF"
+              onClick={openPreview}
+              disabled={invoice.status === "CANCELLED"}
+              ariaLabel="Preview PDF"
+              className="icon-button-eye"
+            />
             <IconButton
               icon={<Download className="h-4 w-4" />}
               tooltip={invoice.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
@@ -497,12 +505,12 @@ export default function TravelInvoiceDetailPage() {
               disabled={invoice.status === "CANCELLED"}
               ariaLabel="Download PDF"
             />
-            {isDraft && (
+            {editMode && (
               <button className="btn-success" type="button" onClick={onSaveDraft} disabled={saving || !dirty}>
                 <Save className="h-4 w-4" />
               </button>
             )}
-            {!isDraft && statusChanged && (
+            {statusChanged && !editMode && (
               <IconButton
                 icon={<Save className="h-4 w-4" />}
                 tooltip="Save Status"
@@ -513,9 +521,9 @@ export default function TravelInvoiceDetailPage() {
             )}
             <IconButton
               icon={<Send className="h-4 w-4" />}
-              tooltip={canIssue ? "Issue Travel Invoice" : "Only draft invoices can be issued"}
+              tooltip="Issue Travel Invoice"
               onClick={onIssue}
-              disabled={!canIssue || saving}
+              disabled={saving}
               ariaLabel="Issue Travel Invoice"
             />
             {canCancel && (

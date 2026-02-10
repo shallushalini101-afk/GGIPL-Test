@@ -18,7 +18,6 @@ const dummy = {
   poDate: "2020-01-01",
   creditIrn: "-",
   signedQr: "SIGNED-QR-CN-DUMMY",
-  reason: "Test",
 };
 
 export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
@@ -46,7 +45,6 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   const creditNoteDate = text(dto.creditNoteDate, dummy.creditNoteDate);
   const poNumber = text(dto.poNumber, dummy.poNumber);
   const poDate = text(dto.poDate, dummy.poDate);
-  const reason = text(dto.reason, dummy.reason);
   const creditIrn = text(dto.irn?.irnNumber, dummy.creditIrn);
   const signedQr = text(dto.irn?.signedQr, dummy.signedQr);
 
@@ -67,11 +65,6 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
     .text(`GSTIN : ${gstin}`, mid, y + 24)
     .text(`PAN : ${pan}`, mid, y + 40);
   y += infoHeight + 10;
-
-  doc.fontSize(9).font("Helvetica-Bold").text("Reason", left, y);
-  y += 12;
-  doc.fontSize(9).font("Helvetica").text(reason, left, y, { width: pageWidth });
-  y += 20;
 
   const headers = ["Sl No", "Description", "HSN/SAC", "Qty", "Rate", "Taxable", "CGST %", "SGST %"];
   const widths = [32, 200, 60, 32, 50, 60, 55, 55];

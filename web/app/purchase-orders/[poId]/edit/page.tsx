@@ -5,8 +5,9 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
-import { Plus } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { formatCurrency } from "../../../../lib/formatCurrency";
+import { IconButton } from "../../../../components/ui/IconButton";
 
 export default function EditPurchaseOrderPage() {
   const params = useParams();
@@ -32,11 +33,13 @@ export default function EditPurchaseOrderPage() {
     total: 0,
     hsnSac: "",
     gstRate: 0,
+    billingType: "MONTHLY_FEE",
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [metadataOnly, setMetadataOnly] = useState(false);
+  const [itemsLocked, setItemsLocked] = useState(false);
   const toast = useToast();
 
   async function load() {
@@ -49,6 +52,7 @@ export default function EditPurchaseOrderPage() {
     setAccounts(acc);
     setServices(svc);
     setMetadataOnly(Boolean(data.immutableAt) || data.status !== "ORIGINAL");
+    setItemsLocked((data.invoices || []).some((inv: any) => inv.irnStatus === "IRN_GENERATED"));
     setForm({
       poNumber: data.poNumber,
       projectName: data.projectName || "",
@@ -73,6 +77,7 @@ export default function EditPurchaseOrderPage() {
         total: Number(i.total),
         hsnSac: i.hsnSac,
         gstRate: Number(i.gstRate),
+        billingType: i.billingType || "MONTHLY_FEE",
       })),
     });
     setLoading(false);
@@ -83,12 +88,23 @@ export default function EditPurchaseOrderPage() {
   }, [poId]);
 
   function addItem() {
-    const total = Number(item.quantity) * Number(item.unitPrice);
+    const base = Number(item.quantity) * Number(item.unitPrice);
+    const gst = (base * Number(item.gstRate || 0)) / 100;
+    const total = Number((base + gst).toFixed(2));
     setForm((prev: any) => ({
       ...prev,
       items: [...(prev.items || []), { ...item, total }],
     }));
-    setItem({ serviceId: "", description: "", quantity: 1, unitPrice: 0, total: 0, hsnSac: "", gstRate: 0 });
+    setItem({
+      serviceId: "",
+      description: "",
+      quantity: 1,
+      unitPrice: 0,
+      total: 0,
+      hsnSac: "",
+      gstRate: 0,
+      billingType: "MONTHLY_FEE",
+    });
   }
 
   function removeItem(index: number) {
@@ -107,6 +123,7 @@ export default function EditPurchaseOrderPage() {
       }
       setSaving(true);
       const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
+      const itemsTotal = (form.items || []).reduce((sum: number, i: any) => sum + Number(i.total || 0), 0);
       const payload = metadataOnly
         ? {
             poNumber: form.poNumber,
@@ -117,8 +134,9 @@ export default function EditPurchaseOrderPage() {
             validFrom: form.validFrom,
             validTo: form.validTo,
             isActive: form.isActive,
+            ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal }),
           }
-        : { ...form, projectName: normalizedProjectName };
+        : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal };
       await apiFetch(`/purchase-orders/${poId}`, { method: "PUT", body: JSON.stringify(payload) });
       toast.push("Purchase order updated.", "success");
       window.location.href = `/purchase-orders/${poId}`;
@@ -155,11 +173,17 @@ export default function EditPurchaseOrderPage() {
               Only non-financial details can be edited after submission.
             </div>
           )}
+          <div className="form-section-title">Contract Details</div>
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">PO Number</label>
               <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
               {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">PO Date</label>
+              <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+              {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Project Status</label>
@@ -173,6 +197,17 @@ export default function EditPurchaseOrderPage() {
                 <option value="CANCELLED">CANCELLED</option>
               </select>
               {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
+            </div>
+            <div className="col-span-2">
+              <label className="text-sm text-textMuted">PO Title / Project Name</label>
+              <input
+                className="input mt-2"
+                value={form.projectName || ""}
+                placeholder="Project / PO Title"
+                onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
+                disabled={metadataOnly}
+              />
+              {fieldErrors.projectName && <div className="form-error mt-1">{fieldErrors.projectName}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Account</label>
@@ -216,46 +251,29 @@ export default function EditPurchaseOrderPage() {
                 <div className="mt-3 flex flex-wrap gap-2 text-sm">
                   {(form.employeeIds || []).map((id: string) => {
                     const emp = employees.find((e) => e.id === id);
-                    return (
-                      <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
-                        {emp?.name || "Employee"}
-                        <button
-                          className="text-textMuted hover:text-primary"
-                          type="button"
-                          disabled={metadataOnly}
-                          onClick={() =>
-                            setForm({
-                              ...form,
-                              employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
-                            })
-                          }
-                        >
-                          Ã—
-                        </button>
-                      </span>
-                    );
-                  })}
+                      return (
+                        <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
+                          {emp?.name || "Employee"}
+                          <button
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
+                            type="button"
+                            disabled={metadataOnly}
+                            aria-label="Remove employee"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
+                              })
+                            }
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
                 </div>
               )}
               {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
-              <div className="mt-4">
-                <div className="form-section-title">Project / PO Title</div>
-                <div className="mt-3">
-                  <input
-                    className="input max-w-md"
-                    value={form.projectName || ""}
-                    placeholder="Project / PO Title"
-                    onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
-                    disabled={metadataOnly}
-                  />
-                  {fieldErrors.projectName && <div className="form-error mt-2">{fieldErrors.projectName}</div>}
-                </div>
-              </div>
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">PO Date</label>
-              <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
-              {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Start Date</label>
@@ -278,34 +296,6 @@ export default function EditPurchaseOrderPage() {
               />
               {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
             </div>
-            <div>
-              <label className="text-sm text-textMuted">Billing Type</label>
-              <select
-                className="input mt-2"
-                disabled={metadataOnly}
-                value={form.billingType || "ONE_TIME"}
-                onChange={(e) => setForm({ ...form, billingType: e.target.value })}
-              >
-                <option value="ONE_TIME">One Time</option>
-                <option value="MONTHLY_FEE">Monthly Fee</option>
-                <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
-              </select>
-              {fieldErrors.billingType && <div className="form-error mt-1">{fieldErrors.billingType}</div>}
-            </div>
-            {form.billingType === "REIMBURSEMENT_LIMIT" && (
-              <div>
-                <label className="text-sm text-textMuted">Reimbursement Limit</label>
-                <input
-                  className="input mt-2"
-                  disabled={metadataOnly}
-                  type="number"
-                  min={0}
-                  value={form.reimbursementLimit ?? ""}
-                  onChange={(e) => setForm({ ...form, reimbursementLimit: Number(e.target.value) })}
-                />
-                {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
-              </div>
-            )}
             <label className="flex items-center gap-2 text-sm text-textMuted">
               <input
                 type="checkbox"
@@ -320,10 +310,10 @@ export default function EditPurchaseOrderPage() {
             <div className="form-section-title">PO Items</div>
             <div className="grid grid-cols-6 gap-2 mt-3">
               <div className="col-span-2">
-                <label className="text-sm text-textMuted">Service</label>
+                <label className="text-sm text-textMuted">Service Name</label>
                 <select
                   className="input mt-2"
-                  disabled={metadataOnly}
+                  disabled={itemsLocked}
                   value={item.serviceId}
                   onChange={(e) => {
                     const service = services.find((s) => s.id === e.target.value);
@@ -332,7 +322,7 @@ export default function EditPurchaseOrderPage() {
                       serviceId: e.target.value,
                       hsnSac: service?.hsnSac || "",
                       gstRate: Number(service?.defaultGst || 0),
-                      description: service?.name || item.description,
+                      description: service?.name || "",
                     });
                   }}
                 >
@@ -342,47 +332,79 @@ export default function EditPurchaseOrderPage() {
                   ))}
                 </select>
               </div>
-              <div className="col-span-2">
-                <label className="text-sm text-textMuted">Item Description</label>
-                <input className="input mt-2" disabled={metadataOnly} value={item.description} onChange={(e) => setItem({ ...item, description: e.target.value })} />
+              <div>
+                <label className="text-sm text-textMuted">Billing Type</label>
+                <select
+                  className="input mt-2"
+                  disabled={itemsLocked}
+                  value={item.billingType || "MONTHLY_FEE"}
+                  onChange={(e) => setItem({ ...item, billingType: e.target.value })}
+                >
+                  <option value="ONE_TIME">One Time</option>
+                  <option value="MONTHLY_FEE">Monthly Fee</option>
+                  <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Rate</label>
+                <input className="input mt-2" disabled={itemsLocked} type="number" value={item.unitPrice} onChange={(e) => setItem({ ...item, unitPrice: Number(e.target.value) })} />
               </div>
               <div>
                 <label className="text-sm text-textMuted">Quantity</label>
-                <input className="input mt-2" disabled={metadataOnly} type="number" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Unit Price</label>
-                <input className="input mt-2" disabled={metadataOnly} type="number" value={item.unitPrice} onChange={(e) => setItem({ ...item, unitPrice: Number(e.target.value) })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">HSN/SAC</label>
-                <input className="input mt-2" disabled={metadataOnly} value={item.hsnSac} onChange={(e) => setItem({ ...item, hsnSac: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">GST %</label>
-                <input className="input mt-2" disabled={metadataOnly} type="number" value={item.gstRate} onChange={(e) => setItem({ ...item, gstRate: Number(e.target.value) })} />
+                <input className="input mt-2" disabled={itemsLocked} type="number" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
               </div>
               <div className="flex items-end">
-                <button className="btn w-full" disabled={metadataOnly} onClick={addItem} type="button">Add</button>
+                <button className="btn w-full" disabled={itemsLocked} onClick={addItem} type="button">Add Items</button>
               </div>
             </div>
-            <ul className="mt-2 space-y-2 text-sm text-textMuted">
-              {(form.items || []).map((i: any, idx: number) => (
-                <li key={idx} className="flex items-center justify-between gap-3 rounded-md border border-border bg-white px-3 py-2">
-                  <span>
-                    {i.description} - {i.quantity} x {formatCurrency(i.unitPrice || 0)} = {formatCurrency(i.total || 0)}
-                  </span>
-                  <button
-                    className="btn-ghost"
-                    type="button"
-                    disabled={metadataOnly}
-                    onClick={() => removeItem(idx)}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
+
+            <div className="mt-4 table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="text-left">Service No</th>
+                    <th className="text-left">Service Name</th>
+                    <th className="text-left">Billing Type</th>
+                    <th className="amount-cell text-right">Rate</th>
+                    <th className="amount-cell text-right">Quantity</th>
+                    <th className="amount-cell text-right">Total</th>
+                    <th className="text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.items || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center text-sm text-textMuted">No services added.</td>
+                    </tr>
+                  ) : (
+                    (form.items || []).map((i: any, idx: number) => {
+                      const base = Number(i.quantity || 0) * Number(i.unitPrice || 0);
+                      const gst = (base * Number(i.gstRate || 0)) / 100;
+                      const total = Number((base + gst).toFixed(2));
+                      return (
+                        <tr key={idx}>
+                          <td className="text-left">{idx + 1}</td>
+                          <td>{i.description || "-"}</td>
+                          <td>{i.billingType || "-"}</td>
+                          <td className="amount-cell">{formatCurrency(i.unitPrice || 0)}</td>
+                          <td className="amount-cell">{i.quantity || 0}</td>
+                          <td className="amount-cell">{formatCurrency(total)}</td>
+                          <td className="text-center">
+                            <IconButton
+                              icon={<Trash2 className="h-4 w-4" />}
+                              tooltip="Delete"
+                              onClick={() => removeItem(idx)}
+                              ariaLabel="Delete"
+                              disabled={itemsLocked}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="mt-4 flex gap-3">
@@ -399,3 +421,4 @@ export default function EditPurchaseOrderPage() {
     </AppShell>
   );
 }
+

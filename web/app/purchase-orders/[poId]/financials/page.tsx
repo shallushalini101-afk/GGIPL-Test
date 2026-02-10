@@ -6,7 +6,7 @@ import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { useToast } from "../../../../components/ToastProvider";
-import { FileText, Wallet, Plane, Plus, Eye } from "lucide-react";
+import { FileText, Wallet, Plane, Plus, Eye, ArrowLeft } from "lucide-react";
 import { IconButton } from "../../../../components/ui/IconButton";
 
 function hasTravelService(po: any) {
@@ -71,13 +71,16 @@ export default function PurchaseOrderFinancialsPage() {
                 {po.poNumber} | {po.account?.companyName || "-"} | {(po.employees || []).map((pe: any) => pe.employee?.name).filter(Boolean).join(", ") || "-"}
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button className="btn-black" type="button" onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}>
-                Back to PO
-              </button>
-              <button
-                className="btn-icon"
-                type="button"
+            <div className="table-actions">
+              <IconButton
+                icon={<ArrowLeft className="h-4 w-4" />}
+                tooltip="Back to PO"
+                onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+                ariaLabel="Back to PO"
+              />
+              <IconButton
+                icon={<Plus className="h-4 w-4" />}
+                tooltip={!allowAdvance ? "Advance is available only for POs with Travel service items" : "Record Advance"}
                 onClick={() => {
                   if (!allowAdvance) {
                     return;
@@ -85,11 +88,8 @@ export default function PurchaseOrderFinancialsPage() {
                   window.location.href = `/purchase-orders/${po.id}/financials/advance`;
                 }}
                 disabled={!allowAdvance}
-                title={!allowAdvance ? "Advance is available only for POs with Travel service items" : "Record Advance"}
-              >
-                <Plus className="h-4 w-4" />
-                <span>Record Advance</span>
-              </button>
+                ariaLabel="Record Advance"
+              />
             </div>
           </div>
         </div>
@@ -133,8 +133,9 @@ export default function PurchaseOrderFinancialsPage() {
                             <IconButton
                               icon={<Eye className="h-4 w-4" />}
                               tooltip="View Invoice"
-                              onClick={() => { window.location.href = `/invoices/${inv.id}`; }}
+                              onClick={() => { window.location.href = `/invoices/${inv.id}/preview`; }}
                               ariaLabel="View Invoice"
+                              className="icon-button-eye"
                             />
                           </div>
                         </td>
@@ -223,8 +224,9 @@ export default function PurchaseOrderFinancialsPage() {
                             <IconButton
                               icon={<Eye className="h-4 w-4" />}
                               tooltip="View Travel Invoice"
-                              onClick={() => { window.location.href = `/travel-invoices/${inv.id}`; }}
+                              onClick={() => { window.location.href = `/travel-invoices/${inv.id}/preview`; }}
                               ariaLabel="View Travel Invoice"
+                              className="icon-button-eye"
                             />
                           </div>
                         </td>

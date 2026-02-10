@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { AppShell } from "../../../../components/AppShell";
+import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
+import { useToast } from "../../../../components/ToastProvider";
+import { IconButton } from "../../../../components/ui/IconButton";
+import { ArrowLeft, Download, Eye, Pencil, RotateCcw, Send, Trash2 } from "lucide-react";
+
+export default function InvoicePreviewPage() {
+  const params = useParams();
+  const id = params?.id as string;
+  const [invoice, setInvoice] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [previewUrl, setPreviewUrl] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+
+  const buildPdfUrl = () => {
+    const token = getToken();
+    const base = `${API_BASE_URL}/invoices/${id}/pdf?ts=${Date.now()}`;
+    return token ? `${base}&token=${encodeURIComponent(token)}` : base;
+  };
+
+  async function load() {
+    setLoading(true);
+    const data = await apiFetch<any>(`/invoices/${id}`);
+    setInvoice(data);
+    setPreviewUrl(buildPdfUrl());
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (id) load();
+  }, [id]);
+
+  function openPdf() {
+    const token = getToken();
+    const url = `${API_BASE_URL}/invoices/${id}/pdf`;
+    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  async function onDelete() {
+    if (!invoice) return;
+    const canDelete = invoice.status === "DRAFT" && !invoice.irnRecord;
+    if (!canDelete) {
+      toast.push("Cannot delete invoice once IRN is issued or cancelled", "error");
+      return;
+    }
+    if (!confirm("Delete this invoice?")) return;
+    try {
+      await apiFetch(`/invoices/${id}`, { method: "DELETE" });
+      toast.push("Invoice deleted.", "success");
+      window.location.href = "/invoices";
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete invoice.", "error");
+    }
+  }
+
+  async function onSubmitIrn() {
+    if (!invoice || invoice.status !== "DRAFT" || invoice.irnRecord) {
+      toast.push("Only draft invoices can be submitted", "error");
+      return;
+    }
+    if (!confirm("Generate IRN for this invoice?")) return;
+    try {
+      setSaving(true);
+      const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
+      setInvoice(updated);
+      toast.push("IRN submitted.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to submit IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !invoice) {
+    return (
+      <AppShell>
+        <div className="section-card">Loading...</div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="section-card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="text-lg font-semibold">Invoice Preview</div>
+              <div className="text-sm text-textMuted">{invoice.invoiceNumber}</div>
+            </div>
+            <div className="table-actions">
+              <IconButton
+                icon={<ArrowLeft className="h-4 w-4" />}
+                tooltip="Back to List"
+                onClick={() => { window.location.href = "/invoices"; }}
+                ariaLabel="Back to List"
+              />
+              <IconButton
+                icon={<Pencil className="h-4 w-4" />}
+                tooltip="Edit Invoice"
+                onClick={() => { window.location.href = `/invoices/${id}`; }}
+                ariaLabel="Edit Invoice"
+              />
+              <IconButton
+                icon={<RotateCcw className="h-4 w-4" />}
+                tooltip="Refresh Preview"
+                onClick={() => setPreviewUrl(buildPdfUrl())}
+                ariaLabel="Refresh Preview"
+              />
+              <IconButton
+                icon={<Send className="h-4 w-4" />}
+                tooltip={invoice.status === "DRAFT" && !invoice.irnRecord ? "Generate e-Invoice" : "IRN already generated"}
+                onClick={onSubmitIrn}
+                disabled={saving || invoice.status !== "DRAFT" || invoice.irnRecord}
+                ariaLabel="Generate e-Invoice"
+              />
+              <IconButton
+                icon={<Download className="h-4 w-4" />}
+                tooltip="Print / Save as PDF"
+                onClick={openPdf}
+                ariaLabel="Print / Save as PDF"
+              />
+              <IconButton
+                icon={<Trash2 className="h-4 w-4" />}
+                tooltip="Delete"
+                onClick={onDelete}
+                ariaLabel="Delete"
+                disabled={invoice.status !== "DRAFT" || invoice.irnRecord}
+              />
+            </div>
+          </div>
+          <div className="mt-4">
+            <iframe
+              title="Invoice Preview"
+              src={previewUrl}
+              className="h-[78vh] w-full rounded-md border border-border bg-white"
+            />
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

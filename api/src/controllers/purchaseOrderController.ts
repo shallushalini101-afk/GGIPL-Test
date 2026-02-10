@@ -189,8 +189,15 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
 
   const data = req.body as any;
   const metadataWhitelist = new Set(["poNumber", "poDate", "isActive", "validFrom", "validTo", "projectName", "poTitles", "projectStatus"]);
-  const locked = Boolean(existing.immutableAt) || ["AMENDED_ACTIVE"].includes(existing.status);
-  const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
+  const hasIrnGenerated = await prisma.invoice.count({
+    where: { poId: id, irnStatus: "IRN_GENERATED" },
+  });
+  const locked = Boolean(existing.immutableAt) || (["AMENDED_ACTIVE"].includes(existing.status) && hasIrnGenerated > 0);
+  const hasDisallowed = Object.keys(data).some((key) => {
+    if (metadataWhitelist.has(key)) return false;
+    if (key === "items" && hasIrnGenerated === 0) return false;
+    return true;
+  });
   if (locked && hasDisallowed) {
     return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
   }
@@ -211,11 +218,8 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
     return res.status(400).json({ message: "Reimbursement limit must be greater than 0" });
   }
 
-  const issuedInvoices = await prisma.invoice.count({
-    where: { poId: id, irnStatus: { not: "CANCELLED" } },
-  });
-  if (issuedInvoices > 0 && data.items) {
-    return res.status(409).json({ message: "PO values are immutable after first invoice" });
+  if (hasIrnGenerated > 0 && data.items) {
+    return res.status(409).json({ message: "PO values are immutable after IRN generation" });
   }
   const poTotal = calculatePoTotal(data.items || existing.items || []);
   if (data.accountId) {

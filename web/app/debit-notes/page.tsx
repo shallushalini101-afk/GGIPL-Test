@@ -75,6 +75,16 @@ export default function DebitNotesPage() {
     }
   }
 
+  function formatPoNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("PO-") ? value : `PO-${value}`;
+  }
+
+  function formatInvNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("INV-") ? value : `Inv-${value}`;
+  }
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -116,17 +126,17 @@ export default function DebitNotesPage() {
                       {highlight(note.debitNoteNumber, search)}
                     </button>
                     <div className="cell-subtle">
-                      PO: {highlight(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-", search)} (
+                      {highlight(formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"), search)} (
                       {note.referenceInvoice?.id ? (
                         <button
                           className="text-primary underline"
                           type="button"
                           onClick={() => { window.location.href = `/invoices/${note.referenceInvoice.id}`; }}
                         >
-                          {highlight(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-", search)}
+                          {highlight(formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"), search)}
                         </button>
                       ) : (
-                        highlight(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-", search)
+                        highlight(formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"), search)
                       )}
                       )
                     </div>
@@ -153,8 +163,9 @@ export default function DebitNotesPage() {
                     <IconButton
                       icon={<Eye className="h-4 w-4" />}
                       tooltip="Details"
-                      onClick={() => (window.location.href = `/debit-notes/${note.id}`)}
+                      onClick={() => (window.location.href = `/debit-notes/${note.id}/preview`)}
                       ariaLabel="Details"
+                      className="icon-button-eye"
                     />
                     <IconButton
                       icon={<Send className="h-4 w-4" />}

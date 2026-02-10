@@ -6,7 +6,7 @@ import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Send, XCircle, Trash2 } from "lucide-react";
+import { Download, Send, XCircle, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 
@@ -121,6 +121,24 @@ export default function DebitNoteDetailPage() {
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
+  function openPreview() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
+      return;
+    }
+    window.location.href = `/debit-notes/${id}/preview`;
+  }
+
+  function formatPoNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("PO-") ? value : `PO-${value}`;
+  }
+
+  function formatInvNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("INV-") ? value : `Inv-${value}`;
+  }
+
   async function onDelete() {
     if (note?.status === "CANCELLED") {
       toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
@@ -162,17 +180,17 @@ export default function DebitNoteDetailPage() {
             <div>
               <h2 className="section-title">{note.debitNoteNumber}</h2>
               <div className="text-sm text-textMuted">
-                PO: {note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"} (
+                {formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-")} (
                 {note.referenceInvoice?.id ? (
                   <button
                     className="text-primary underline"
                     type="button"
                     onClick={() => { window.location.href = `/invoices/${note.referenceInvoice.id}`; }}
                   >
-                    {note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"}
+                    {formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-")}
                   </button>
                 ) : (
-                  note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"
+                  formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-")
                 )}
                 )
               </div>
@@ -238,6 +256,14 @@ export default function DebitNoteDetailPage() {
           )}
 
           <div className="table-actions">
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              tooltip="Preview PDF"
+              onClick={openPreview}
+              disabled={note.status === "CANCELLED"}
+              ariaLabel="Preview PDF"
+              className="icon-button-eye"
+            />
             <IconButton
               icon={<Download className="h-4 w-4" />}
               tooltip={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}

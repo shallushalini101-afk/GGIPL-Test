@@ -37,6 +37,51 @@ body {
   @apply px-4 py-2 rounded-md bg-primary text-white hover:bg-black hover:text-white transition duration-150 cursor-pointer;
 }
 
+button,
+a[role="button"] {
+  @apply inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium cursor-pointer whitespace-nowrap transition duration-150;
+}
+
+button:focus-visible,
+a[role="button"]:focus-visible,
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.btn-black:focus-visible,
+.btn-ghost:focus-visible,
+.btn-success:focus-visible,
+.btn-delete:focus-visible,
+.btn-edit:focus-visible,
+.btn-save:focus-visible,
+.btn-view:focus-visible,
+.btn-warn:focus-visible {
+  @apply outline-none ring-2 ring-primary/40 ring-offset-2 ring-offset-white;
+}
+
+button:disabled,
+a[role="button"][aria-disabled="true"] {
+  @apply opacity-60 cursor-not-allowed;
+}
+
+button:not([class]),
+a[role="button"]:not([class]) {
+  @apply bg-primary text-white;
+}
+
+button:active,
+a[role="button"]:active,
+.btn:active,
+.btn-icon:active,
+.btn-black:active,
+.btn-ghost:active,
+.btn-success:active,
+.btn-delete:active,
+.btn-edit:active,
+.btn-save:active,
+.btn-view:active,
+.btn-warn:active {
+  @apply scale-[0.98];
+}
+
 .btn:disabled,
 .btn-icon:disabled,
 .auth-button:disabled,
@@ -249,11 +294,43 @@ body {
 }
 
 .table-wrap {
-  @apply rounded-md border border-border overflow-auto bg-white w-full;
+  @apply rounded-md border border-border overflow-x-auto bg-white w-full max-w-full;
+  overflow-y: visible;
+  scrollbar-gutter: stable both-edges;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
 }
 
 .table {
-  @apply w-full text-sm;
+  @apply w-full text-sm table-fixed;
+  min-width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.table-auto {
+  table-layout: auto;
+}
+
+.table-fit {
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+
+.po-table .table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 100%;
+}
+
+.po-table .table th,
+.po-table .table td {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .table thead tr {
@@ -261,11 +338,13 @@ body {
 }
 
 .table th {
-  @apply text-left font-semibold px-4 py-2 sticky top-0 bg-white;
+  @apply text-left font-semibold px-4 py-2 sticky top-0 bg-white overflow-hidden text-ellipsis whitespace-normal align-middle break-words;
+  word-break: break-word;
 }
 
 .table td {
-  @apply px-4 py-3 border-t border-border;
+  @apply px-4 py-3 border-t border-border overflow-hidden text-ellipsis whitespace-normal align-middle break-words;
+  word-break: break-word;
 }
 
 .table tbody tr {
@@ -282,6 +361,15 @@ body {
 
 .table-actions {
   @apply flex items-center gap-2;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1400px) {
+  .table-actions {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 8px;
+  }
 }
 
 .cell-title {
@@ -337,7 +425,12 @@ body {
 }
 
 .icon-button {
-  @apply inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-textMuted hover:text-primary hover:border-primary/60 hover:bg-[color:var(--primary-soft)] transition duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30;
+  @apply inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-textMuted hover:text-primary hover:border-primary/60 hover:bg-[color:var(--primary-soft)] transition duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30;
+}
+
+.icon-button svg {
+  width: 18px;
+  height: 18px;
 }
 
 .table-actions .icon-button {
@@ -348,13 +441,31 @@ body {
   @apply text-red-700 bg-red-100 hover:bg-red-200;
 }
 
+.icon-button[aria-label*="Delete"] {
+  @apply text-red-700 bg-red-100 border-transparent hover:bg-red-200;
+}
+
 .table-actions .icon-button[aria-label*="Edit"] {
   @apply text-amber-900 bg-amber-100 hover:bg-amber-200;
+}
+
+.icon-button[aria-label*="Edit"] {
+  @apply text-amber-900 bg-amber-100 border-transparent hover:bg-amber-200;
 }
 
 .table-actions .icon-button[aria-label*="Details"],
 .table-actions .icon-button[aria-label*="View"] {
   @apply text-sky-900 bg-sky-100 hover:bg-sky-200;
+}
+
+.icon-button[aria-label*="Details"],
+.icon-button[aria-label*="View"] {
+  @apply text-sky-900 bg-sky-100 border-transparent hover:bg-sky-200;
+}
+
+.icon-button.icon-button-eye,
+.table-actions .icon-button.icon-button-eye {
+  @apply text-sky-700 bg-sky-100 border-transparent hover:bg-sky-200 hover:text-sky-900 hover:border-transparent;
 }
 
 .table-actions .icon-button[aria-label*="Generate IRN"],
@@ -376,11 +487,11 @@ body {
 }
 
 .table-actions .icon-button[aria-label*="History"] {
-  @apply text-cyan-900 bg-cyan-100 hover:bg-cyan-200;
+  @apply text-orange-900 bg-orange-100 hover:bg-orange-200;
 }
 
 .table-actions .icon-button[aria-label*="Financials"] {
-  @apply text-rose-900 bg-rose-100 hover:bg-rose-200;
+  @apply text-indigo-900 bg-indigo-100 hover:bg-indigo-200;
 }
 
 .table-actions .icon-button[aria-label*="Download"] {
@@ -389,6 +500,41 @@ body {
 
 .icon-button[aria-label*="Download"] {
   @apply text-white border-gray-900 bg-gray-900 hover:bg-black hover:text-white hover:border-black;
+}
+.icon-button--danger {
+  @apply text-red-700 bg-red-100 border-transparent hover:bg-red-200;
+}
+
+.icon-button--edit {
+  @apply text-amber-900 bg-amber-100 border-transparent hover:bg-amber-200;
+}
+
+.icon-button--view {
+  @apply text-sky-700 bg-sky-100 border-transparent hover:bg-sky-200 hover:text-sky-900;
+}
+
+.icon-button--download {
+  @apply text-white bg-gray-900 border-transparent hover:bg-black;
+}
+
+.icon-button--success {
+  @apply text-emerald-900 bg-emerald-100 border-transparent hover:bg-emerald-200;
+}
+
+.icon-button--warn {
+  @apply text-orange-900 bg-orange-100 border-transparent hover:bg-orange-200;
+}
+
+.icon-button--info {
+  @apply text-indigo-900 bg-indigo-100 border-transparent hover:bg-indigo-200;
+}
+
+.icon-button--primary {
+  @apply text-indigo-900 bg-indigo-100 border-transparent hover:bg-indigo-200;
+}
+
+.icon-button--neutral {
+  @apply text-gray-700 bg-gray-100 border-transparent hover:bg-gray-200;
 }
 .icon-button[aria-label*="Cancel IRN"] {
   @apply text-red-700 border-red-200 hover:bg-red-50 hover:text-red-800 hover:border-red-300;
@@ -407,6 +553,10 @@ body {
 }
 
 .form-section-title {
+  @apply col-span-2 text-sm uppercase tracking-wide text-textMuted border border-border bg-[color:var(--accent)] px-3 py-2 rounded-md font-semibold;
+}
+
+.form-section-title-muted {
   @apply col-span-2 text-sm uppercase tracking-wide text-textMuted border-b border-border pb-2 font-semibold;
 }
 
@@ -482,18 +632,19 @@ body {
   @apply relative inline-flex;
 }
 
+.tooltip-portal {
+  overflow: visible;
+}
+
+.table-wrap,
+.table {
+  overflow: visible;
+}
+
 .tooltip-wrap[aria-disabled="true"] {
   @apply cursor-not-allowed;
 }
 
 .tooltip-bubble {
-  @apply pointer-events-none absolute left-1/2 -translate-x-1/2 -top-2 z-50 rounded-md bg-gray-900 px-2.5 py-1 text-xs text-white opacity-0 transition duration-150;
-  transform: translate(-50%, -8px);
-  white-space: nowrap;
-}
-
-.tooltip-wrap:hover .tooltip-bubble,
-.tooltip-wrap:focus-within .tooltip-bubble {
-  opacity: 1;
-  transform: translate(-50%, -12px);
+  display: none;
 }

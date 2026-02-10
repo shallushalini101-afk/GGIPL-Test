@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Save, Send, XCircle } from "lucide-react";
+import { Download, Save, Send, XCircle, Eye, Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { TravelItemsTable } from "../components/TravelItemsTable";
@@ -161,8 +161,16 @@ export default function InvoiceDetailPage() {
 
   function openPdf() {
     const token = getToken();
-    const url = `${API_BASE_URL}/invoices/${id}/regenerate-pdf`;
+    const url = `${API_BASE_URL}/invoices/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  function openPreview() {
+    if (invoice.status === "CANCELLED") {
+      toast.push("Cancelled invoices cannot be previewed", "error");
+      return;
+    }
+    window.location.href = `/invoices/${id}/preview`;
   }
 
   async function onCancel() {
@@ -425,9 +433,13 @@ export default function InvoiceDetailPage() {
                         </td>
                         <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
                         <td>
-                        <button className="btn-ghost" type="button" onClick={() => removeItem(idx)} disabled={!isEditable}>
-                          Delete
-                        </button>
+                        <IconButton
+                          icon={<Trash2 className="h-4 w-4" />}
+                          tooltip="Delete"
+                          onClick={() => removeItem(idx)}
+                          disabled={!isEditable}
+                          ariaLabel="Delete"
+                        />
                         </td>
                       </tr>
                     ))}
@@ -435,7 +447,15 @@ export default function InvoiceDetailPage() {
                 </table>
               </div>
               <div className="mt-2">
-                <button className="btn" type="button" onClick={addItem} disabled={!isEditable}>Add Item</button>
+                <div className="table-actions">
+                  <IconButton
+                    icon={<Plus className="h-4 w-4" />}
+                    tooltip="Add Item"
+                    onClick={addItem}
+                    disabled={!isEditable}
+                    ariaLabel="Add Item"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -465,6 +485,14 @@ export default function InvoiceDetailPage() {
           )}
 
           <div className="table-actions">
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              tooltip="Preview PDF"
+              onClick={openPreview}
+              disabled={invoice.status === "CANCELLED"}
+              ariaLabel="Preview PDF"
+              className="icon-button-eye"
+            />
             <IconButton
               icon={<Download className="h-4 w-4" />}
               tooltip={invoice.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}

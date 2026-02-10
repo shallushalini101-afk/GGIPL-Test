@@ -139,7 +139,7 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.text(`P.O. Date : ${poDate}`, mid, y + 70 - 12);
   y += infoBoxHeight;
 
-  const buyerBoxHeight = 96;
+  const buyerBoxHeight = 112;
   doc.rect(left, y, pageWidth / 2, buyerBoxHeight).stroke();
   doc.rect(left + pageWidth / 2, y, pageWidth / 2, buyerBoxHeight).stroke();
   doc.fontSize(9).font("Helvetica-Bold").text("Details of Buyer (Bill To)", left + 8, y + 6);
@@ -147,16 +147,16 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.font("Helvetica")
     .text(`Name : ${buyerName}`, left + 8, y + 22)
     .text(`Address : ${buyerAddressFull}`, left + 8, y + 38, { width: pageWidth / 2 - 16 })
-    .text(`State : ${buyerState}`, left + 8, y + 70)
-    .text(`State Code : ${buyerStateCode}`, left + 140, y + 70)
-    .text(`GSTIN No : ${buyerGstin}`, left + 8, y + 84);
+    .text(`State : ${buyerState}`, left + 8, y + 68)
+    .text(`State Code : ${buyerStateCode}`, left + 8, y + 82)
+    .text(`GSTIN No : ${buyerGstin}`, left + 8, y + 96);
 
   doc.font("Helvetica")
     .text(`Name : ${buyerName}`, left + pageWidth / 2 + 8, y + 22)
     .text(`Address : ${buyerAddressFull}`, left + pageWidth / 2 + 8, y + 38, { width: pageWidth / 2 - 16 })
-    .text(`State : ${buyerState}`, left + pageWidth / 2 + 8, y + 70)
-    .text(`State Code : ${buyerStateCode}`, left + pageWidth / 2 + 140, y + 70)
-    .text(`GSTIN No : ${buyerGstin}`, left + pageWidth / 2 + 8, y + 84);
+    .text(`State : ${buyerState}`, left + pageWidth / 2 + 8, y + 68)
+    .text(`State Code : ${buyerStateCode}`, left + pageWidth / 2 + 8, y + 82)
+    .text(`GSTIN No : ${buyerGstin}`, left + pageWidth / 2 + 8, y + 96);
   y += buyerBoxHeight + 10;
 
   const tableTop = y;

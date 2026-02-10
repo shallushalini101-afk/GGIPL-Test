@@ -6,7 +6,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { useParams } from "next/navigation";
-import { Download, Send, XCircle, Trash2 } from "lucide-react";
+import { Download, Send, XCircle, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 
@@ -43,7 +43,6 @@ export default function CreditNoteDetailPage() {
       poNumber: data.poNumber,
       poDate: data.poDate?.slice(0, 10),
       creditNoteDate: data.creditNoteDate?.slice(0, 10),
-      reason: data.reason,
       baseAmount: taxableAmount,
       gstType,
       gstRate,
@@ -120,6 +119,24 @@ export default function CreditNoteDetailPage() {
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
+  function openPreview() {
+    if (note?.status === "CANCELLED") {
+      toast.push("This credit note is cancelled and cannot be modified", "error");
+      return;
+    }
+    window.location.href = `/credit-notes/${id}/preview`;
+  }
+
+  function formatPoNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("PO-") ? value : `PO-${value}`;
+  }
+
+  function formatInvNumber(value: string | null | undefined) {
+    if (!value) return "-";
+    return value.toUpperCase().startsWith("INV-") ? value : `Inv-${value}`;
+  }
+
   async function onDelete() {
     if (note?.status !== "DRAFT") {
       toast.push("Cannot delete after IRN submission", "error");
@@ -172,17 +189,17 @@ export default function CreditNoteDetailPage() {
             <div>
               <h2 className="section-title">{note.creditNoteNumber}</h2>
               <div className="text-sm text-textMuted">
-                PO: {note.poNumber || "-"} (
+                {formatPoNumber(note.poNumber || "-")} (
                 {invoice?.id ? (
                   <button
                     className="text-primary underline"
                     type="button"
                     onClick={() => { window.location.href = `/invoices/${invoice.id}`; }}
                   >
-                    {invoice?.invoiceNumber || note.invoiceNumber || "-"}
+                    {formatInvNumber(invoice?.invoiceNumber || note.invoiceNumber || "-")}
                   </button>
                 ) : (
-                  invoice?.invoiceNumber || note.invoiceNumber || "-"
+                  formatInvNumber(invoice?.invoiceNumber || note.invoiceNumber || "-")
                 )}
                 )
               </div>
@@ -285,12 +302,15 @@ export default function CreditNoteDetailPage() {
             </div>
           )}
 
-          <div>
-            <div className="text-sm text-textMuted">Reason</div>
-            <div className="text-base">{note.reason}</div>
-          </div>
-
           <div className="table-actions">
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              tooltip="Preview PDF"
+              onClick={openPreview}
+              disabled={isCancelled}
+              ariaLabel="Preview PDF"
+              className="icon-button-eye"
+            />
             <IconButton
               icon={<Download className="h-4 w-4" />}
               tooltip={isCancelled ? "Cancelled notes cannot be downloaded" : "Download PDF"}
@@ -341,11 +361,6 @@ export default function CreditNoteDetailPage() {
                 <label className="text-sm text-textMuted">Credit Note Date</label>
                 <input className="input mt-2" type="date" value={form.creditNoteDate || ""} onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })} />
                 {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Reason</label>
-                <input className="input mt-2" value={form.reason || ""} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-                {fieldErrors.reason && <div className="form-error mt-1">{fieldErrors.reason}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">PO Number</label>

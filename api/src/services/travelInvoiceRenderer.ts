@@ -58,7 +58,7 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
     .text(`Commissionerate : ${dto.company.gstCommissionerate}`, mid, y + 72, { width: pageWidth / 2 - 16 });
   y += infoHeight + 10;
 
-  const buyerHeight = 96;
+  const buyerHeight = 112;
   doc.rect(left, y, pageWidth / 2, buyerHeight).stroke();
   doc.rect(left + pageWidth / 2, y, pageWidth / 2, buyerHeight).stroke();
   doc.fontSize(9).font("Helvetica-Bold").text("Details of Buyer (Bill To)", left + 8, y + 6);
@@ -66,14 +66,16 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   doc.font("Helvetica")
     .text(`Name : ${dto.account.companyName}`, left + 8, y + 22)
     .text(`Address : ${dto.account.address}`, left + 8, y + 38, { width: pageWidth / 2 - 16 })
-    .text(`State : ${dto.account.state}    State Code : ${dto.account.stateCode}`, left + 8, y + 68)
-    .text(`GSTIN No : ${dto.account.gstNumber}`, left + 8, y + 82);
+    .text(`State : ${dto.account.state}`, left + 8, y + 68)
+    .text(`State Code : ${dto.account.stateCode}`, left + 8, y + 82)
+    .text(`GSTIN No : ${dto.account.gstNumber}`, left + 8, y + 96);
 
   doc.font("Helvetica")
     .text(`Name : ${dto.account.companyName}`, left + pageWidth / 2 + 8, y + 22)
     .text(`Address : ${dto.account.address}`, left + pageWidth / 2 + 8, y + 38, { width: pageWidth / 2 - 16 })
-    .text(`State : ${dto.account.state}    State Code : ${dto.account.stateCode}`, left + pageWidth / 2 + 8, y + 68)
-    .text(`GSTIN No : ${dto.account.gstNumber}`, left + pageWidth / 2 + 8, y + 82);
+    .text(`State : ${dto.account.state}`, left + pageWidth / 2 + 8, y + 68)
+    .text(`State Code : ${dto.account.stateCode}`, left + pageWidth / 2 + 8, y + 82)
+    .text(`GSTIN No : ${dto.account.gstNumber}`, left + pageWidth / 2 + 8, y + 96);
   y += buyerHeight + 10;
 
   // Main service table (summary)

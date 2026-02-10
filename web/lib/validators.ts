@@ -75,9 +75,9 @@ export const userSchema = z.object({
 });
 
 export const employeeSchema = z.object({
-  employeeCode: z.string().min(1),
+  employeeCode: z.string().optional().or(z.literal("")),
   name: nameField,
-  department: safeTextField(100),
+  department: safeTextField(100).optional().or(z.literal("")),
   contact: phoneField,
   address: safeTextField(500),
   email: emailField,
@@ -85,12 +85,13 @@ export const employeeSchema = z.object({
   ifscCode: ifscField,
   accountNumber: bankAccountField,
   branchName: nameField,
-  dateOfBirth: z.string().min(1),
+  dateOfBirth: z.string().optional().or(z.literal("")),
   aadharNumber: aadhaarField,
   panNumber: panField,
   pfAccountNumber: z.string().optional().or(z.literal("")),
   uanNumber: z.string().length(12),
   esiNumber: z.string().optional().or(z.literal("")),
+  isActive: z.boolean().optional(),
 });
 
 const INDIA_STATES = [

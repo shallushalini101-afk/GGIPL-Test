@@ -9,6 +9,8 @@ export type DebitNotePrintDTO = {
   igst: number;
   total: number;
   referenceInvoiceNumber: string;
+  referenceInvoiceDate: string;
+  employeeName: string;
   referenceInvoiceIrn?: string;
   poNumber: string;
   poDate: string;
@@ -56,7 +58,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
   const note = await prisma.debitNote.findUnique({
     where: { id: debitNoteId },
     include: {
-      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true, purchaseOrder: true } },
+      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true, purchaseOrder: true, employee: true } },
     },
   });
   if (!note) throw new Error("Debit note not found");
@@ -81,6 +83,10 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
     igst: Number(note.igst || 0),
     total: Number(total.toFixed(2)),
     referenceInvoiceNumber: referenceInvoice.invoiceNumber,
+    referenceInvoiceDate: referenceInvoice.invoiceDate
+      ? referenceInvoice.invoiceDate.toISOString().slice(0, 10)
+      : "-",
+    employeeName: referenceInvoice.employee?.name || "-",
     referenceInvoiceIrn: note.referenceInvoiceIrn || referenceInvoice.irnRecord?.irnNumber,
     poNumber: referenceInvoice.purchaseOrder?.poNumber || "-",
     poDate: referenceInvoice.purchaseOrder?.poDate
