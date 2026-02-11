@@ -455,21 +455,7 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
 }
 
 export async function approvePurchaseOrderHandler(req: Request, res: Response) {
-  const { id } = req.params;
-  try {
-    const po = await approvePurchaseOrder(id);
-    await logAudit({
-      entityType: "PurchaseOrder",
-      entityId: po.id,
-      action: AuditAction.UPDATE,
-      userId: req.user!.id,
-      after: po,
-    });
-    return res.json(po);
-  } catch (err: any) {
-    const status = err?.status || 400;
-    return res.status(status).json({ message: err.message || "Failed to approve PO" });
-  }
+  return res.status(400).json({ message: "Approval is no longer required" });
 }
 
 export async function deletePurchaseOrder(req: Request, res: Response) {
@@ -601,7 +587,7 @@ export async function getPurchaseOrderAmendments(req: Request, res: Response) {
       parentPoId: entry.parentPoId ?? null,
       items: (entry.items || []).map((i) => ({
         serviceName: i.service?.name || i.description || "Service",
-        billingType: i.billingType || entry.billingType || null,
+        billingType: entry.billingType || null,
         quantity: i.quantity,
         unitPrice: i.unitPrice,
         total: i.total,

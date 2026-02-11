@@ -63,7 +63,7 @@ export async function updateDebitNoteWithGuard(id: string, data: any) {
     throw new Error("This document has been cancelled and is legally immutable.");
   }
 
-  const submitted = existing.status === "ISSUED" || existing.status === "CANCELLED" || Boolean(existing.immutableAt);
+  const submitted = existing.status === "ISSUED" || Boolean(existing.immutableAt);
   const metadataWhitelist = new Set(["debitNoteNumber"]);
   if (submitted) {
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));

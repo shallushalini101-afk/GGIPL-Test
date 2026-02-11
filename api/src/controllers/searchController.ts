@@ -11,10 +11,10 @@ export async function globalSearch(req: Request, res: Response) {
     const results = await prisma.purchaseOrder.findMany({
       where: {
         ...(status ? { status } : {}),
-        ...(employeeId ? { employeeId } : {}),
+        ...(employeeId ? { employees: { some: { employeeId } } } : {}),
         ...(dateFrom || dateTo ? { poDate: rangeFilter } : {}),
       },
-      include: { employee: true, items: true },
+      include: { employees: { include: { employee: true } }, items: true },
     });
     return res.json(results);
   }

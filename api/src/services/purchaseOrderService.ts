@@ -154,29 +154,7 @@ export async function createTravelPOAmendment(params: {
 }
 
 export async function approvePurchaseOrder(poId: string) {
-  return prisma.$transaction(async (tx) => {
-    const po = await tx.purchaseOrder.findUnique({ where: { id: poId } });
-    if (!po) {
-      const err: any = new Error("PO not found");
-      err.status = 404;
-      throw err;
-    }
-    const err: any = new Error("Approval is no longer required");
-    err.status = 400;
-    throw err;
-
-    const updated = await tx.purchaseOrder.update({
-      where: { id: poId },
-      data: {
-        status: po.status,
-      },
-      include: { items: { include: { service: true } }, account: true, employees: { include: { employee: true } } },
-    });
-
-    if (updated.serviceType === "TRAVEL") {
-      await createTravelRecordsFromPO(updated.id, tx);
-    }
-
-    return updated;
-  });
+  const err: any = new Error("Approval is no longer required");
+  err.status = 400;
+  throw err;
 }

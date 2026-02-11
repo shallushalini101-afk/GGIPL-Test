@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
@@ -22,7 +22,7 @@ function hasNonTravelItems(po: any) {
   return items.some((item: any) => !isTravelItem(item));
 }
 
-export default function CreateInvoicePage() {
+function CreateInvoicePage() {
   const [pos, setPos] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
@@ -648,5 +648,13 @@ export default function CreateInvoicePage() {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+export default function CreateInvoicePageWrapper() {
+  return (
+    <Suspense fallback={<div className="section-card">Loading...</div>}>
+      <CreateInvoicePage />
+    </Suspense>
   );
 }

@@ -162,15 +162,14 @@ export default function EmployeeDetailPage() {
                       <tr key={po.id}>
                         <td className="text-red-700 font-semibold">{po.poNumber}</td>
                         <td>{po.account?.companyName || "-"}</td>
-                        <td>{(po.validFrom?.slice(0, 10) || "-")} -> {(po.validTo?.slice(0, 10) || "-")}</td>
+                        <td>{(po.validFrom?.slice(0, 10) || "-")} &rarr; {(po.validTo?.slice(0, 10) || "-")}</td>
                         <td>
-                          <span className={`badge ${
-                            po.projectStatus === "CANCELLED"
+                          <span className={`badge ${po.projectStatus === "CANCELLED"
                               ? "badge-danger"
                               : po.projectStatus === "COMPLETED"
-                              ? "badge-muted"
-                              : "badge-success"
-                          }`}>{po.projectStatus || "ACTIVE"}</span>
+                                ? "badge-muted"
+                                : "badge-success"
+                            }`}>{po.projectStatus || "ACTIVE"}</span>
                         </td>
                         <td className="text-right">
                           <div className="table-actions justify-end">

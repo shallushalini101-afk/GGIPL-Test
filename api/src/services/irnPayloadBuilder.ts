@@ -42,9 +42,8 @@ export function buildIrnPayload(
       cgstRate: any;
       sgstRate: any;
       igstRate: any;
-    amount: any;
-    igstRate?: any;
-  }>;
+      amount: any;
+    }>;
     employee?: { name: string; address?: string; contact: string };
   }
 ): IrnPayloadDTO {

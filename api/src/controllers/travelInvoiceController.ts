@@ -52,7 +52,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
   if (po.projectStatus === "CANCELLED") {
     return res.status(400).json({ message: "Project is cancelled. Action blocked." });
   }
-  const isLegacySuperseded = po.status === "SUPERSEDED";
+  const isLegacySuperseded = (po.status as string) === "SUPERSEDED";
   if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && !po.supersededByPoId && !isLegacySuperseded) {
     return res.status(400).json({ message: "Travel invoices can only be created for active or superseded POs" });
   }

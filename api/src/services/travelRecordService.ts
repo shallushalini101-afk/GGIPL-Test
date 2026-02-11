@@ -2,7 +2,7 @@ import { prisma } from "../config/prisma";
 import type { Prisma } from "@prisma/client";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
 
-export function calculatePoTotal(items: Array<{ total: any }>) {
+export function calculatePoTotal(items: Array<{ total?: any }>) {
   return items.reduce((sum, item) => sum + Number(item.total || 0), 0);
 }
 

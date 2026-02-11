@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import type { Prisma } from "@prisma/client";
 import { InvoiceStatus, TaxCalculationMode } from "@prisma/client";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES } from "../utils/gstCalculator";
 
@@ -381,7 +382,7 @@ async function assertTravelInvoiceEditable(invoiceId: string) {
   return invoice;
 }
 
-async function recalcTravelTotals(tx: typeof prisma, invoiceId: string) {
+async function recalcTravelTotals(tx: Prisma.TransactionClient, invoiceId: string) {
   const invoice = await tx.invoice.findUnique({
     where: { id: invoiceId },
     include: { purchaseOrder: true },

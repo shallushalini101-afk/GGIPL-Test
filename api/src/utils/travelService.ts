@@ -1,6 +1,7 @@
 type TravelItem = {
   description?: string | null;
   service?: { name?: string | null } | null;
+  total?: any;
 };
 
 export function isTravelItem(item: TravelItem) {

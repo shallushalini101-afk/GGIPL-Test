@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
+import jwt, { SignOptions } from "jsonwebtoken";
 import { prisma } from "../config/prisma";
 import { env } from "../config/env";
 import { logAudit } from "../utils/audit";
@@ -17,9 +17,8 @@ export async function login(req: Request, res: Response) {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
-  const token = jwt.sign({ id: user.id, role: user.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN,
-  });
+  const expiresIn = env.JWT_EXPIRES_IN as SignOptions["expiresIn"];
+  const token = jwt.sign({ id: user.id, role: user.role }, env.JWT_SECRET, { expiresIn });
 
   await logAudit({
     entityType: "Auth",
@@ -51,9 +50,8 @@ export async function register(req: Request, res: Response) {
     },
   });
 
-  const token = jwt.sign({ id: user.id, role: user.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN,
-  });
+  const expiresIn = env.JWT_EXPIRES_IN as SignOptions["expiresIn"];
+  const token = jwt.sign({ id: user.id, role: user.role }, env.JWT_SECRET, { expiresIn });
 
   res.cookie("token", token, { httpOnly: true, sameSite: "lax" });
   return res.status(201).json({ token, user: { id: user.id, name: user.name, role: user.role } });
