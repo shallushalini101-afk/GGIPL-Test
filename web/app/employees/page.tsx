@@ -59,18 +59,7 @@ export default function EmployeesPage() {
           </div>
           <DataTable
             columns={[
-              {
-                key: "code",
-                header: (
-                  <span className="inline-flex items-center gap-2">
-                    <IdCard className="h-4 w-4" />
-                    Code
-                  </span>
-                ),
-                render: (e) => highlight(e.employeeCode, search),
-              },
               { key: "name", header: "Name", render: (e) => highlight(e.name, search) },
-              { key: "department", header: "Department", render: (e) => highlight(e.department, search) },
               { key: "contact", header: "Contact", render: (e) => highlight(e.contact, search) },
               { key: "status", header: "Status", render: (e) => (e.isActive ? "Active" : "Inactive") },
               {
@@ -104,7 +93,7 @@ export default function EmployeesPage() {
             data={employees.filter((e) => {
               const q = search.trim().toLowerCase();
               if (!q) return true;
-              return [e.employeeCode || "", e.name || "", e.department || "", e.contact || ""].some((v: string) =>
+              return [e.name || "", e.contact || ""].some((v: string) =>
                 v.toLowerCase().includes(q)
               );
             })}

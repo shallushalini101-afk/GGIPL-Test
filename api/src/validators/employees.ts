@@ -13,9 +13,7 @@ import {
 const UAN_REGEX = /^[0-9]{12}$/;
 
 export const employeeSchema = z.object({
-  employeeCode: z.string().min(1),
   name: nameField,
-  department: safeTextField(100),
   contact: phoneField,
   address: safeTextField(500),
   email: emailField,
@@ -23,7 +21,6 @@ export const employeeSchema = z.object({
   ifscCode: ifscField,
   accountNumber: bankAccountField,
   branchName: nameField,
-  dateOfBirth: z.string().min(1),
   aadharNumber: aadhaarField,
   panNumber: panField,
   pfAccountNumber: z.string().min(1).optional().or(z.literal("")),

@@ -149,7 +149,9 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   y += 16;
 
   const expHeaders = ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"];
-  const expWidths = [110, 200, 80, 90, 90];
+  const expBaseWidths = [110, 210, 80, 80, 90];
+  const expTotal = expBaseWidths.reduce((sum, w) => sum + w, 0);
+  const expWidths = expBaseWidths.map((w) => (w / expTotal) * pageWidth);
   x = left;
   doc.rect(left, y, pageWidth, rowH).stroke();
   doc.fontSize(8).font("Helvetica-Bold");
@@ -162,7 +164,6 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   doc.font("Helvetica").fontSize(8);
   dto.items.forEach((it) => {
     x = left;
-    doc.rect(left, y, pageWidth, rowH).stroke();
     const rowVals = [
       `${it.fromDate} - ${it.toDate}`,
       it.description,
@@ -170,13 +171,19 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
       it.receiptNumber,
       rupee(it.amount),
     ];
+    const rowHeight =
+      Math.max(
+        ...rowVals.map((val, i) => doc.heightOfString(String(val ?? ""), { width: expWidths[i] - 4 }))
+      ) + 10;
+    doc.rect(left, y, pageWidth, rowHeight).stroke();
     rowVals.forEach((val, i) => {
-      doc.text(val, x + 2, y + 6, { width: expWidths[i] - 4, align: i === 1 ? "left" : "center" });
+      doc.text(String(val ?? ""), x + 2, y + 5, { width: expWidths[i] - 4, align: i === 1 ? "left" : "center" });
       x += expWidths[i];
     });
-    y += rowH;
+    y += rowHeight;
   });
-  doc.rect(left, y, pageWidth, rowH).stroke();
+  const totalRowHeight = rowH;
+  doc.rect(left, y, pageWidth, totalRowHeight).stroke();
   doc.font("Helvetica-Bold").text("Total Expenses", left + pageWidth - 180, y + 6, { width: 120, align: "right" });
   doc.text(rupee(dto.subtotal), left + pageWidth - 60, y + 6, { width: 50, align: "right" });
 

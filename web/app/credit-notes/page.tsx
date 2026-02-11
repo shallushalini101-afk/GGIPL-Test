@@ -140,7 +140,17 @@ export default function CreditNotesPage() {
                       {highlight(note.creditNoteNumber, search)}
                     </button>
                     <div className="cell-subtle">
-                      {formatPoNumber(note.poNumber || "-")} (
+                      {note.invoice?.purchaseOrder?.id ? (
+                        <button
+                          className="text-primary underline"
+                          type="button"
+                          onClick={() => { window.location.href = `/purchase-orders/${note.invoice.purchaseOrder.id}`; }}
+                        >
+                          {formatPoNumber(note.poNumber || "-")}
+                        </button>
+                      ) : (
+                        formatPoNumber(note.poNumber || "-")
+                      )} (
                       {note.invoiceId ? (
                         <button
                           className="text-primary underline"

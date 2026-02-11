@@ -146,6 +146,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                     <input
                       className="input"
                       type="date"
+                      placeholder="e.g., 2026-02-11"
                       value={draft.fromDate || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, fromDate: e.target.value } })}
@@ -155,6 +156,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                     <input
                       className="input"
                       type="date"
+                      placeholder="e.g., 2026-02-12"
                       value={draft.toDate || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, toDate: e.target.value } })}
@@ -163,6 +165,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   <td>
                     <input
                       className="input"
+                      placeholder="e.g., Flight"
                       value={draft.mode || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, mode: e.target.value } })}
@@ -171,6 +174,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   <td>
                     <input
                       className="input"
+                      placeholder="e.g., RCPT-123"
                       value={draft.receiptNo || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, receiptNo: e.target.value } })}
@@ -179,6 +183,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   <td>
                     <input
                       className="input"
+                      placeholder="e.g., Travel"
                       value={draft.category || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, category: e.target.value } })}
@@ -187,6 +192,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   <td>
                     <input
                       className="input"
+                      placeholder="e.g., Airport transfer"
                       value={draft.description || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, description: e.target.value } })}
@@ -196,6 +202,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                     <input
                       className="input"
                       type="number"
+                      placeholder="e.g., 2500"
                       value={draft.amount ?? 0}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, amount: Number(e.target.value || 0) } })}
@@ -225,25 +232,25 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
             {canEdit && (
               <tr>
                 <td>
-                  <input className="input" type="date" value={newItem.fromDate} onChange={(e) => setNewItem({ ...newItem, fromDate: e.target.value })} />
+                  <input className="input" type="date" placeholder="e.g., 2026-02-11" value={newItem.fromDate} onChange={(e) => setNewItem({ ...newItem, fromDate: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" type="date" value={newItem.toDate} onChange={(e) => setNewItem({ ...newItem, toDate: e.target.value })} />
+                  <input className="input" type="date" placeholder="e.g., 2026-02-12" value={newItem.toDate} onChange={(e) => setNewItem({ ...newItem, toDate: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" value={newItem.mode} onChange={(e) => setNewItem({ ...newItem, mode: e.target.value })} />
+                  <input className="input" placeholder="e.g., Flight" value={newItem.mode} onChange={(e) => setNewItem({ ...newItem, mode: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" value={newItem.receiptNo} onChange={(e) => setNewItem({ ...newItem, receiptNo: e.target.value })} />
+                  <input className="input" placeholder="e.g., RCPT-123" value={newItem.receiptNo} onChange={(e) => setNewItem({ ...newItem, receiptNo: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
+                  <input className="input" placeholder="e.g., Travel" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
+                  <input className="input" placeholder="e.g., Airport transfer" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
                 </td>
                 <td className="amount-cell">
-                  <input className="input" type="number" value={newItem.amount} onChange={(e) => setNewItem({ ...newItem, amount: Number(e.target.value || 0) })} />
+                  <input className="input" type="number" placeholder="e.g., 2500" value={newItem.amount} onChange={(e) => setNewItem({ ...newItem, amount: Number(e.target.value || 0) })} />
                 </td>
                 <td>
                   <button className="btn" type="button" onClick={addItem} disabled={adding}>

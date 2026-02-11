@@ -364,6 +364,7 @@ export default function CreateInvoicePage() {
               <label className="text-sm text-textMuted">Invoice Number</label>
               <input
                 className="input mt-2"
+                placeholder="e.g., INV-2026-001"
                 value={form.invoiceNumber || ""}
                 onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })}
               />
@@ -374,7 +375,7 @@ export default function CreateInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
-              <input className="input mt-2" type="date" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
               {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
             </div>
             <div>
@@ -438,6 +439,7 @@ export default function CreateInvoicePage() {
                         <td>
                           <input
                             className="input"
+                            placeholder="e.g., Consulting services"
                             value={i.description || ""}
                             readOnly={Boolean(i.fromPo)}
                             onChange={(e) => updateItem(idx, { description: e.target.value })}
@@ -446,6 +448,7 @@ export default function CreateInvoicePage() {
                         <td>
                           <input
                             className="input"
+                            placeholder="e.g., 998313"
                             value={i.hsnSac || ""}
                             readOnly={Boolean(i.fromPo)}
                             onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
@@ -455,6 +458,7 @@ export default function CreateInvoicePage() {
                           <input
                             className="input"
                             type="number"
+                            placeholder="e.g., 2"
                             value={i.quantity || 0}
                             onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
                           />
@@ -462,6 +466,7 @@ export default function CreateInvoicePage() {
                         <td>
                           <input
                             className="input"
+                            placeholder="e.g., NOS"
                             value={i.unit || "NOS"}
                             readOnly={Boolean(i.fromPo)}
                             onChange={(e) => updateItem(idx, { unit: e.target.value })}
@@ -471,6 +476,7 @@ export default function CreateInvoicePage() {
                           <input
                             className="input"
                             type="number"
+                            placeholder="e.g., 5000"
                             value={i.rate || 0}
                             onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
                           />
@@ -588,6 +594,7 @@ export default function CreateInvoicePage() {
                         <input
                           className="input w-40"
                           type="number"
+                          placeholder="e.g., 10000"
                           min={0}
                           max={remainingTaxable}
                           value={selection.applyTaxable}

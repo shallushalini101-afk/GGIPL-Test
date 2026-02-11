@@ -54,7 +54,7 @@ export default function RegisterPage() {
         <input
           id="name"
           className="auth-input auth-input--warn"
-          placeholder="Name"
+          placeholder="e.g., Priya Sharma"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -63,7 +63,7 @@ export default function RegisterPage() {
         <input
           id="email"
           className="auth-input"
-          placeholder="Email"
+          placeholder="e.g., priya@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -72,7 +72,7 @@ export default function RegisterPage() {
         <input
           id="password"
           className="auth-input"
-          placeholder="Password"
+          placeholder="e.g., at least 6 characters"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -82,7 +82,7 @@ export default function RegisterPage() {
         <input
           id="confirmPassword"
           className="auth-input"
-          placeholder="Confirm Password"
+          placeholder="e.g., repeat password"
           type="password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}

@@ -127,9 +127,7 @@ model CompanySettings {
 
 model Employee {
   id           String   @id @default(uuid())
-  employeeCode String   @unique
   name         String
-  department   String
   contact      String
   address      String?
   email        String?
@@ -137,7 +135,6 @@ model Employee {
   ifscCode     String?
   accountNumber String?
   branchName   String?
-  dateOfBirth  DateTime?
   aadharNumber String?
   panNumber    String?
   pfAccountNumber String?

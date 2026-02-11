@@ -284,6 +284,7 @@ export default function InvoiceDetailPage() {
               <label className="text-sm text-textMuted">Invoice Number</label>
               <input
                 className="input mt-2"
+                placeholder="e.g., INV-2026-001"
                 value={form.invoiceNumber || ""}
                 disabled={!isEditable}
                 onChange={(e) => {
@@ -297,6 +298,7 @@ export default function InvoiceDetailPage() {
               <input
                 className="input mt-2"
                 type="date"
+                placeholder="e.g., 2026-02-11"
                 value={form.invoiceDate || ""}
                 disabled={!isEditable}
                 onChange={(e) => {
@@ -392,6 +394,7 @@ export default function InvoiceDetailPage() {
                         <td>
                         <input
                           className="input"
+                          placeholder="e.g., Consulting services"
                           value={i.description || ""}
                           disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { description: e.target.value })}
@@ -400,6 +403,7 @@ export default function InvoiceDetailPage() {
                         <td>
                         <input
                           className="input"
+                          placeholder="e.g., 998313"
                           value={i.hsnSac || ""}
                           disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
@@ -409,6 +413,7 @@ export default function InvoiceDetailPage() {
                         <input
                           className="input"
                           type="number"
+                          placeholder="e.g., 2"
                           value={i.quantity || 0}
                           disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
@@ -417,6 +422,7 @@ export default function InvoiceDetailPage() {
                         <td>
                         <input
                           className="input"
+                          placeholder="e.g., NOS"
                           value={i.unit || "NOS"}
                           disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { unit: e.target.value })}
@@ -426,6 +432,7 @@ export default function InvoiceDetailPage() {
                         <input
                           className="input"
                           type="number"
+                          placeholder="e.g., 5000"
                           value={i.rate || 0}
                           disabled={!isEditable}
                           onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}

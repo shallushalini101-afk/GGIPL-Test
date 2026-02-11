@@ -101,22 +101,22 @@ export default function EditEmployeePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Employee Name</label>
-              <input className="input mt-2" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., Arjun Nair" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Contact Number</label>
-              <input className="input mt-2" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
               {fieldErrors.contact && <div className="form-error mt-1">{fieldErrors.contact}</div>}
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Address</label>
-              <input className="input mt-2" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
               {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Email</label>
-              <input className="input mt-2" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., arjun@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
           </div>
@@ -125,22 +125,22 @@ export default function EditEmployeePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Bank Name</label>
-              <input className="input mt-2" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., HDFC Bank" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
               {fieldErrors.bankName && <div className="form-error mt-1">{fieldErrors.bankName}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">IFSC Code</label>
-              <input className="input mt-2" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., HDFC0001234" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
               {fieldErrors.ifscCode && <div className="form-error mt-1">{fieldErrors.ifscCode}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Account Number</label>
-              <input className="input mt-2" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 12345678901" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
               {fieldErrors.accountNumber && <div className="form-error mt-1">{fieldErrors.accountNumber}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Branch Name</label>
-              <input className="input mt-2" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
               {fieldErrors.branchName && <div className="form-error mt-1">{fieldErrors.branchName}</div>}
             </div>
           </div>
@@ -149,27 +149,27 @@ export default function EditEmployeePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Aadhar Number</label>
-              <input className="input mt-2" value={form.aadharNumber || ""} onChange={(e) => setForm({ ...form, aadharNumber: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 123412341234" value={form.aadharNumber || ""} onChange={(e) => setForm({ ...form, aadharNumber: e.target.value })} />
               {fieldErrors.aadharNumber && <div className="form-error mt-1">{fieldErrors.aadharNumber}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">PAN Number</label>
-              <input className="input mt-2" value={form.panNumber || ""} onChange={(e) => setForm({ ...form, panNumber: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., ABCDE1234F" value={form.panNumber || ""} onChange={(e) => setForm({ ...form, panNumber: e.target.value })} />
               {fieldErrors.panNumber && <div className="form-error mt-1">{fieldErrors.panNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">PF Account Number</label>
-              <input className="input mt-2" value={form.pfAccountNumber || ""} onChange={(e) => setForm({ ...form, pfAccountNumber: e.target.value })} />
+              <label className="text-sm text-textMuted">PF Account Number (optional)</label>
+              <input className="input mt-2" placeholder="e.g., PF123456" value={form.pfAccountNumber || ""} onChange={(e) => setForm({ ...form, pfAccountNumber: e.target.value })} />
               {fieldErrors.pfAccountNumber && <div className="form-error mt-1">{fieldErrors.pfAccountNumber}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">UAN Number</label>
-              <input className="input mt-2" value={form.uanNumber || ""} onChange={(e) => setForm({ ...form, uanNumber: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 123456789012" value={form.uanNumber || ""} onChange={(e) => setForm({ ...form, uanNumber: e.target.value })} />
               {fieldErrors.uanNumber && <div className="form-error mt-1">{fieldErrors.uanNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">ESI Number</label>
-              <input className="input mt-2" value={form.esiNumber || ""} onChange={(e) => setForm({ ...form, esiNumber: e.target.value })} />
+              <label className="text-sm text-textMuted">ESI Number (optional)</label>
+              <input className="input mt-2" placeholder="e.g., ES123456" value={form.esiNumber || ""} onChange={(e) => setForm({ ...form, esiNumber: e.target.value })} />
               {fieldErrors.esiNumber && <div className="form-error mt-1">{fieldErrors.esiNumber}</div>}
             </div>
             <div>

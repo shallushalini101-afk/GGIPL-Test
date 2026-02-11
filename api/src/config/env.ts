@@ -8,4 +8,5 @@ export const env = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "8h",
   CORS_ORIGIN: process.env.CORS_ORIGIN || "http://localhost:3000",
   DEBIT_NOTE_YEARLY_LIMIT: process.env.DEBIT_NOTE_YEARLY_LIMIT ? Number(process.env.DEBIT_NOTE_YEARLY_LIMIT) : 5,
+  IRN_MODE: process.env.IRN_MODE || "MOCK",
 };

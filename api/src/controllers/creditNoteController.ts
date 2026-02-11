@@ -3,7 +3,8 @@ import { prisma } from "../config/prisma";
 import { AuditAction, CreditNoteStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateCreditNoteNumber } from "../utils/numbering";
-import { MockIrnService } from "../services/irnService";
+import { getIrnService } from "../services/irnService";
+import { env } from "../config/env";
 import { buildCreditNoteIrnPayload } from "../services/irnPayloadBuilder";
 import { generateCreditNotePdf } from "../services/pdfService";
 import { createCreditNote, issueCreditNoteWithIrn, updateCreditNoteWithGuard } from "../services/creditNoteService";
@@ -12,8 +13,7 @@ import { createCreditNote, issueCreditNoteWithIrn, updateCreditNoteWithGuard } f
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
-// TODO: Gate MockIrnService behind an environment flag (e.g., IRN_MODE=MOCK) for production safety.
-const irnService = new MockIrnService();
+const irnService = getIrnService(env.IRN_MODE);
 
 function withTotals(note: any) {
   const total = Number(note.taxableAmount || 0) + Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0);
@@ -44,10 +44,19 @@ export async function listCreditNotes(req: Request, res: Response) {
 
   const notes = await prisma.creditNote.findMany({
     where: filters,
-    include: { items: true, irnRecord: true },
+    include: {
+      items: true,
+      irnRecord: true,
+      invoice: { select: { id: true, invoiceNumber: true, purchaseOrder: { select: { poNumber: true } } } },
+    },
     orderBy: { creditNoteDate: "desc" },
   });
-  return res.json(notes.map((note) => withRemaining(withTotals(note))));
+  return res.json(notes.map((note) => {
+    const decorated = withRemaining(withTotals(note));
+    const invoiceNumber = note.invoice?.invoiceNumber || null;
+    const poNumber = note.poNumber || note.invoice?.purchaseOrder?.poNumber || null;
+    return { ...decorated, invoiceNumber, poNumber };
+  }));
 }
 
 export async function getCreditNote(req: Request, res: Response) {

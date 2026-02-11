@@ -20,7 +20,6 @@ export async function createEmployee(req: Request, res: Response) {
   const employee = await prisma.employee.create({
     data: {
       ...data,
-      dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
     },
   });
 
@@ -45,7 +44,6 @@ export async function updateEmployee(req: Request, res: Response) {
     where: { id },
     data: {
       ...data,
-      dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
     },
   });
 

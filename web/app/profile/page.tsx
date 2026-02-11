@@ -42,14 +42,17 @@ export default function ProfilePage() {
   async function onSave() {
     setFieldErrors({});
     if (!name.trim()) {
+      setFieldErrors({ name: "Name is required." });
       toast.push("Name is required.", "error");
       return;
     }
     if (password && password.length < 6) {
+      setFieldErrors({ password: "Password must be at least 6 characters." });
       toast.push("Password must be at least 6 characters.", "error");
       return;
     }
     if (password && password !== confirm) {
+      setFieldErrors({ confirm: "Passwords do not match." });
       toast.push("Passwords do not match.", "error");
       return;
     }
@@ -93,13 +96,14 @@ export default function ProfilePage() {
         <div className="form-grid">
           <div>
             <label className="text-sm text-textMuted">Name</label>
-            <input className="input mt-2" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input mt-2" placeholder="e.g., Priya Sharma" value={name} onChange={(e) => setName(e.target.value)} />
             {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">Email</label>
             <input
               className="input mt-2"
+              placeholder="e.g., priya@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               readOnly={!canEditEmail}
@@ -115,7 +119,7 @@ export default function ProfilePage() {
         <div className="form-section-title">Password</div>
         <div className="form-grid">
           <div>
-            <label className="text-sm text-textMuted">New Password</label>
+            <label className="text-sm text-textMuted">New Password (optional)</label>
             <input
               className="input mt-2"
               type="password"
@@ -126,7 +130,7 @@ export default function ProfilePage() {
             {fieldErrors.password && <div className="form-error mt-1">{fieldErrors.password}</div>}
           </div>
           <div>
-            <label className="text-sm text-textMuted">Confirm Password</label>
+            <label className="text-sm text-textMuted">Confirm Password (optional)</label>
             <input
               className="input mt-2"
               type="password"

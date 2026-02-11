@@ -152,7 +152,7 @@ export default function PurchaseOrdersPage() {
                 render: (po) => (
                   <div className="cell-stack">
                       <button
-                        className="text-red-700 font-bold no-underline text-left hover:text-red-800"
+                        className="text-red-700 font-bold underline text-left hover:text-red-800"
                         type="button"
                         onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
                       >
@@ -253,7 +253,7 @@ export default function PurchaseOrdersPage() {
                 render: (po) => (
                   <div className="cell-stack">
                     <span className="cell-title">
-                      {formatDate(po.validFrom)} â€“ {formatDate(po.validTo)}
+                      {formatDate(po.validFrom)} - {formatDate(po.validTo)}
                     </span>
                   </div>
                 ),
@@ -402,6 +402,7 @@ export default function PurchaseOrdersPage() {
                 <input
                   className="input mt-2"
                   type="date"
+                  placeholder="e.g., 2026-02-15"
                   value={amendmentStartDate}
                   onChange={(e) => setAmendmentStartDate(e.target.value)}
                 />
@@ -411,6 +412,7 @@ export default function PurchaseOrdersPage() {
                 <input
                   className="input mt-2"
                   type="number"
+                  placeholder="e.g., 500000"
                   value={newAmount}
                   onChange={(e) => setNewAmount(e.target.value === "" ? "" : Number(e.target.value))}
                 />
@@ -419,6 +421,7 @@ export default function PurchaseOrdersPage() {
                 <label className="text-sm text-textMuted">Reason</label>
                 <textarea
                   className="input mt-2 h-24"
+                  placeholder="e.g., Scope increased due to additional resources"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />

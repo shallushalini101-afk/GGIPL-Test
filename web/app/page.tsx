@@ -68,7 +68,7 @@ export default function LoginPage() {
         <input
           id="email"
           className="auth-input"
-          placeholder="Email"
+          placeholder="e.g., priya@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -77,7 +77,7 @@ export default function LoginPage() {
         <input
           id="password"
           className="auth-input auth-input--warn"
-          placeholder="Password"
+          placeholder="e.g., at least 6 characters"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}

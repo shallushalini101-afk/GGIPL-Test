@@ -60,9 +60,11 @@ export default function CompanySettingsPage() {
     }
     const parsed = companySettingsSchema.safeParse(payload);
     if (!parsed.success) {
-      setFieldErrors(toFieldErrors(parsed.error.issues));
-      setMessage("Please fill all required fields correctly.");
-      toast.push("Please fill all required fields correctly.", "error");
+      const next = toFieldErrors(parsed.error.issues);
+      const first = parsed.error.issues[0]?.message || "Please fix the highlighted fields.";
+      setFieldErrors(next);
+      setMessage(first);
+      toast.push(first, "error");
       return;
     }
     try {
@@ -95,9 +97,11 @@ export default function CompanySettingsPage() {
     };
     const parsed = invoiceSettingsSchema.safeParse(payload);
     if (!parsed.success) {
-      setInvoiceFieldErrors(toFieldErrors(parsed.error.issues));
-      setInvoiceMessage("Please fill invoice settings correctly.");
-      toast.push("Please fill invoice settings correctly.", "error");
+      const next = toFieldErrors(parsed.error.issues);
+      const first = parsed.error.issues[0]?.message || "Please fix the highlighted fields.";
+      setInvoiceFieldErrors(next);
+      setInvoiceMessage(first);
+      toast.push(first, "error");
       return;
     }
     try {
@@ -132,12 +136,12 @@ export default function CompanySettingsPage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Company Name</label>
-              <input className="input mt-2" value={form.companyName || ""} onChange={(e) => updateField("companyName", e.target.value)} />
+              <input className="input mt-2" placeholder="e.g., GGIPL Pvt Ltd" value={form.companyName || ""} onChange={(e) => updateField("companyName", e.target.value)} />
               {fieldErrors.companyName && <div className="form-error mt-1">{fieldErrors.companyName}</div>}
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Address</label>
-              <textarea className="input mt-2" value={form.address || ""} onChange={(e) => updateField("address", e.target.value)} />
+              <textarea className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => updateField("address", e.target.value)} />
               {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
             </div>
             <div>
@@ -160,32 +164,32 @@ export default function CompanySettingsPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Pincode</label>
-              <input className="input mt-2" value={form.pincode || ""} onChange={(e) => updateField("pincode", e.target.value)} />
+              <input className="input mt-2" placeholder="e.g., 560001" value={form.pincode || ""} onChange={(e) => updateField("pincode", e.target.value)} />
               {fieldErrors.pincode && <div className="form-error mt-1">{fieldErrors.pincode}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Phone</label>
-              <input className="input mt-2" value={form.phone || ""} onChange={(e) => updateField("phone", e.target.value)} />
+              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => updateField("phone", e.target.value)} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Email</label>
-              <input className="input mt-2" value={form.email || ""} onChange={(e) => updateField("email", e.target.value)} />
+              <input className="input mt-2" placeholder="e.g., billing@company.com" value={form.email || ""} onChange={(e) => updateField("email", e.target.value)} />
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">PAN</label>
-              <input className="input mt-2" value={form.pan || ""} onChange={(e) => updateField("pan", e.target.value)} />
+              <input className="input mt-2" placeholder="e.g., ABCDE1234F" value={form.pan || ""} onChange={(e) => updateField("pan", e.target.value)} />
               {fieldErrors.pan && <div className="form-error mt-1">{fieldErrors.pan}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GSTIN</label>
-              <input className="input mt-2" value={form.gstin || ""} onChange={(e) => updateField("gstin", e.target.value)} />
+              <input className="input mt-2" placeholder="e.g., 29ABCDE1234F1Z5" value={form.gstin || ""} onChange={(e) => updateField("gstin", e.target.value)} />
               {fieldErrors.gstin && <div className="form-error mt-1">{fieldErrors.gstin}</div>}
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Invoice Footer Notes</label>
-              <textarea className="input mt-2" value={form.invoiceFooterNotes || ""} onChange={(e) => updateField("invoiceFooterNotes", e.target.value)} />
+              <textarea className="input mt-2" placeholder="e.g., This is a system-generated invoice." value={form.invoiceFooterNotes || ""} onChange={(e) => updateField("invoiceFooterNotes", e.target.value)} />
             </div>
           </div>
           {message && <div className="form-error">{message}</div>}
@@ -203,32 +207,32 @@ export default function CompanySettingsPage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">GST Range</label>
-              <input className="input mt-2" value={invoiceForm.gstRange || ""} onChange={(e) => updateInvoiceField("gstRange", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., Range A" value={invoiceForm.gstRange || ""} onChange={(e) => updateInvoiceField("gstRange", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.gstRange && <div className="form-error mt-1">{invoiceFieldErrors.gstRange}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Division</label>
-              <input className="input mt-2" value={invoiceForm.gstDivision || ""} onChange={(e) => updateInvoiceField("gstDivision", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., Division 1" value={invoiceForm.gstDivision || ""} onChange={(e) => updateInvoiceField("gstDivision", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.gstDivision && <div className="form-error mt-1">{invoiceFieldErrors.gstDivision}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Commissionerate</label>
-              <input className="input mt-2" value={invoiceForm.gstCommissionerate || ""} onChange={(e) => updateInvoiceField("gstCommissionerate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., Bengaluru" value={invoiceForm.gstCommissionerate || ""} onChange={(e) => updateInvoiceField("gstCommissionerate", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.gstCommissionerate && <div className="form-error mt-1">{invoiceFieldErrors.gstCommissionerate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default CGST %</label>
-              <input className="input mt-2" type="number" value={invoiceForm.defaultCgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultCgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" type="number" placeholder="e.g., 9" value={invoiceForm.defaultCgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultCgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.defaultCgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultCgstRate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default SGST %</label>
-              <input className="input mt-2" type="number" value={invoiceForm.defaultSgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultSgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" type="number" placeholder="e.g., 9" value={invoiceForm.defaultSgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultSgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.defaultSgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultSgstRate}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default IGST %</label>
-              <input className="input mt-2" type="number" value={invoiceForm.defaultIgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultIgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" type="number" placeholder="e.g., 18" value={invoiceForm.defaultIgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultIgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.defaultIgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultIgstRate}</div>}
             </div>
             <div className="col-span-2">
@@ -258,22 +262,22 @@ export default function CompanySettingsPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice City</label>
-              <input className="input mt-2" value={invoiceForm.invoiceCity || ""} onChange={(e) => updateInvoiceField("invoiceCity", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., Bengaluru" value={invoiceForm.invoiceCity || ""} onChange={(e) => updateInvoiceField("invoiceCity", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.invoiceCity && <div className="form-error mt-1">{invoiceFieldErrors.invoiceCity}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice State Code</label>
-              <input className="input mt-2" value={invoiceForm.invoiceStateCode || ""} onChange={(e) => updateInvoiceField("invoiceStateCode", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., 29" value={invoiceForm.invoiceStateCode || ""} onChange={(e) => updateInvoiceField("invoiceStateCode", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.invoiceStateCode && <div className="form-error mt-1">{invoiceFieldErrors.invoiceStateCode}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Phone</label>
-              <input className="input mt-2" value={invoiceForm.invoicePhone || ""} onChange={(e) => updateInvoiceField("invoicePhone", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., 9876543210" value={invoiceForm.invoicePhone || ""} onChange={(e) => updateInvoiceField("invoicePhone", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.invoicePhone && <div className="form-error mt-1">{invoiceFieldErrors.invoicePhone}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Email</label>
-              <input className="input mt-2" value={invoiceForm.invoiceEmail || ""} onChange={(e) => updateInvoiceField("invoiceEmail", e.target.value)} disabled={!canEditInvoiceSettings} />
+              <input className="input mt-2" placeholder="e.g., billing@company.com" value={invoiceForm.invoiceEmail || ""} onChange={(e) => updateInvoiceField("invoiceEmail", e.target.value)} disabled={!canEditInvoiceSettings} />
               {invoiceFieldErrors.invoiceEmail && <div className="form-error mt-1">{invoiceFieldErrors.invoiceEmail}</div>}
             </div>
           </div>

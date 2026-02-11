@@ -45,7 +45,7 @@ export function buildIrnPayload(
     amount: any;
     igstRate?: any;
   }>;
-    employee?: { name: string; department: string; contact: string };
+    employee?: { name: string; address?: string; contact: string };
   }
 ): IrnPayloadDTO {
   requireField(snapshot.gstin, "Seller GSTIN");
@@ -56,7 +56,7 @@ export function buildIrnPayload(
   requireField(snapshot.gstCommissionerate, "GST Commissionerate");
 
   const buyerName = invoice.employee?.name || "Internal";
-  const buyerAddress = invoice.employee?.department || "";
+  const buyerAddress = invoice.employee?.address || "";
 
   const items = invoice.items.map((item) => ({
     description: item.description,
@@ -151,7 +151,7 @@ export function buildCreditNoteIrnPayload(
       amount: any;
     }>;
   },
-  invoice: { employee?: { name: string; department: string; contact: string } },
+  invoice: { employee?: { name: string; address?: string; contact: string } },
   referenceInvoiceIrn: string
 ): CreditNoteIrnPayloadDTO {
   requireField(snapshot.gstin, "Seller GSTIN");
@@ -162,18 +162,18 @@ export function buildCreditNoteIrnPayload(
   requireField(snapshot.gstCommissionerate, "GST Commissionerate");
 
   const buyerName = invoice.employee?.name || "Internal";
-  const buyerAddress = invoice.employee?.department || "";
+  const buyerAddress = invoice.employee?.address || "";
 
-    const items = creditNote.items.map((item) => ({
-      description: item.description,
-      hsnSac: item.hsnSac,
-      quantity: item.quantity,
-      rate: Number(item.rate),
-      cgstRate: Number(item.cgstRate),
-      sgstRate: Number(item.sgstRate),
-      igstRate: Number((item as any).igstRate || 0),
-      amount: Number(item.amount),
-    }));
+  const items = creditNote.items.map((item) => ({
+    description: item.description,
+    hsnSac: item.hsnSac,
+    quantity: item.quantity,
+    rate: Number(item.rate),
+    cgstRate: Number(item.cgstRate),
+    sgstRate: Number(item.sgstRate),
+    igstRate: Number((item as any).igstRate || 0),
+    amount: Number(item.amount),
+  }));
 
   const taxSummary = {
     taxableValue: Number(creditNote.taxableAmount),

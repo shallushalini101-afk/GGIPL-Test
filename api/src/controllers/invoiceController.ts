@@ -2,7 +2,8 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction, InvoiceStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { MockIrnService } from "../services/irnService";
+import { getIrnService } from "../services/irnService";
+import { env } from "../config/env";
 import { generateInvoicePdf } from "../services/pdfService";
 import { buildIrnPayload } from "../services/irnPayloadBuilder";
 import { addTravelInvoiceItem, createInvoiceWithSnapshot, deleteTravelInvoiceItem, submitInvoiceWithIrn, updateInvoiceWithGuard, updateTravelInvoiceItem } from "../services/invoiceService";
@@ -13,8 +14,7 @@ import { hasTravelService, isTravelItem } from "../utils/travelService";
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
-// TODO: Gate MockIrnService behind an environment flag (e.g., IRN_MODE=MOCK) for production safety.
-const irnService = new MockIrnService();
+const irnService = getIrnService(env.IRN_MODE);
 
 export async function listInvoices(req: Request, res: Response) {
   const { dateFrom, dateTo, status, employeeId, poId } = req.query as any;

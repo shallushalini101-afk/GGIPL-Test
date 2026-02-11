@@ -126,7 +126,17 @@ export default function DebitNotesPage() {
                       {highlight(note.debitNoteNumber, search)}
                     </button>
                     <div className="cell-subtle">
-                      {highlight(formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"), search)} (
+                      {note.referenceInvoice?.purchaseOrder?.id ? (
+                        <button
+                          className="text-primary underline"
+                          type="button"
+                          onClick={() => { window.location.href = `/purchase-orders/${note.referenceInvoice.purchaseOrder.id}`; }}
+                        >
+                          {highlight(formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"), search)}
+                        </button>
+                      ) : (
+                        highlight(formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"), search)
+                      )} (
                       {note.referenceInvoice?.id ? (
                         <button
                           className="text-primary underline"

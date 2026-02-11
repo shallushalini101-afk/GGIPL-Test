@@ -193,6 +193,7 @@ export default function CreateTravelInvoicePage() {
               <label className="text-sm text-textMuted">Travel Invoice #</label>
               <input
                 className="input mt-2"
+                placeholder="e.g., TRV-2026-001"
                 value={form.trNumber || ""}
                 onChange={(e) => setForm({ ...form, trNumber: e.target.value })}
               />
@@ -210,7 +211,7 @@ export default function CreateTravelInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
-              <input className="input mt-2" type="date" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
               {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
             </div>
             <div>
@@ -251,6 +252,7 @@ export default function CreateTravelInvoicePage() {
                   <input
                     className="input mt-2"
                     type="number"
+                    placeholder="e.g., 5000"
                     value={billAmount}
                     onChange={(e) => setBillAmount(e.target.value === "" ? "" : Number(e.target.value))}
                   />
@@ -361,25 +363,25 @@ export default function CreateTravelInvoicePage() {
                         </select>
                       </td>
                       <td>
-                        <input className="input" value={item.description} onChange={(e) => setItem({ ...item, description: e.target.value })} />
+                        <input className="input" placeholder="e.g., Hotel stay" value={item.description} onChange={(e) => setItem({ ...item, description: e.target.value })} />
                       </td>
                       <td>
-                        <input className="input" type="date" value={item.fromDate} onChange={(e) => setItem({ ...item, fromDate: e.target.value })} />
+                        <input className="input" type="date" placeholder="e.g., 2026-02-11" value={item.fromDate} onChange={(e) => setItem({ ...item, fromDate: e.target.value })} />
                       </td>
                       <td>
-                        <input className="input" type="date" value={item.toDate} onChange={(e) => setItem({ ...item, toDate: e.target.value })} />
+                        <input className="input" type="date" placeholder="e.g., 2026-02-12" value={item.toDate} onChange={(e) => setItem({ ...item, toDate: e.target.value })} />
                       </td>
                       <td>
-                        <input className="input" value={item.receiptNumber} onChange={(e) => setItem({ ...item, receiptNumber: e.target.value })} />
+                        <input className="input" placeholder="e.g., RCPT-123" value={item.receiptNumber} onChange={(e) => setItem({ ...item, receiptNumber: e.target.value })} />
                       </td>
                       <td>
-                        <input className="input" type="number" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
+                        <input className="input" type="number" placeholder="e.g., 2" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
                       </td>
                       <td>
-                        <input className="input" type="number" value={item.rate} onChange={(e) => setItem({ ...item, rate: Number(e.target.value) })} />
+                        <input className="input" type="number" placeholder="e.g., 2500" value={item.rate} onChange={(e) => setItem({ ...item, rate: Number(e.target.value) })} />
                       </td>
                       <td>
-                        <input className="input" type="number" value={item.gstRate} onChange={(e) => setItem({ ...item, gstRate: Number(e.target.value) })} />
+                        <input className="input" type="number" placeholder="e.g., 12" value={item.gstRate} onChange={(e) => setItem({ ...item, gstRate: Number(e.target.value) })} />
                       </td>
                       <td className="amount-cell">{Number(item.quantity || 0) * Number(item.rate || 0)}</td>
                       <td className="text-center">

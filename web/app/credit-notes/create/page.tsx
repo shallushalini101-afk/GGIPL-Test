@@ -152,6 +152,7 @@ export default function CreateCreditNotePage() {
             <input
               className="input mt-2"
               type="date"
+              placeholder="e.g., 2026-02-11"
               min={selectedInvoice?.invoiceDate?.slice(0, 10) || undefined}
               value={form.creditNoteDate || ""}
               onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })}
@@ -160,12 +161,12 @@ export default function CreateCreditNotePage() {
           </div>
           <div>
             <label className="text-sm text-textMuted">PO Number</label>
-            <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+            <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
             {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">PO Date</label>
-            <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+            <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
             {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
           </div>
         </div>
@@ -175,7 +176,7 @@ export default function CreateCreditNotePage() {
           <div className="grid grid-cols-3 gap-4 mt-3">
             <div>
               <label className="text-sm text-textMuted">Base Amount</label>
-              <input className="input mt-2" type="number" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 50000" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
               {fieldErrors.baseAmount && <div className="form-error mt-1">{fieldErrors.baseAmount}</div>}
             </div>
             <div>
@@ -188,7 +189,7 @@ export default function CreateCreditNotePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Rate %</label>
-              <input className="input mt-2" type="number" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
               {fieldErrors.gstRate && <div className="form-error mt-1">{fieldErrors.gstRate}</div>}
             </div>
           </div>

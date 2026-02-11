@@ -4,7 +4,8 @@ import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
-import { MockIrnService } from "../services/irnService";
+import { getIrnService } from "../services/irnService";
+import { env } from "../config/env";
 import { buildTravelInvoiceIrnPayload } from "../services/irnPayloadBuilder";
 import { issueTravelInvoiceWithIrn } from "../services/travelInvoiceService";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
@@ -266,8 +267,7 @@ export async function downloadTravelInvoicePdf(req: Request, res: Response) {
   return res.send(pdfBuffer);
 }
 
-// TODO: Gate MockIrnService behind an environment flag (e.g., IRN_MODE=MOCK) for production safety.
-const irnService = new MockIrnService();
+const irnService = getIrnService(env.IRN_MODE);
 
 export async function issueTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;

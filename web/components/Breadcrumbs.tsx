@@ -31,48 +31,41 @@ export function Breadcrumbs() {
   const [labelOverrides, setLabelOverrides] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const lastSegment = segments[segments.length - 1];
-    const parentSegment = segments[segments.length - 2];
-    if (!lastSegment || !parentSegment) return;
+    if (segments.length < 2) return;
+    const uuidRegex = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
-    const uuidLike = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(lastSegment);
-    if (!uuidLike) return;
-
-    const pathKey = `/${segments.join("/")}`;
-    if (labelOverrides[pathKey]) return;
-
-    const fetchLabel = async () => {
+    const fetchLabelFor = async (parentSegment: string, idSegment: string, pathKey: string) => {
       try {
         if (parentSegment === "invoices") {
-          const inv = await apiFetch<any>(`/invoices/${lastSegment}`);
+          const inv = await apiFetch<any>(`/invoices/${idSegment}`);
           if (inv?.invoiceNumber) {
             setLabelOverrides((prev) => ({ ...prev, [pathKey]: inv.invoiceNumber }));
           }
           return;
         }
         if (parentSegment === "credit-notes") {
-          const note = await apiFetch<any>(`/credit-notes/${lastSegment}`);
+          const note = await apiFetch<any>(`/credit-notes/${idSegment}`);
           if (note?.creditNoteNumber) {
             setLabelOverrides((prev) => ({ ...prev, [pathKey]: note.creditNoteNumber }));
           }
           return;
         }
         if (parentSegment === "debit-notes") {
-          const note = await apiFetch<any>(`/debit-notes/${lastSegment}`);
+          const note = await apiFetch<any>(`/debit-notes/${idSegment}`);
           if (note?.debitNoteNumber) {
             setLabelOverrides((prev) => ({ ...prev, [pathKey]: note.debitNoteNumber }));
           }
           return;
         }
         if (parentSegment === "purchase-orders") {
-          const po = await apiFetch<any>(`/purchase-orders/${lastSegment}`);
+          const po = await apiFetch<any>(`/purchase-orders/${idSegment}`);
           if (po?.poNumber) {
             setLabelOverrides((prev) => ({ ...prev, [pathKey]: po.poNumber }));
           }
           return;
         }
         if (parentSegment === "travel-invoices") {
-          const tr = await apiFetch<any>(`/travel-invoices/${lastSegment}`);
+          const tr = await apiFetch<any>(`/travel-invoices/${idSegment}`);
           if (tr?.trNumber) {
             setLabelOverrides((prev) => ({ ...prev, [pathKey]: tr.trNumber }));
           }
@@ -82,7 +75,19 @@ export function Breadcrumbs() {
       }
     };
 
-    fetchLabel();
+    const requests: Array<Promise<void>> = [];
+    segments.forEach((segment, index) => {
+      if (index === 0) return;
+      if (!uuidRegex.test(segment)) return;
+      const parentSegment = segments[index - 1];
+      const pathKey = `/${segments.slice(0, index + 1).join("/")}`;
+      if (labelOverrides[pathKey]) return;
+      requests.push(fetchLabelFor(parentSegment, segment, pathKey));
+    });
+
+    if (requests.length > 0) {
+      Promise.all(requests).catch(() => undefined);
+    }
   }, [segments, labelOverrides]);
 
   const iconMap: Record<string, any> = {

@@ -75,9 +75,7 @@ export const userSchema = z.object({
 });
 
 export const employeeSchema = z.object({
-  employeeCode: z.string().optional().or(z.literal("")),
   name: nameField,
-  department: safeTextField(100).optional().or(z.literal("")),
   contact: phoneField,
   address: safeTextField(500),
   email: emailField,
@@ -85,7 +83,6 @@ export const employeeSchema = z.object({
   ifscCode: ifscField,
   accountNumber: bankAccountField,
   branchName: nameField,
-  dateOfBirth: z.string().optional().or(z.literal("")),
   aadharNumber: aadhaarField,
   panNumber: panField,
   pfAccountNumber: z.string().optional().or(z.literal("")),

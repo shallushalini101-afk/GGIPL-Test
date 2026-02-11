@@ -177,12 +177,12 @@ export default function EditPurchaseOrderPage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">PO Number</label>
-              <input className="input mt-2" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
               {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">PO Date</label>
-              <input className="input mt-2" type="date" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
               {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
             </div>
             <div>
@@ -199,11 +199,11 @@ export default function EditPurchaseOrderPage() {
               {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
             </div>
             <div className="col-span-2">
-              <label className="text-sm text-textMuted">PO Title / Project Name</label>
+              <label className="text-sm text-textMuted">PO Title / Project Name (optional)</label>
               <input
                 className="input mt-2"
                 value={form.projectName || ""}
-                placeholder="Project / PO Title"
+                placeholder="e.g., Travel Support"
                 onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
                 disabled={metadataOnly}
               />
@@ -277,12 +277,12 @@ export default function EditPurchaseOrderPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Start Date</label>
-              <input className="input mt-2" type="date" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
+              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
               {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">End Date</label>
-              <input className="input mt-2" type="date" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+              <input className="input mt-2" type="date" placeholder="e.g., 2026-12-31" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
               {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
             </div>
             <div>
@@ -291,6 +291,7 @@ export default function EditPurchaseOrderPage() {
                 className="input mt-2"
                 type="number"
                 disabled={metadataOnly}
+                placeholder="e.g., 250000"
                 value={form.totalAmount ?? ""}
                 onChange={(e) => setForm({ ...form, totalAmount: Number(e.target.value) })}
               />
@@ -347,11 +348,11 @@ export default function EditPurchaseOrderPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Rate</label>
-                <input className="input mt-2" disabled={itemsLocked} type="number" value={item.unitPrice} onChange={(e) => setItem({ ...item, unitPrice: Number(e.target.value) })} />
+                <input className="input mt-2" disabled={itemsLocked} type="number" placeholder="e.g., 5000" value={item.unitPrice} onChange={(e) => setItem({ ...item, unitPrice: Number(e.target.value) })} />
               </div>
               <div>
                 <label className="text-sm text-textMuted">Quantity</label>
-                <input className="input mt-2" disabled={itemsLocked} type="number" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
+                <input className="input mt-2" disabled={itemsLocked} type="number" placeholder="e.g., 2" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
               </div>
               <div className="flex items-end">
                 <button className="btn w-full" disabled={itemsLocked} onClick={addItem} type="button">Add Items</button>

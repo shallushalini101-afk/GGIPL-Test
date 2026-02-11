@@ -94,7 +94,7 @@ export default function RecordAdvancePage() {
           </div>
           <div>
             <label className="text-sm text-textMuted">Amount</label>
-            <input className="input mt-2" type="number" value={amount} onChange={(e) => setAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            <input className="input mt-2" type="number" placeholder="e.g., 15000" value={amount} onChange={(e) => setAmount(e.target.value === "" ? "" : Number(e.target.value))} />
           </div>
           {error && <div className="form-error">{error}</div>}
           <div className="flex gap-3">

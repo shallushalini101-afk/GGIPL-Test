@@ -77,6 +77,7 @@ export default function PurchaseOrderFinancialsPage() {
                 tooltip="Back to PO"
                 onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
                 ariaLabel="Back to PO"
+                className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
               />
               <IconButton
                 icon={<Plus className="h-4 w-4" />}
@@ -89,6 +90,7 @@ export default function PurchaseOrderFinancialsPage() {
                 }}
                 disabled={!allowAdvance}
                 ariaLabel="Record Advance"
+                className="bg-amber-500 text-white border-amber-500 hover:bg-amber-600 hover:border-amber-600"
               />
             </div>
           </div>

@@ -3,7 +3,8 @@ import { prisma } from "../config/prisma";
 import { AuditAction, DebitNoteStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateDebitNoteNumber } from "../utils/numbering";
-import { MockIrnService } from "../services/irnService";
+import { getIrnService } from "../services/irnService";
+import { env } from "../config/env";
 import { buildDebitNoteIrnPayload } from "../services/irnPayloadBuilder";
 import { createDebitNote, issueDebitNoteWithIrn, updateDebitNoteWithGuard } from "../services/debitNoteService";
 import { generateDebitNotePdf } from "../services/pdfService";
@@ -12,8 +13,7 @@ import { generateDebitNotePdf } from "../services/pdfService";
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
-// TODO: Gate MockIrnService behind an environment flag (e.g., IRN_MODE=MOCK) for production safety.
-const irnService = new MockIrnService();
+const irnService = getIrnService(env.IRN_MODE);
 
 function withTotals(note: any) {
   const total = Number(note.taxableAmount || 0) + Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0);
@@ -28,7 +28,7 @@ export async function listDebitNotes(req: Request, res: Response) {
 
   const notes = await prisma.debitNote.findMany({
     where: filters,
-    include: { referenceInvoice: { include: { irnRecord: true } } },
+    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: true } } },
     orderBy: { createdAt: "desc" },
   });
   return res.json(notes.map(withTotals));
@@ -38,7 +38,7 @@ export async function getDebitNote(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.debitNote.findUnique({
     where: { id },
-    include: { referenceInvoice: { include: { irnRecord: true } } },
+    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: true } } },
   });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
   if (note.status === "CANCELLED") {

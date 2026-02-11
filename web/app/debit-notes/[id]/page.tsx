@@ -315,6 +315,7 @@ export default function DebitNoteDetailPage() {
                     <input
                       className="input mt-2"
                       type="number"
+                      placeholder="e.g., 25000"
                       value={form.taxableAmount || 0}
                       onChange={(e) => setForm({ ...form, taxableAmount: Number(e.target.value) })}
                     />

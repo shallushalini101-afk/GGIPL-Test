@@ -339,6 +339,7 @@ export default function PurchaseOrderDetailPage() {
                   <input
                     className="input mt-2"
                     type="date"
+                    placeholder="e.g., 2026-02-15"
                     value={amendmentStartDate}
                     onChange={(e) => setAmendmentStartDate(e.target.value)}
                   />
@@ -348,6 +349,7 @@ export default function PurchaseOrderDetailPage() {
                   <input
                     className="input mt-2"
                     type="number"
+                    placeholder="e.g., 500000"
                     value={newAmount}
                     onChange={(e) => setNewAmount(e.target.value === "" ? "" : Number(e.target.value))}
                   />
@@ -356,6 +358,7 @@ export default function PurchaseOrderDetailPage() {
                   <label className="text-sm text-textMuted">Reason</label>
                   <textarea
                     className="input mt-2 h-24"
+                    placeholder="e.g., Scope increased due to additional resources"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                   />
@@ -406,6 +409,7 @@ export default function PurchaseOrderDetailPage() {
                   <input
                     className="input mt-2"
                     type="number"
+                    placeholder="e.g., 15000"
                     value={advanceAmount}
                     onChange={(e) => setAdvanceAmount(e.target.value === "" ? "" : Number(e.target.value))}
                   />
@@ -414,6 +418,7 @@ export default function PurchaseOrderDetailPage() {
                   <label className="text-sm text-textMuted">Reason</label>
                   <textarea
                     className="input mt-2 h-24"
+                    placeholder="e.g., Advance for travel booking"
                     value={advanceReason}
                     onChange={(e) => setAdvanceReason(e.target.value)}
                   />

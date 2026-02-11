@@ -201,6 +201,7 @@ export default function TravelInvoiceDetailPage() {
                 <input
                   className="input mt-2"
                   type="date"
+                  placeholder="e.g., 2026-02-11"
                   value={form.invoiceDate || ""}
                   onChange={(e) => {
                     setForm({ ...form, invoiceDate: e.target.value });
@@ -251,6 +252,7 @@ export default function TravelInvoiceDetailPage() {
                 <input
                   className="input mt-2"
                   type="number"
+                  placeholder="e.g., 2500"
                   value={form.cgst || 0}
                   onChange={(e) => {
                     const cgst = Number(e.target.value || 0);
@@ -265,6 +267,7 @@ export default function TravelInvoiceDetailPage() {
                 <input
                   className="input mt-2"
                   type="number"
+                  placeholder="e.g., 2500"
                   value={form.sgst || 0}
                   onChange={(e) => {
                     const sgst = Number(e.target.value || 0);
@@ -319,6 +322,7 @@ export default function TravelInvoiceDetailPage() {
                         <td>
                           <input
                             className="input"
+                            placeholder="e.g., Hotel stay"
                             value={item.description || ""}
                             onChange={(e) => {
                               const nextItems = [...form.items];
@@ -332,6 +336,7 @@ export default function TravelInvoiceDetailPage() {
                           <input
                             className="input"
                             type="date"
+                            placeholder="e.g., 2026-02-11"
                             value={item.fromDate || ""}
                             onChange={(e) => {
                               const nextItems = [...form.items];
@@ -345,6 +350,7 @@ export default function TravelInvoiceDetailPage() {
                           <input
                             className="input"
                             type="date"
+                            placeholder="e.g., 2026-02-12"
                             value={item.toDate || ""}
                             onChange={(e) => {
                               const nextItems = [...form.items];
@@ -357,6 +363,7 @@ export default function TravelInvoiceDetailPage() {
                         <td>
                           <input
                             className="input"
+                            placeholder="e.g., RCPT-123"
                             value={item.receiptNumber || ""}
                             onChange={(e) => {
                               const nextItems = [...form.items];
@@ -370,6 +377,7 @@ export default function TravelInvoiceDetailPage() {
                           <input
                             className="input"
                             type="number"
+                            placeholder="e.g., 2"
                             value={item.quantity || 1}
                             onChange={(e) => {
                               const quantity = Number(e.target.value || 0);
@@ -386,6 +394,7 @@ export default function TravelInvoiceDetailPage() {
                           <input
                             className="input"
                             type="number"
+                            placeholder="e.g., 2500"
                             value={item.rate || 0}
                             onChange={(e) => {
                               const rate = Number(e.target.value || 0);
@@ -402,6 +411,7 @@ export default function TravelInvoiceDetailPage() {
                           <input
                             className="input"
                             type="number"
+                            placeholder="e.g., 12"
                             value={item.gstRate || 0}
                             onChange={(e) => {
                               const nextItems = [...form.items];

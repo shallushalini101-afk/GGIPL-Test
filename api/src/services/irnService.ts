@@ -170,3 +170,11 @@ export class MockIrnService implements IrnService {
     return this.cancelDocumentIRN({ documentType: "INV", irn: _irnNumber });
   }
 }
+
+export function getIrnService(mode?: string): IrnService {
+  const selected = (mode || "").toUpperCase();
+  if (selected === "CISPL" || selected === "PROD") {
+    return new CISPLIrnService();
+  }
+  return new MockIrnService();
+}

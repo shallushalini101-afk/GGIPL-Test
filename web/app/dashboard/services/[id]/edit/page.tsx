@@ -38,8 +38,19 @@ export default function EditServicePage() {
 
   async function onSave() {
     setFieldErrors({});
-    if (!form.name || !form.hsnSac || form.defaultGst == null) {
-      toast.push("Name, HSN/SAC, and GST are required.", "error");
+    const nextErrors: Record<string, string> = {};
+    if (!form.name || String(form.name).trim().length === 0) {
+      nextErrors.name = "Service name is required.";
+    }
+    if (!form.hsnSac || String(form.hsnSac).trim().length === 0) {
+      nextErrors.hsnSac = "HSN / SAC is required.";
+    }
+    if (form.defaultGst == null || Number.isNaN(Number(form.defaultGst))) {
+      nextErrors.defaultGst = "Default GST is required.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      toast.push(Object.values(nextErrors)[0], "error");
       return;
     }
     try {
@@ -79,22 +90,22 @@ export default function EditServicePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Service Name</label>
-              <input className="input mt-2" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., Consulting" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">HSN / SAC</label>
-              <input className="input mt-2" value={form.hsnSac || ""} onChange={(e) => setForm({ ...form, hsnSac: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 998313" value={form.hsnSac || ""} onChange={(e) => setForm({ ...form, hsnSac: e.target.value })} />
               {fieldErrors.hsnSac && <div className="form-error mt-1">{fieldErrors.hsnSac}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Default GST %</label>
-              <input className="input mt-2" type="number" value={form.defaultGst ?? ""} onChange={(e) => setForm({ ...form, defaultGst: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.defaultGst ?? ""} onChange={(e) => setForm({ ...form, defaultGst: Number(e.target.value) })} />
               {fieldErrors.defaultGst && <div className="form-error mt-1">{fieldErrors.defaultGst}</div>}
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Description (optional)</label>
-              <input className="input mt-2" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., Monthly consulting services" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               {fieldErrors.description && <div className="form-error mt-1">{fieldErrors.description}</div>}
             </div>
             <label className="flex items-center gap-2 text-sm text-textMuted">

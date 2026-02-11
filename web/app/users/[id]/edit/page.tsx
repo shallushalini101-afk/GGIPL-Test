@@ -20,6 +20,15 @@ export default function EditUserPage() {
   const [currentRole, setCurrentRole] = useState<string | null>(null);
   const toast = useToast();
 
+  const toFieldErrors = (issues: any[]) => {
+    const next: Record<string, string> = {};
+    for (const issue of issues) {
+      const key = String(issue.path?.[0] ?? "root");
+      if (!next[key]) next[key] = issue.message;
+    }
+    return next;
+  };
+
   async function load() {
     setLoading(true);
     const data = await apiFetch<any[]>("/users");
@@ -51,7 +60,8 @@ export default function EditUserPage() {
     const parsed = userSchema.safeParse(form);
     if (!parsed.success) {
       setMessage("Invalid user data");
-      toast.push("Please fill all required fields.", "error");
+      setFieldErrors(toFieldErrors(parsed.error.issues));
+      toast.push("Please fix the highlighted fields.", "error");
       return;
     }
     try {
@@ -102,13 +112,14 @@ export default function EditUserPage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Name</label>
-              <input className="input mt-2" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., Priya Sharma" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Email</label>
               <input
                 className="input mt-2"
+                placeholder="e.g., priya@company.com"
                 value={form.email || ""}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 disabled
@@ -118,7 +129,7 @@ export default function EditUserPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Password</label>
-              <input className="input mt-2" type="password" value={form.password || ""} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <input className="input mt-2" type="password" placeholder="e.g., at least 6 characters" value={form.password || ""} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               {fieldErrors.password && <div className="form-error mt-1">{fieldErrors.password}</div>}
             </div>
             <div>
@@ -136,13 +147,13 @@ export default function EditUserPage() {
               {fieldErrors.role && <div className="form-error mt-1">{fieldErrors.role}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Phone Number</label>
-              <input className="input mt-2" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <label className="text-sm text-textMuted">Phone Number (optional)</label>
+              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Description / Label</label>
-              <input className="input mt-2" value={form.label || ""} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+              <label className="text-sm text-textMuted">Description / Label (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Finance approver" value={form.label || ""} onChange={(e) => setForm({ ...form, label: e.target.value })} />
               {fieldErrors.label && <div className="form-error mt-1">{fieldErrors.label}</div>}
             </div>
           </div>
