@@ -37,12 +37,21 @@ export default function PurchaseOrderFinancialsPage() {
     setLoading(true);
     const data = await apiFetch<any>(`/purchase-orders/${poId}`);
     setPo(data);
-    const inv = await apiFetch<any[]>(`/invoices?poId=${poId}`);
-    setInvoices(inv || []);
+    const chain = await apiFetch<any[]>(`/purchase-orders/${poId}/amendments`);
+    const chainIds = new Set((chain || []).map((c) => c.poId).filter(Boolean));
+    chainIds.add(poId);
+    const invLists = await Promise.all(
+      Array.from(chainIds).map((id) => apiFetch<any[]>(`/invoices?poId=${id}`))
+    );
+    const allInvoices = invLists.flat();
+    setInvoices(allInvoices || []);
     const travelInv = await apiFetch<any[]>(`/travel-invoices`);
-    setTravelInvoices((travelInv || []).filter((t) => t.poId === poId));
-    const adv = await apiFetch<any[]>(`/travel-advances?poId=${poId}`);
-    setAdvances(adv || []);
+    setTravelInvoices((travelInv || []).filter((t) => chainIds.has(t.poId)));
+    const advLists = await Promise.all(
+      Array.from(chainIds).map((id) => apiFetch<any[]>(`/travel-advances?poId=${id}`))
+    );
+    const allAdv = advLists.flat();
+    setAdvances(allAdv || []);
     setLoading(false);
   }
 

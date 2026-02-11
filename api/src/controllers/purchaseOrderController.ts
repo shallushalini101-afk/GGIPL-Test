@@ -145,6 +145,26 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     const subtotal = Number(inv.subtotal || 0);
     cumulativeInvoicedByRoot.set(rootId, (cumulativeInvoicedByRoot.get(rootId) || 0) + subtotal);
   });
+  const allAdvances = await prisma.travelAdvance.findMany({
+    select: { poId: true, amount: true },
+  });
+  const cumulativeAdvanceByRoot = new Map<string, number>();
+  allAdvances.forEach((row) => {
+    if (!row.poId) return;
+    const rootId = getAllRootId(row.poId);
+    cumulativeAdvanceByRoot.set(rootId, (cumulativeAdvanceByRoot.get(rootId) || 0) + Number(row.amount || 0));
+  });
+  const allTravelInvoices = await prisma.travelInvoice.findMany({
+    select: { poId: true, total: true, status: true },
+  });
+  const cumulativeTravelInvByRoot = new Map<string, number>();
+  allTravelInvoices.forEach((inv) => {
+    if (!inv.poId) return;
+    if (inv.status === "CANCELLED") return;
+    const rootId = getAllRootId(inv.poId);
+    cumulativeTravelInvByRoot.set(rootId, (cumulativeTravelInvByRoot.get(rootId) || 0) + Number(inv.total || 0));
+  });
+
   const enriched = pos.map((po) => {
     const poAmount = Number(po.totalAmount || 0);
     const invoicedAmount = po.invoices
@@ -170,6 +190,8 @@ export async function listPurchaseOrders(req: Request, res: Response) {
       hasTravelAdvance: advanceByPo.has(po.id),
       advanceIssued: advanceByPo.get(po.id) || 0,
       travelInvoicedAmount: travelInvByPo.get(po.id) || 0,
+      cumulativeAdvanceIssued: cumulativeAdvanceByRoot.get(rootId) || 0,
+      cumulativeTravelInvoicedAmount: cumulativeTravelInvByRoot.get(rootId) || 0,
     };
   });
   return res.json(enriched);

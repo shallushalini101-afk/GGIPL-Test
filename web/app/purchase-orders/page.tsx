@@ -214,15 +214,15 @@ export default function PurchaseOrdersPage() {
                   <div className="text-sm space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-textMuted">ES Inv</span>
-                      <span className="tabular-nums">{formatCurrency(po.invoicedAmount || 0)}</span>
+                      <span className="tabular-nums">{formatCurrency(po.cumulativeInvoicedAmount ?? po.invoicedAmount || 0)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-textMuted">TR Inv</span>
-                      <span className="tabular-nums">{formatCurrency(po.travelInvoicedAmount || 0)}</span>
+                      <span className="tabular-nums">{formatCurrency(po.cumulativeTravelInvoicedAmount ?? po.travelInvoicedAmount || 0)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-textMuted">Adv</span>
-                      <span className="tabular-nums">{formatCurrency(po.advanceIssued || 0)}</span>
+                      <span className="tabular-nums">{formatCurrency(po.cumulativeAdvanceIssued ?? po.advanceIssued || 0)}</span>
                     </div>
                     <button
                       className="inline-flex items-center justify-center rounded-md bg-gray-700 px-3 py-1 text-xs font-medium text-white hover:bg-gray-800 transition duration-150"
