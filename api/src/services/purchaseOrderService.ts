@@ -31,8 +31,29 @@ export async function ensureNoOverlappingTravelPo(params: {
 export async function createTravelPOAmendment(params: {
   originalPoId: string;
   amendmentStartDate: string;
-  newApprovedAmount: number;
+  newApprovedAmount?: number;
   reason?: string;
+  poNumber?: string;
+  projectName?: string;
+  poTitles?: string[];
+  projectStatus?: string;
+  accountId?: string;
+  poDate?: string;
+  validTo?: string;
+  serviceType?: string;
+  billingType?: string;
+  reimbursementLimit?: number;
+  isActive?: boolean;
+  items?: Array<{
+    serviceId: string;
+    description: string;
+    quantity: number;
+    unitPrice: number;
+    total: number;
+    hsnSac: string;
+    gstRate: number;
+  }>;
+  employeeIds?: string[];
 }) {
   const amendmentStartDate = new Date(params.amendmentStartDate);
   if (Number.isNaN(amendmentStartDate.getTime())) {
@@ -70,26 +91,44 @@ export async function createTravelPOAmendment(params: {
 
     const sourceItems = await tx.pOItem.findMany({ where: { poId: source.id } });
     const sourceEmployees = await tx.purchaseOrderEmployee.findMany({ where: { poId: source.id } });
+    const items =
+      params.items && params.items.length > 0
+        ? params.items
+        : sourceItems.map((i) => ({
+            serviceId: i.serviceId,
+            description: i.description,
+            quantity: i.quantity,
+            unitPrice: Number(i.unitPrice),
+            total: Number(i.total),
+            hsnSac: i.hsnSac,
+            gstRate: Number(i.gstRate ?? 0),
+          }));
+    const employeeIds =
+      params.employeeIds && params.employeeIds.length > 0
+        ? params.employeeIds
+        : sourceEmployees.map((e) => e.employeeId);
+    const itemsTotal = items.reduce((sum, i) => sum + Number(i.total || 0), 0);
+    const totalAmount = params.newApprovedAmount ?? itemsTotal;
 
     const amended = await tx.purchaseOrder.create({
       data: {
-        poNumber: source.poNumber,
-        projectName: source.projectName,
-        poTitles: source.poTitles,
-        projectStatus: source.projectStatus,
-        accountId: source.accountId,
-        poDate: source.poDate,
+        poNumber: params.poNumber ?? source.poNumber,
+        projectName: params.projectName ?? source.projectName,
+        poTitles: params.poTitles ?? source.poTitles,
+        projectStatus: (params.projectStatus as any) ?? source.projectStatus,
+        accountId: params.accountId ?? source.accountId,
+        poDate: params.poDate ? new Date(params.poDate) : source.poDate,
         validFrom: amendmentStartDate,
-        validTo: source.validTo,
-        totalAmount: params.newApprovedAmount,
+        validTo: params.validTo ? new Date(params.validTo) : source.validTo,
+        totalAmount,
         status: "AMENDED_ACTIVE",
-        serviceType: source.serviceType,
-        billingType: source.billingType,
-        reimbursementLimit: source.reimbursementLimit,
-        isActive: source.isActive,
+        serviceType: (params.serviceType as any) ?? source.serviceType,
+        billingType: (params.billingType as any) ?? source.billingType,
+        reimbursementLimit: params.reimbursementLimit ?? source.reimbursementLimit,
+        isActive: params.isActive ?? source.isActive,
         parentPoId: source.id,
         items: {
-          create: sourceItems.map((i) => ({
+          create: items.map((i) => ({
             serviceId: i.serviceId,
             description: i.description,
             quantity: i.quantity,
@@ -100,7 +139,7 @@ export async function createTravelPOAmendment(params: {
           })),
         },
         employees: {
-          create: sourceEmployees.map((e) => ({ employeeId: e.employeeId })),
+          create: employeeIds.map((employeeId) => ({ employeeId })),
         },
       },
     });

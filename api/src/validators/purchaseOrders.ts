@@ -67,10 +67,12 @@ export const purchaseOrderSchema = purchaseOrderBaseSchema.extend({
   }
 });
 
-export const purchaseOrderUpdateSchema = purchaseOrderBaseSchema.partial().extend({
+const purchaseOrderUpdateBase = purchaseOrderBaseSchema.partial().extend({
   items: z.array(poItemSchema).min(1).optional(),
   employeeIds: z.array(z.string().uuid()).min(1).optional(),
-}).superRefine((val, ctx) => {
+});
+
+export const purchaseOrderUpdateSchema = purchaseOrderUpdateBase.superRefine((val, ctx) => {
   if (val.validFrom && val.validTo) {
     const start = new Date(val.validFrom);
     const end = new Date(val.validTo);
@@ -89,9 +91,9 @@ export const purchaseOrderUpdateSchema = purchaseOrderBaseSchema.partial().exten
   }
 });
 
-export const purchaseOrderAmendmentSchema = z.object({
+export const purchaseOrderAmendmentSchema = purchaseOrderUpdateBase.extend({
   amendmentStartDate: z.string().min(1),
-  newApprovedAmount: moneyField,
+  newApprovedAmount: moneyField.optional(),
   reason: safeTextField(500).optional(),
 }).superRefine((val, ctx) => {
   const start = new Date(val.amendmentStartDate);

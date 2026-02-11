@@ -6,12 +6,14 @@ import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { useToast } from "../../../../components/ToastProvider";
+import { ArrowLeft, ChevronDown, ChevronUp, Clock } from "lucide-react";
 
 export default function PurchaseOrderHistoryPage() {
   const params = useParams();
   const poId = params?.poId as string;
   const [po, setPo] = useState<any>(null);
   const [amendments, setAmendments] = useState<any[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const toast = useToast();
 
@@ -20,7 +22,11 @@ export default function PurchaseOrderHistoryPage() {
     const data = await apiFetch<any>(`/purchase-orders/${poId}`);
     setPo(data);
     const amendmentData = await apiFetch<any[]>(`/purchase-orders/${poId}/amendments`);
-    setAmendments(amendmentData || []);
+    const sorted = (amendmentData || []).sort((a, b) => (a.amendmentNumber || 0) - (b.amendmentNumber || 0));
+    setAmendments(sorted);
+    if (sorted.length > 0) {
+      setOpenId(sorted[sorted.length - 1].poId);
+    }
     setLoading(false);
   }
 
@@ -39,20 +45,33 @@ export default function PurchaseOrderHistoryPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="section-card space-y-2">
+        <div className="section-card space-y-2 bg-primary text-white border-primary">
           <div className="flex items-center justify-between">
-            <div>
-              <div className="section-title">PO History</div>
-              <div className="text-sm text-textMuted">{po.poNumber} • {po.account?.companyName || "-"}</div>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+                <Clock className="h-5 w-5" />
+              </span>
+              <div>
+                <div className="text-xl font-semibold">Amendment History</div>
+                <div className="text-sm text-white/80">Timeline for PO: {po.poNumber}</div>
+              </div>
             </div>
-            <button
-              className="btn-ghost"
-              type="button"
-              onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
-            >
-              Back to PO
-            </button>
+            <div className="text-right">
+              <div className="text-sm text-white/80">Vendor / Account</div>
+              <div className="text-base font-semibold">{po.account?.companyName || "-"}</div>
+            </div>
           </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            className="btn-black"
+            type="button"
+            onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+          >
+            <ArrowLeft className="h-4 w-4 text-white" />
+            Back to PO
+          </button>
         </div>
 
         <div className="section-card">
@@ -60,47 +79,82 @@ export default function PurchaseOrderHistoryPage() {
           {amendments.length === 0 ? (
             <div className="text-sm text-textMuted mt-2">No amendments recorded.</div>
           ) : (
-            <div className="mt-3 space-y-3">
-              {amendments.map((entry) => {
-                const statusClass =
-                  entry.status === "AMENDED_ACTIVE"
-                    ? "badge badge-success"
-                    : "badge badge-muted";
-                const statusLabel =
-                  entry.status === "AMENDED_ACTIVE"
-                    ? "Active"
-                    : "Original";
+            <div className="mt-4 space-y-3">
+              {amendments.map((entry, index) => {
+                const isOpen = openId === entry.poId;
+                const label = entry.amendmentNumber === 0 ? "Original" : `Amendment ${entry.amendmentNumber}`;
+                const badgeClass = entry.amendmentNumber === 0 ? "badge badge-dark" : "badge badge-warning";
+                const cumulativeTotal = amendments
+                  .slice(0, index + 1)
+                  .reduce((sum, row) => sum + Number(row.totalAmount || 0), 0);
                 return (
-                  <div key={entry.poId} className="flex items-center justify-between border border-border rounded-md p-3">
-                    <div>
-                      <div className="text-xs text-textMuted">{entry.type === "ORIGINAL" ? "Original" : "Amendment"}</div>
-                      <div className="text-sm">
-                        {(entry.validFrom ? String(entry.validFrom).slice(0, 10) : "-")} – {(entry.validTo ? String(entry.validTo).slice(0, 10) : "-")}
+                  <div key={entry.poId} className="rounded-md border border-border">
+                    <button
+                      type="button"
+                      className={`w-full px-4 py-3 flex items-center justify-between ${isOpen ? "bg-red-50" : "bg-white"}`}
+                      onClick={() => setOpenId(isOpen ? null : entry.poId)}
+                    >
+                      <div className="flex items-center gap-4 text-left">
+                        <span className={badgeClass}>{label}</span>
+                        <span className="text-sm font-medium">
+                          {(entry.validFrom ? String(entry.validFrom).slice(0, 10) : "-")} → {(entry.validTo ? String(entry.validTo).slice(0, 10) : "-")}
+                        </span>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        className="btn-ghost"
-                        type="button"
-                        onClick={() => {
-                          if (po.projectStatus === "CANCELLED") {
-                            toast.push("Project is cancelled.", "error");
-                            return;
-                          }
-                          if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(entry.status)) {
-                            toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be invoiced.", "error");
-                            return;
-                          }
-                          window.location.href = `/invoices?poId=${entry.poId}`;
-                        }}
-                      >
-                        Create Invoice
-                      </button>
-                      <div className="text-right">
-                        <div className="text-sm">{formatCurrency(entry.totalAmount || 0)}</div>
-                        <span className={statusClass}>{statusLabel}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-semibold text-primary">{formatCurrency(cumulativeTotal)}</span>
+                        {isOpen ? <ChevronUp className="h-4 w-4 text-textMuted" /> : <ChevronDown className="h-4 w-4 text-textMuted" />}
                       </div>
-                    </div>
+                    </button>
+                    {isOpen && (
+                      <div className="px-4 pb-4">
+                        <div className="mt-3 text-sm text-textMuted flex items-center justify-between">
+                          <span>This {label} Amount</span>
+                          <span className="font-semibold text-textPrimary">{formatCurrency(entry.totalAmount || 0)}</span>
+                        </div>
+                        <div className="mt-4 table-wrap">
+                          <table className="table table-auto">
+                            <thead>
+                              <tr>
+                                <th>Service Type</th>
+                                <th>Billing Type</th>
+                                <th className="amount-cell">Rate</th>
+                                <th>Qty</th>
+                                <th className="amount-cell">Total</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(entry.items || []).length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="text-center text-sm text-textMuted">No services listed.</td>
+                                </tr>
+                              ) : (
+                                (entry.items || []).map((item: any, idx: number) => (
+                                  <tr key={`${entry.poId}-${idx}`}>
+                                    <td>{item.serviceName}</td>
+                                    <td>
+                                      <span className={
+                                        item.billingType === "MONTHLY_FEE"
+                                          ? "badge badge-monthly"
+                                          : item.billingType === "ONE_TIME"
+                                          ? "badge badge-one-time"
+                                          : item.billingType === "REIMBURSEMENT_LIMIT"
+                                          ? "badge badge-limit"
+                                          : "badge badge-muted"
+                                      }>
+                                        {item.billingType || "-"}
+                                      </span>
+                                    </td>
+                                    <td className="amount-cell">{formatCurrency(item.unitPrice || 0)}</td>
+                                    <td>{item.quantity}</td>
+                                    <td className="amount-cell">{formatCurrency(item.total || 0)}</td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

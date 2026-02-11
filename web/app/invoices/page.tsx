@@ -183,9 +183,9 @@ export default function InvoicesPage() {
                       />
                       <IconButton
                         icon={<Eye className="h-4 w-4" />}
-                        tooltip="Details"
+                        tooltip="Preview PDF"
                         onClick={() => openPreview(inv.id)}
-                        ariaLabel="Details"
+                        ariaLabel="Preview PDF"
                         className="icon-button-eye"
                       />
                       <IconButton

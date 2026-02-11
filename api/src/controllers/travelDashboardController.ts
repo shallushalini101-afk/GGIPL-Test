@@ -52,6 +52,7 @@ export async function travelDashboard(_req: Request, res: Response) {
     return {
       poId: rec.poId,
       poNumber: rec.purchaseOrder?.poNumber,
+      poDate: rec.purchaseOrder?.poDate?.toISOString().slice(0, 10) || null,
       employeeId: rec.employeeId,
       employeeName: rec.employee?.name,
       totalAllowed,

@@ -62,7 +62,10 @@ export default function CreateAccountPage() {
       const fe = extractFieldErrors(err);
       if (fe) {
         setFieldErrors(fe);
-        toast.push(err.message || "Duplicate PAN/GSTIN.", "error");
+        const messages: string[] = [];
+        if (fe.pan) messages.push("PAN already exists. Use a different PAN.");
+        if (fe.gstNumber) messages.push("GSTIN already exists. Use a different GSTIN.");
+        toast.push(messages.join(" ") || err.message || "Duplicate PAN/GSTIN.", "error");
         return;
       }
       toast.push(err.message || "Failed to save account.", "error");
@@ -195,7 +198,7 @@ export default function CreateAccountPage() {
             <button className="btn-save" onClick={onSave} disabled={saving}>
               {saving ? "Saving..." : "Create Account"}
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/dashboard/accounts"; }}>
+            <button className="btn-black" type="button" onClick={() => { window.location.href = "/dashboard/accounts"; }}>
               Cancel
             </button>
           </div>

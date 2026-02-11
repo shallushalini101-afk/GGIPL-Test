@@ -39,19 +39,123 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     distinct: ["poId"],
   });
   const advanceSet = new Set(advances.map((row) => row.poId));
+  const parentMap = new Map<string, string | null>(pos.map((po) => [po.id, po.parentPoId || null]));
+  let missingParents = Array.from(new Set(pos.map((po) => po.parentPoId).filter(Boolean))) as string[];
+  while (missingParents.length > 0) {
+    const parents = await prisma.purchaseOrder.findMany({
+      where: { id: { in: missingParents } },
+      select: { id: true, parentPoId: true },
+    });
+    missingParents = [];
+    parents.forEach((p) => {
+      if (!parentMap.has(p.id)) {
+        parentMap.set(p.id, p.parentPoId || null);
+      }
+      if (p.parentPoId && !parentMap.has(p.parentPoId)) {
+        missingParents.push(p.parentPoId);
+      }
+    });
+  }
+  const amendCache = new Map<string, number>();
+  const rootCache = new Map<string, string>();
+  const getRootId = (poId: string) => {
+    if (rootCache.has(poId)) return rootCache.get(poId)!;
+    let current = poId;
+    let parent = parentMap.get(current) || null;
+    while (parent) {
+      current = parent;
+      parent = parentMap.get(current) || null;
+    }
+    rootCache.set(poId, current);
+    return current;
+  };
+  const getAmendmentNumber = (poId: string) => {
+    if (amendCache.has(poId)) return amendCache.get(poId)!;
+    let count = 0;
+    let current = parentMap.get(poId) || null;
+    while (current) {
+      count += 1;
+      current = parentMap.get(current) || null;
+    }
+    amendCache.set(poId, count);
+    return count;
+  };
+  const allPos = await prisma.purchaseOrder.findMany({
+    select: { id: true, parentPoId: true, totalAmount: true },
+  });
+  const allParentMap = new Map<string, string | null>(allPos.map((po) => [po.id, po.parentPoId || null]));
+  const allRootCache = new Map<string, string>();
+  const allAmendCache = new Map<string, number>();
+  const getAllRootId = (poId: string) => {
+    if (allRootCache.has(poId)) return allRootCache.get(poId)!;
+    let current = poId;
+    let parent = allParentMap.get(current) || null;
+    while (parent) {
+      current = parent;
+      parent = allParentMap.get(current) || null;
+    }
+    allRootCache.set(poId, current);
+    return current;
+  };
+  const getAllAmendmentNumber = (poId: string) => {
+    if (allAmendCache.has(poId)) return allAmendCache.get(poId)!;
+    let count = 0;
+    let current = allParentMap.get(poId) || null;
+    while (current) {
+      count += 1;
+      current = allParentMap.get(current) || null;
+    }
+    allAmendCache.set(poId, count);
+    return count;
+  };
+  const cumulativeByRoot = new Map<string, number>();
+  const breakdownByRoot = new Map<string, Array<{ amendmentNumber: number; totalAmount: number }>>();
+  allPos.forEach((po) => {
+    const rootId = getAllRootId(po.id);
+    const total = Number(po.totalAmount || 0);
+    cumulativeByRoot.set(rootId, (cumulativeByRoot.get(rootId) || 0) + total);
+    const entry = { amendmentNumber: getAllAmendmentNumber(po.id), totalAmount: total };
+    const list = breakdownByRoot.get(rootId) || [];
+    list.push(entry);
+    breakdownByRoot.set(rootId, list);
+  });
+  breakdownByRoot.forEach((list, key) => {
+    list.sort((a, b) => a.amendmentNumber - b.amendmentNumber);
+    breakdownByRoot.set(key, list);
+  });
+  const allInvoices = await prisma.invoice.findMany({
+    select: { poId: true, subtotal: true, irnStatus: true },
+  });
+  const cumulativeInvoicedByRoot = new Map<string, number>();
+  allInvoices.forEach((inv) => {
+    if (!inv.poId) return;
+    if (inv.irnStatus === "CANCELLED") return;
+    const rootId = getAllRootId(inv.poId);
+    const subtotal = Number(inv.subtotal || 0);
+    cumulativeInvoicedByRoot.set(rootId, (cumulativeInvoicedByRoot.get(rootId) || 0) + subtotal);
+  });
   const enriched = pos.map((po) => {
     const poAmount = Number(po.totalAmount || 0);
     const invoicedAmount = po.invoices
       .filter((inv) => inv.irnStatus !== "CANCELLED")
       .reduce((sum, inv) => sum + Number(inv.subtotal || 0), 0);
     const balanceAmount = Math.max(0, poAmount - invoicedAmount);
+    const rootId = getRootId(po.id);
+    const cumulativeAmount = cumulativeByRoot.get(rootId) || poAmount;
+    const cumulativeInvoicedAmount = cumulativeInvoicedByRoot.get(rootId) || 0;
+    const cumulativeBalanceAmount = Math.max(0, cumulativeAmount - cumulativeInvoicedAmount);
     return {
       ...po,
       poAmount,
+      cumulativeAmount,
+      cumulativeBreakdown: breakdownByRoot.get(rootId) || [],
+      cumulativeInvoicedAmount,
+      cumulativeBalanceAmount,
       invoicedAmount,
       balanceAmount,
       hasAmendments: (po.amendments || []).length > 0,
       isAmended: Boolean(po.parentPoId || po.supersededByPoId),
+      amendmentNumber: getAmendmentNumber(po.id),
       hasTravelAdvance: advanceSet.has(po.id),
     };
   });
@@ -80,13 +184,42 @@ export async function getPurchaseOrder(req: Request, res: Response) {
     .filter((inv) => inv.irnStatus !== "CANCELLED")
     .reduce((sum, inv) => sum + Number(inv.subtotal || 0), 0);
   const balanceAmount = Math.max(0, poAmount - invoicedAmount);
+  let amendmentNumber = 0;
+  let currentParent = po.parentPoId;
+  while (currentParent) {
+    amendmentNumber += 1;
+    const parent = await prisma.purchaseOrder.findUnique({
+      where: { id: currentParent },
+      select: { id: true, parentPoId: true },
+    });
+    if (!parent) break;
+    currentParent = parent.parentPoId;
+  }
+  let rootId = po.id;
+  currentParent = po.parentPoId;
+  while (currentParent) {
+    rootId = currentParent;
+    const parent = await prisma.purchaseOrder.findUnique({
+      where: { id: currentParent },
+      select: { id: true, parentPoId: true },
+    });
+    if (!parent) break;
+    currentParent = parent.parentPoId;
+  }
+  const chain = await prisma.purchaseOrder.findMany({
+    where: { OR: [{ id: rootId }, { parentPoId: rootId }] },
+    select: { id: true, totalAmount: true },
+  });
+  const cumulativeAmount = chain.reduce((sum, row) => sum + Number(row.totalAmount || 0), 0);
   return res.json({
     ...po,
     poAmount,
+    cumulativeAmount,
     invoicedAmount,
     balanceAmount,
     hasAmendments: (po.amendments || []).length > 0,
     isAmended: Boolean(po.parentPoId || po.supersededByPoId),
+    amendmentNumber,
     hasTravelAdvance: Boolean(advance),
   });
 }
@@ -325,16 +458,29 @@ export async function deletePurchaseOrder(req: Request, res: Response) {
   return res.json({ message: "Purchase order deleted" });
 }
 
-export async function createPurchaseOrderAmendment(req: Request, res: Response) {
-  const { id } = req.params;
-  const data = req.body as any;
-  try {
-    const amended = await createTravelPOAmendment({
-      originalPoId: id,
-      amendmentStartDate: data.amendmentStartDate,
-      newApprovedAmount: data.newApprovedAmount,
-      reason: data.reason,
-    });
+  export async function createPurchaseOrderAmendment(req: Request, res: Response) {
+    const { id } = req.params;
+    const data = req.body as any;
+    try {
+      const amended = await createTravelPOAmendment({
+        originalPoId: id,
+        amendmentStartDate: data.amendmentStartDate,
+        newApprovedAmount: data.newApprovedAmount ?? data.totalAmount,
+        reason: data.reason,
+        poNumber: data.poNumber,
+        projectName: data.projectName,
+        poTitles: data.poTitles,
+        projectStatus: data.projectStatus,
+        accountId: data.accountId,
+        poDate: data.poDate,
+        validTo: data.validTo,
+        serviceType: data.serviceType,
+        billingType: data.billingType,
+        reimbursementLimit: data.reimbursementLimit,
+        isActive: data.isActive,
+        items: data.items,
+        employeeIds: data.employeeIds,
+      });
 
     await logAudit({
       entityType: "PurchaseOrder",
@@ -391,17 +537,40 @@ export async function getPurchaseOrderAmendments(req: Request, res: Response) {
   const chain = await prisma.purchaseOrder.findMany({
     where: { id: { in: Array.from(collectedIds) } },
     orderBy: { validFrom: "asc" },
+    include: {
+      items: { include: { service: true } },
+    },
   });
 
+  const parentMap = new Map<string, string | null>(
+    chain.map((entry) => [entry.id, entry.parentPoId ?? null])
+  );
+  const amendmentNumberFor = (poId: string) => {
+    let count = 0;
+    let current = parentMap.get(poId) || null;
+    while (current) {
+      count += 1;
+      current = parentMap.get(current) || null;
+    }
+    return count;
+  };
   const response = chain.map((entry) => {
     return {
       poId: entry.id,
       type: entry.id === rootId ? "ORIGINAL" : "AMENDMENT",
+      amendmentNumber: amendmentNumberFor(entry.id),
       validFrom: entry.validFrom,
       validTo: entry.validTo,
       totalAmount: entry.totalAmount,
       status: entry.status,
       parentPoId: entry.parentPoId ?? null,
+      items: (entry.items || []).map((i) => ({
+        serviceName: i.service?.name || i.description || "Service",
+        billingType: i.billingType || entry.billingType || null,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice,
+        total: i.total,
+      })),
     };
   });
 

@@ -118,10 +118,10 @@ export default function EmployeeDetailPage() {
               <button
                 className="btn-icon w-full"
                 type="button"
-                onClick={() => setShowEdit((v) => !v)}
+                onClick={() => setShowEdit(true)}
               >
                 <Edit2 className="h-4 w-4" />
-                <span>{showEdit ? "Hide Edit" : "Edit Profile"}</span>
+                <span>Edit Profile</span>
               </button>
             </div>
 
@@ -193,48 +193,70 @@ export default function EmployeeDetailPage() {
         </div>
 
         {showEdit && (
-          <div className="section-card space-y-4">
-            <div className="form-section-title">Edit Profile</div>
-            <div className="form-grid">
-              <div>
-                <label className="text-sm text-textMuted">Employee Name</label>
-                <input className="input mt-2" placeholder="e.g., Arjun Nair" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            onClick={() => setShowEdit(false)}
+          >
+            <div
+              className="w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div className="text-lg font-semibold">Edit Profile</div>
+                <button
+                  className="inline-flex items-center gap-2 rounded-md px-3 py-2 bg-sky-600 text-white hover:bg-sky-700 transition duration-150"
+                  type="button"
+                  onClick={() => setShowEdit(false)}
+                  disabled={saving}
+                >
+                  Close
+                </button>
               </div>
-              <div>
-                <label className="text-sm text-textMuted">Contact Number</label>
-                <input className="input mt-2" placeholder="e.g., 9876543210" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
+              <div className="mt-4 space-y-4">
+                <div className="form-grid">
+                  <div>
+                    <label className="text-sm text-textMuted">Employee Name</label>
+                    <input className="input mt-2" placeholder="e.g., Arjun Nair" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Contact Number</label>
+                    <input className="input mt-2" placeholder="e.g., 9876543210" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="text-sm text-textMuted">Address</label>
+                    <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Email</label>
+                    <input className="input mt-2" placeholder="e.g., arjun@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Bank Name</label>
+                    <input className="input mt-2" placeholder="e.g., HDFC Bank" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">IFSC Code</label>
+                    <input className="input mt-2" placeholder="e.g., HDFC0001234" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Account Number</label>
+                    <input className="input mt-2" placeholder="e.g., 12345678901" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Branch Name</label>
+                    <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <button className="btn-icon" type="button" onClick={onSave} disabled={saving}>
+                    {saving ? <div className="spinner" /> : null}
+                    <span>{saving ? "Saving..." : "Save Profile"}</span>
+                  </button>
+                  <button className="btn-black" type="button" onClick={() => setShowEdit(false)} disabled={saving}>
+                    Cancel
+                  </button>
+                </div>
               </div>
-              <div className="col-span-2">
-                <label className="text-sm text-textMuted">Address</label>
-                <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Email</label>
-                <input className="input mt-2" placeholder="e.g., arjun@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Bank Name</label>
-                <input className="input mt-2" placeholder="e.g., HDFC Bank" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">IFSC Code</label>
-                <input className="input mt-2" placeholder="e.g., HDFC0001234" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Account Number</label>
-                <input className="input mt-2" placeholder="e.g., 12345678901" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Branch Name</label>
-                <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button className="btn-icon" type="button" onClick={onSave} disabled={saving}>
-                {saving ? <div className="spinner" /> : null}
-                <span>{saving ? "Saving..." : "Save Profile"}</span>
-              </button>
-              <button className="btn-ghost" type="button" onClick={() => setShowEdit(false)}>Cancel</button>
             </div>
           </div>
         )}

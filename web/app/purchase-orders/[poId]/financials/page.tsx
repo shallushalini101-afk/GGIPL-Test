@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
-import { apiFetch } from "../../../../lib/api";
+import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { useToast } from "../../../../components/ToastProvider";
-import { FileText, Wallet, Plane, Plus, Eye, ArrowLeft } from "lucide-react";
+import { FileText, Wallet, Plane, Plus, Eye, ArrowLeft, Download } from "lucide-react";
 import { IconButton } from "../../../../components/ui/IconButton";
 
 function hasTravelService(po: any) {
@@ -26,6 +26,11 @@ export default function PurchaseOrderFinancialsPage() {
   const [travelInvoices, setTravelInvoices] = useState<any[]>([]);
   const [advances, setAdvances] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAdvanceModal, setShowAdvanceModal] = useState(false);
+  const [advanceEmployeeId, setAdvanceEmployeeId] = useState("");
+  const [advanceAmount, setAdvanceAmount] = useState<number | "">("");
+  const [advanceError, setAdvanceError] = useState<string | null>(null);
+  const [advanceSaving, setAdvanceSaving] = useState(false);
   const toast = useToast();
 
   async function load() {
@@ -44,6 +49,44 @@ export default function PurchaseOrderFinancialsPage() {
   useEffect(() => {
     if (poId) load();
   }, [poId]);
+
+  function openPdf(path: string) {
+    const token = getToken();
+    const url = `${API_BASE_URL}${path}`;
+    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  async function onRecordAdvance() {
+    setAdvanceError(null);
+    if (!advanceEmployeeId) {
+      setAdvanceError("Employee is required.");
+      return;
+    }
+    if (advanceAmount === "" || Number(advanceAmount) <= 0) {
+      setAdvanceError("Amount must be greater than 0.");
+      return;
+    }
+    try {
+      setAdvanceSaving(true);
+      await apiFetch(`/travel-advances`, {
+        method: "POST",
+        body: JSON.stringify({
+          poId,
+          employeeId: advanceEmployeeId,
+          amount: Number(advanceAmount),
+        }),
+      });
+      toast.push("Advance recorded.", "success");
+      setShowAdvanceModal(false);
+      setAdvanceEmployeeId("");
+      setAdvanceAmount("");
+      await load();
+    } catch (err: any) {
+      setAdvanceError(err.message || "Failed to record advance.");
+    } finally {
+      setAdvanceSaving(false);
+    }
+  }
 
   if (loading || !po) {
     return (
@@ -72,26 +115,29 @@ export default function PurchaseOrderFinancialsPage() {
               </div>
             </div>
             <div className="table-actions">
-              <IconButton
-                icon={<ArrowLeft className="h-4 w-4" />}
-                tooltip="Back to PO"
+              <button
+                className="btn-black"
+                type="button"
                 onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
-                ariaLabel="Back to PO"
-                className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
-              />
-              <IconButton
-                icon={<Plus className="h-4 w-4" />}
-                tooltip={!allowAdvance ? "Advance is available only for POs with Travel service items" : "Record Advance"}
+              >
+                <ArrowLeft className="h-4 w-4 text-white" />
+                Back to PO
+              </button>
+              <button
+                className="inline-flex items-center gap-2 rounded-md px-3 py-2 bg-amber-400 text-black hover:bg-amber-500 transition duration-150 disabled:opacity-60"
+                type="button"
                 onClick={() => {
                   if (!allowAdvance) {
                     return;
                   }
-                  window.location.href = `/purchase-orders/${po.id}/financials/advance`;
+                  setShowAdvanceModal(true);
                 }}
                 disabled={!allowAdvance}
-                ariaLabel="Record Advance"
-                className="bg-amber-500 text-white border-amber-500 hover:bg-amber-600 hover:border-amber-600"
-              />
+                title={!allowAdvance ? "Advance is available only for POs with Travel service items" : "Record Advance"}
+              >
+                <Wallet className="h-4 w-4 text-black" />
+                Record Advance
+              </button>
             </div>
           </div>
         </div>
@@ -138,6 +184,13 @@ export default function PurchaseOrderFinancialsPage() {
                               onClick={() => { window.location.href = `/invoices/${inv.id}/preview`; }}
                               ariaLabel="View Invoice"
                               className="icon-button-eye"
+                            />
+                            <IconButton
+                              icon={<Download className="h-4 w-4" />}
+                              tooltip="Download PDF"
+                              onClick={() => openPdf(`/invoices/${inv.id}/pdf`)}
+                              ariaLabel="Download PDF"
+                              className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
                             />
                           </div>
                         </td>
@@ -230,6 +283,13 @@ export default function PurchaseOrderFinancialsPage() {
                               ariaLabel="View Travel Invoice"
                               className="icon-button-eye"
                             />
+                            <IconButton
+                              icon={<Download className="h-4 w-4" />}
+                              tooltip="Download PDF"
+                              onClick={() => openPdf(`/travel-invoices/${inv.id}/pdf`)}
+                              ariaLabel="Download PDF"
+                              className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
+                            />
                           </div>
                         </td>
                       </tr>
@@ -242,6 +302,82 @@ export default function PurchaseOrderFinancialsPage() {
           </div>
         </div>
       </div>
+
+      {showAdvanceModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => {
+            setShowAdvanceModal(false);
+            setAdvanceError(null);
+          }}
+        >
+          <div
+            className="w-full max-w-xl rounded-lg bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-lg font-semibold">Record Advance Payment</div>
+            <div className="mt-2 text-sm text-textMuted">
+              {po?.poNumber || "-"} | {po?.account?.companyName || "-"}
+            </div>
+
+            {!allowAdvance && (
+              <div className="form-error mt-4">
+                Advances are available only for POs that include Travel service items.
+              </div>
+            )}
+
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="text-sm text-textMuted">Employee</label>
+                <select
+                  className="input mt-2"
+                  value={advanceEmployeeId}
+                  onChange={(e) => setAdvanceEmployeeId(e.target.value)}
+                >
+                  <option value="">Select Employee</option>
+                  {(po?.employees || []).map((pe: any) => (
+                    <option key={pe.employeeId} value={pe.employeeId}>{pe.employee?.name || "Employee"}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Amount</label>
+                <input
+                  className="input mt-2"
+                  type="number"
+                  placeholder="e.g., 15000"
+                  value={advanceAmount}
+                  onChange={(e) => setAdvanceAmount(e.target.value === "" ? "" : Number(e.target.value))}
+                />
+              </div>
+              {advanceError && <div className="form-error">{advanceError}</div>}
+            </div>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                className="btn-black"
+                type="button"
+                onClick={() => {
+                  setShowAdvanceModal(false);
+                  setAdvanceError(null);
+                }}
+                disabled={advanceSaving}
+              >
+                Back to PO
+              </button>
+              <button
+                className="btn-icon"
+                type="button"
+                onClick={onRecordAdvance}
+                disabled={advanceSaving || !allowAdvance}
+              >
+                {advanceSaving ? <div className="spinner" /> : null}
+                <span>{advanceSaving ? "Saving..." : "Record Advance"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </AppShell>
   );

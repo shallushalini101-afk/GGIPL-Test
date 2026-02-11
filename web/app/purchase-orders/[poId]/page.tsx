@@ -30,12 +30,6 @@ export default function PurchaseOrderDetailPage() {
   const [advances, setAdvances] = useState<any[]>([]);
   const [travelInvoices, setTravelInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAmendmentModal, setShowAmendmentModal] = useState(false);
-  const [amendmentStartDate, setAmendmentStartDate] = useState("");
-  const [newAmount, setNewAmount] = useState<number | "">("");
-  const [reason, setReason] = useState("");
-  const [amendLoading, setAmendLoading] = useState(false);
-  const [amendError, setAmendError] = useState<string | null>(null);
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [advanceEmployeeId, setAdvanceEmployeeId] = useState("");
   const [advanceAmount, setAdvanceAmount] = useState<number | "">("");
@@ -64,6 +58,13 @@ export default function PurchaseOrderDetailPage() {
     hasTravelService(po) &&
     po?.projectStatus !== "CANCELLED" &&
     !po?.supersededByPoId;
+  const billingBadge = (value?: string) => {
+    const type = (value || "").toUpperCase();
+    if (type === "MONTHLY_FEE") return "badge badge-monthly";
+    if (type === "ONE_TIME") return "badge badge-one-time";
+    if (type === "REIMBURSEMENT_LIMIT") return "badge badge-limit";
+    return "badge badge-muted";
+  };
 
   async function load() {
     setLoading(true);
@@ -96,55 +97,9 @@ export default function PurchaseOrderDetailPage() {
     ["SUBMITTED", "ISSUED"].includes(t.status)
   );
   const paidTravelInvoices = travelInvoices.filter((t) => t.status === "PAID");
-  const totalContractValue = Number(po.poAmount ?? po.totalAmount ?? 0);
+  const totalContractValue = Number(po.cumulativeAmount ?? po.poAmount ?? po.totalAmount ?? 0);
   const projectTitle = po.projectName || (po.poTitles && po.poTitles[0]) || "";
   const serviceItemsTotal = (po.items || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0);
-
-  async function submitAmendment() {
-    setAmendError(null);
-    const today = new Date();
-    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const start = new Date(amendmentStartDate);
-    if (!amendmentStartDate || Number.isNaN(start.getTime())) {
-      setAmendError("Amendment start date is required.");
-      return;
-    }
-    const startDateOnly = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    if (startDateOnly < todayDate) {
-      setAmendError("Amendment start date cannot be in the past.");
-      return;
-    }
-    if (newAmount === "" || Number(newAmount) <= 0) {
-      setAmendError("New approved amount must be greater than 0.");
-      return;
-    }
-    if (!reason.trim()) {
-      setAmendError("Reason is required.");
-      return;
-    }
-    try {
-      setAmendLoading(true);
-      const result = await apiFetch<any>(`/purchase-orders/${po.id}/amend`, {
-        method: "POST",
-        body: JSON.stringify({
-          amendmentStartDate,
-          newApprovedAmount: Number(newAmount),
-          reason: reason.trim(),
-        }),
-      });
-      const newPoId = result?.amended?.id;
-      if (newPoId) {
-        setShowAmendmentModal(false);
-        window.location.href = `/purchase-orders/${newPoId}`;
-        return;
-      }
-      setAmendError("Amendment created, but new PO could not be opened.");
-    } catch (err: any) {
-      setAmendError(err.message || "Failed to create amendment.");
-    } finally {
-      setAmendLoading(false);
-    }
-  }
 
   async function submitAdvance() {
     setAdvanceError(null);
@@ -205,7 +160,11 @@ export default function PurchaseOrderDetailPage() {
                 >
                   {po.projectStatus || "ACTIVE"}
                 </span>
-                {po.isAmended && <span className="badge badge-warning">Amended</span>}
+                {po.amendmentNumber && Number(po.amendmentNumber) > 0 ? (
+                  <span className="badge badge-warning">Amendment {po.amendmentNumber}</span>
+                ) : (
+                  po.isAmended && <span className="badge badge-warning">Amended</span>
+                )}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {(po.items || []).length === 0 ? (
@@ -271,7 +230,7 @@ export default function PurchaseOrderDetailPage() {
                       toast.push("This PO is superseded. Amend the latest PO.", "error");
                       return;
                     }
-                    setShowAmendmentModal(true);
+                    window.location.href = `/purchase-orders/${po.id}/edit?amend=1`;
                   }}
                   ariaLabel="Create Amendment"
                 />
@@ -310,7 +269,9 @@ export default function PurchaseOrderDetailPage() {
             </div>
             <div>
               <div className="text-sm text-textMuted">Billing Type</div>
-              <div className="text-base">{po.billingType || "-"}</div>
+              <div className="text-base">
+                <span className={billingBadge(po.billingType)}>{po.billingType || "-"}</span>
+              </div>
             </div>
             {po.billingType === "REIMBURSEMENT_LIMIT" && (
               <div>
@@ -329,66 +290,18 @@ export default function PurchaseOrderDetailPage() {
           </div>
         </div>
 
-        {showAmendmentModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
-              <div className="text-lg font-semibold">Create Amendment</div>
-              <div className="mt-4 space-y-4">
-                <div>
-                  <label className="text-sm text-textMuted">Amendment Start Date</label>
-                  <input
-                    className="input mt-2"
-                    type="date"
-                    placeholder="e.g., 2026-02-15"
-                    value={amendmentStartDate}
-                    onChange={(e) => setAmendmentStartDate(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">New Approved Amount</label>
-                  <input
-                    className="input mt-2"
-                    type="number"
-                    placeholder="e.g., 500000"
-                    value={newAmount}
-                    onChange={(e) => setNewAmount(e.target.value === "" ? "" : Number(e.target.value))}
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-textMuted">Reason</label>
-                  <textarea
-                    className="input mt-2 h-24"
-                    placeholder="e.g., Scope increased due to additional resources"
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </div>
-                {amendError && <div className="form-error">{amendError}</div>}
-              </div>
-              <div className="mt-6 flex gap-3">
-                <button className="btn-icon" type="button" onClick={submitAmendment} disabled={amendLoading}>
-                  {amendLoading ? <div className="spinner" /> : null}
-                  <span>{amendLoading ? "Submitting..." : "Submit Amendment"}</span>
-                </button>
-                <button
-                  className="btn-ghost"
-                  type="button"
-                  onClick={() => {
-                    setShowAmendmentModal(false);
-                    setAmendError(null);
-                  }}
-                  disabled={amendLoading}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {showAdvanceModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            onClick={() => {
+              setShowAdvanceModal(false);
+              setAdvanceError(null);
+            }}
+          >
+            <div
+              className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="text-lg font-semibold">Create Travel Advance</div>
               <div className="mt-4 space-y-4">
                 <div>
@@ -502,7 +415,10 @@ export default function PurchaseOrderDetailPage() {
                   <div className="mt-3 space-y-2 text-sm">
                     <div><span className="text-textMuted">Start Date:</span> {po.validFrom?.slice(0, 10) || "-"}</div>
                     <div><span className="text-textMuted">End Date:</span> {po.validTo?.slice(0, 10) || "-"}</div>
-                    <div><span className="text-textMuted">Billing Type:</span> {po.billingType || "-"}</div>
+                    <div>
+                      <span className="text-textMuted">Billing Type:</span>{" "}
+                      <span className={billingBadge(po.billingType)}>{po.billingType || "-"}</span>
+                    </div>
                     <div><span className="text-textMuted">Current Version:</span> Amendment {Math.max(0, (amendments || []).length - 1)}</div>
                   </div>
                 </div>
@@ -550,8 +466,8 @@ export default function PurchaseOrderDetailPage() {
 
               <div>
                 <div className="section-title">Service Items</div>
-                <div className="mt-3 table-wrap">
-                  <table className="table">
+                <div className="mt-3 table-wrap table-wrap-fit">
+                  <table className="table table-auto table-fit">
                     <thead>
                       <tr>
                         <th>Service No</th>
@@ -578,7 +494,7 @@ export default function PurchaseOrderDetailPage() {
                             </div>
                           </td>
                           <td>
-                            <span className="badge badge-muted">{item.billingType || po.billingType || "Monthly"}</span>
+                            <span className={billingBadge(item.billingType || po.billingType)}>{item.billingType || po.billingType || "Monthly"}</span>
                           </td>
                           <td>{formatCurrency(item.unitPrice || 0)}</td>
                           <td>{item.quantity}</td>
@@ -604,8 +520,8 @@ export default function PurchaseOrderDetailPage() {
               {invoices.length === 0 ? (
                 <div className="text-sm text-textMuted mt-2">No invoices yet.</div>
               ) : (
-                <div className="mt-3 table-wrap">
-                  <table className="table table-auto">
+                <div className="mt-3 table-wrap table-wrap-fit">
+                  <table className="table table-auto table-fit">
                     <thead>
                       <tr>
                         <th>Invoice Number</th>
@@ -649,7 +565,7 @@ export default function PurchaseOrderDetailPage() {
                     {paidTravelInvoices.length === 0 ? (
                       <div className="text-sm text-textMuted mt-2">No paid travel invoices found.</div>
                     ) : (
-                      <div className="mt-3 table-wrap">
+                      <div className="mt-3 table-wrap table-wrap-fit">
                         <table className="table table-auto table-fit">
                           <thead>
                             <tr>
@@ -705,7 +621,7 @@ export default function PurchaseOrderDetailPage() {
                     {advances.length === 0 ? (
                       <div className="text-sm text-textMuted mt-2">No advances recorded.</div>
                     ) : (
-                      <div className="mt-3 table-wrap">
+                      <div className="mt-3 table-wrap table-wrap-fit">
                         <table className="table table-auto table-fit">
                           <thead>
                             <tr>

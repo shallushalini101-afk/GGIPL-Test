@@ -64,6 +64,13 @@ export function Breadcrumbs() {
           }
           return;
         }
+        if (parentSegment === "employees") {
+          const employee = await apiFetch<any>(`/employees/${idSegment}`);
+          if (employee?.name) {
+            setLabelOverrides((prev) => ({ ...prev, [pathKey]: employee.name }));
+          }
+          return;
+        }
         if (parentSegment === "travel-invoices") {
           const tr = await apiFetch<any>(`/travel-invoices/${idSegment}`);
           if (tr?.trNumber) {
@@ -102,6 +109,7 @@ export function Breadcrumbs() {
     accounts: LayoutGrid,
     profile: User,
     "audit-logs": FileText,
+    settings: LayoutGrid,
   };
 
   const crumbs = [{ href: "/dashboard", label: "Dashboard", isLast: segments.length === 0 }];

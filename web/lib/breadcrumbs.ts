@@ -13,5 +13,6 @@ export const breadcrumbLabelMap: Record<string, string> = {
   "service-types": "Service Types",
   services: "Services",
   "travel-dashboard": "Travel Dashboard",
+  settings: "Settings",
   profile: "Profile",
 };

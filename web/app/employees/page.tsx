@@ -6,7 +6,7 @@ import { apiFetch } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, Edit2, Trash2, IdCard, Eye } from "lucide-react";
+import { Plus, Trash2, IdCard, Eye } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
@@ -73,12 +73,6 @@ export default function EmployeesPage() {
                       onClick={() => (window.location.href = `/employees/${e.id}`)}
                       ariaLabel="View Details"
                       className="icon-button-eye"
-                    />
-                    <IconButton
-                      icon={<Edit2 className="h-4 w-4" />}
-                      tooltip="Edit Employee"
-                      onClick={() => { window.location.href = `/employees/${e.id}/edit`; }}
-                      ariaLabel="Edit Employee"
                     />
                     <IconButton
                       icon={<Trash2 className="h-4 w-4" />}

@@ -178,9 +178,9 @@ export default function DebitNotesPage() {
                     />
                     <IconButton
                       icon={<Eye className="h-4 w-4" />}
-                      tooltip="Details"
+                      tooltip="Preview PDF"
                       onClick={() => (window.location.href = `/debit-notes/${note.id}/preview`)}
-                      ariaLabel="Details"
+                      ariaLabel="Preview PDF"
                       className="icon-button-eye"
                     />
                     <IconButton

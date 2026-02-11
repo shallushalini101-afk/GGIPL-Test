@@ -11,6 +11,7 @@ import { formatCurrency } from "../../../lib/formatCurrency";
 type Row = {
   poId: string;
   poNumber: string;
+  poDate: string | null;
   employeeId: string;
   employeeName: string;
   totalAllowed: number;
@@ -27,8 +28,9 @@ type Row = {
 export default function TravelDashboardPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
+  const [yearFilter, setYearFilter] = useState<string>("all");
 
-  const exportToCsv = () => {
+  const exportToExcel = () => {
     const headers = [
       "PO Number",
       "Employee",
@@ -41,7 +43,7 @@ export default function TravelDashboardPage() {
       "Amendments Needed",
       "Remaining Balance",
     ];
-    const lines = filtered.map((r) => [
+    const rows = filtered.map((r) => [
       r.poNumber || "-",
       r.employeeName || "-",
       String(r.totalAllowed ?? 0),
@@ -53,13 +55,17 @@ export default function TravelDashboardPage() {
       String(r.amendmentsNeeded ?? 0),
       String(r.remainingBalance ?? 0),
     ]);
-    const escape = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
-    const csv = [headers.map(escape).join(","), ...lines.map((row) => row.map(escape).join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const escape = (val: string) => String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const tableRows = [
+      `<tr>${headers.map((h) => `<th>${escape(h)}</th>`).join("")}</tr>`,
+      ...rows.map((row) => `<tr>${row.map((c) => `<td>${escape(c)}</td>`).join("")}</tr>`),
+    ].join("");
+    const html = `<table>${tableRows}</table>`;
+    const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "travel-dashboard.csv";
+    link.download = "travel-dashboard.xls";
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -70,11 +76,33 @@ export default function TravelDashboardPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
+    const base = rows.filter((r) => {
+      if (yearFilter === "all") return true;
+      const year = r.poDate ? new Date(r.poDate).getFullYear().toString() : "";
+      return year === yearFilter;
+    });
+    if (!q) return base;
+    return base.filter((r) =>
       [r.poNumber, r.employeeName].some((v) => (v || "").toLowerCase().includes(q))
     );
-  }, [rows, search]);
+  }, [rows, search, yearFilter]);
+
+  const years = useMemo(() => {
+    const set = new Set<string>();
+    rows.forEach((r) => {
+      if (r.poDate) set.add(new Date(r.poDate).getFullYear().toString());
+    });
+    return Array.from(set).sort((a, b) => Number(b) - Number(a));
+  }, [rows]);
+
+  const summary = useMemo(() => {
+    const totalAllowed = filtered.reduce((sum, r) => sum + Number(r.totalAllowed || 0), 0);
+    const invoicesRaised = filtered.reduce((sum, r) => sum + Number(r.invoicesRaised || 0), 0);
+    const pendingInvoicing = filtered.reduce((sum, r) => sum + Number(r.billsNotYetInvoiced || 0), 0);
+    const remainingBalance = filtered.reduce((sum, r) => sum + Number(r.remainingBalance || 0), 0);
+    const poCount = new Set(filtered.map((r) => r.poId)).size;
+    return { totalAllowed, invoicesRaised, pendingInvoicing, remainingBalance, poCount };
+  }, [filtered]);
 
   return (
     <AppShell>
@@ -83,7 +111,17 @@ export default function TravelDashboardPage() {
           <h1 className="section-title">Travel Dashboard</h1>
           <div className="flex items-center gap-2">
             <SearchInput className="max-w-sm" placeholder="Search by PO or Employee..." value={search} onChange={(v) => { setSearch(v); }} />
-            <button className="btn-icon" type="button" onClick={exportToCsv}>
+            <select
+              className="input max-w-[140px]"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+            >
+              <option value="all">All Years</option>
+              {years.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+            <button className="btn-icon" type="button" onClick={exportToExcel}>
               Export Excel
             </button>
           </div>
@@ -121,6 +159,28 @@ export default function TravelDashboardPage() {
           ]}
           data={filtered}
         />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="rounded-lg border border-red-600 bg-red-600 px-4 py-3 text-white">
+            <div className="text-sm">Total Travel Budget</div>
+            <div className="text-xl font-semibold">{formatCurrency(summary.totalAllowed)}</div>
+            <div className="text-xs">{summary.poCount} POs</div>
+          </div>
+          <div className="rounded-lg border border-emerald-500 bg-emerald-500 px-4 py-3 text-white">
+            <div className="text-sm">Invoices Raised</div>
+            <div className="text-xl font-semibold">{formatCurrency(summary.invoicesRaised)}</div>
+            <div className="text-xs">{summary.poCount} POs</div>
+          </div>
+          <div className="rounded-lg border border-amber-500 bg-amber-500 px-4 py-3 text-white">
+            <div className="text-sm">Pending Invoicing</div>
+            <div className="text-xl font-semibold">{formatCurrency(summary.pendingInvoicing)}</div>
+            <div className="text-xs">{summary.poCount} POs</div>
+          </div>
+          <div className="rounded-lg border border-sky-500 bg-sky-500 px-4 py-3 text-white">
+            <div className="text-sm">Balance Remaining</div>
+            <div className="text-xl font-semibold">{formatCurrency(summary.remainingBalance)}</div>
+            <div className="text-xs">Available budget</div>
+          </div>
+        </div>
       </div>
     </AppShell>
   );

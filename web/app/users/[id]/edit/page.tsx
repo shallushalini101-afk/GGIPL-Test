@@ -105,11 +105,27 @@ export default function EditUserPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
-        <div className="section-card space-y-4">
-          <div className="section-title">Edit User</div>
-          <div className="form-section-title-muted">User Details</div>
-          <div className="form-grid">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        onClick={() => { window.location.href = "/users"; }}
+      >
+        <div
+          className="w-full max-w-4xl rounded-lg bg-white p-6 shadow-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between">
+            <div className="section-title">Edit User</div>
+            <button
+              className="inline-flex items-center gap-2 rounded-md px-3 py-2 bg-sky-600 text-white hover:bg-sky-700 transition duration-150"
+              type="button"
+              onClick={() => { window.location.href = "/users"; }}
+              disabled={saving}
+            >
+              Close
+            </button>
+          </div>
+          <div className="form-section-title-muted mt-3">User Details</div>
+          <div className="form-grid mt-4">
             <div>
               <label className="text-sm text-textMuted">Name</label>
               <input className="input mt-2" placeholder="e.g., Priya Sharma" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -163,7 +179,7 @@ export default function EditUserPage() {
               {saving ? <div className="spinner" /> : <Users className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Update User"}</span>
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/users"; }}>
+            <button className="btn-black" type="button" onClick={() => { window.location.href = "/users"; }} disabled={saving}>
               Cancel
             </button>
           </div>

@@ -77,6 +77,12 @@ export default function CompanySettingsPage() {
       if (fe) {
         setFieldErrors(fe);
         setMessage(null);
+        const messages: string[] = [];
+        if (fe.pan) messages.push("PAN already exists. Use a different PAN.");
+        if (fe.gstin) messages.push("GSTIN already exists. Use a different GSTIN.");
+        if (messages.length > 0) {
+          toast.push(messages.join(" "), "error");
+        }
         return;
       }
       setMessage(err.message);

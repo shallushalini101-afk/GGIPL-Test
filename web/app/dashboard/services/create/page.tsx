@@ -76,16 +76,23 @@ export default function CreateServicePage() {
               <input className="input mt-2" placeholder="e.g., Monthly consulting services" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               {fieldErrors.description && <div className="form-error mt-1">{fieldErrors.description}</div>}
             </div>
-            <label className="flex items-center gap-2 text-sm text-textMuted">
-              <input type="checkbox" checked={form.isActive ?? true} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-              Active
-            </label>
+            <div>
+              <label className="text-sm text-textMuted">Status</label>
+              <select
+                className="input mt-2"
+                value={String(form.isActive ?? true)}
+                onChange={(e) => setForm({ ...form, isActive: e.target.value === "true" })}
+              >
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </div>
           </div>
           <div className="mt-4 flex gap-3">
             <button className="btn-save" onClick={onSave} disabled={saving}>
               {saving ? "Saving..." : "Create Service"}
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/dashboard/services"; }}>
+            <button className="btn-black" type="button" onClick={() => { window.location.href = "/dashboard/services"; }}>
               Cancel
             </button>
           </div>

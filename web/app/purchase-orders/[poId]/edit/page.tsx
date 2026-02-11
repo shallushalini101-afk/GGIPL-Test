@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
@@ -12,6 +12,8 @@ import { IconButton } from "../../../../components/ui/IconButton";
 export default function EditPurchaseOrderPage() {
   const params = useParams();
   const poId = params?.poId as string;
+  const searchParams = useSearchParams();
+  const isAmendmentMode = searchParams?.get("amend") === "1";
   const [employees, setEmployees] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
@@ -119,11 +121,10 @@ export default function EditPurchaseOrderPage() {
         toast.push("Please select at least one employee.", "error");
         return;
       }
-      setSaving(true);
-      const reimbursementLimit =
-        form.reimbursementLimit === "" || form.reimbursementLimit == null
-          ? undefined
-          : Number(form.reimbursementLimit);
+        const reimbursementLimit =
+          form.reimbursementLimit === "" || form.reimbursementLimit == null
+            ? undefined
+            : Number(form.reimbursementLimit);
       const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
       const itemsTotal = (form.items || []).reduce((sum: number, i: any) => sum + Number(i.total || 0), 0);
       const payload = metadataOnly
@@ -139,9 +140,28 @@ export default function EditPurchaseOrderPage() {
             ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal, reimbursementLimit }),
           }
         : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal, reimbursementLimit };
-      await apiFetch(`/purchase-orders/${poId}`, { method: "PUT", body: JSON.stringify(payload) });
-      toast.push("Purchase order updated.", "success");
-      window.location.href = `/purchase-orders/${poId}`;
+      if (isAmendmentMode) {
+        if (!form.validFrom) {
+          setFieldErrors((prev) => ({ ...prev, validFrom: "Start date is required." }));
+          toast.push("Start date is required.", "error");
+          return;
+        }
+        setSaving(true);
+        const amendPayload = {
+          ...payload,
+          amendmentStartDate: form.validFrom,
+          newApprovedAmount: itemsTotal,
+        };
+          const result = await apiFetch<any>(`/purchase-orders/${poId}/amend`, { method: "POST", body: JSON.stringify(amendPayload) });
+          toast.push("Amended PO created.", "success");
+          const newPoId = result?.amended?.id;
+          window.location.href = `/purchase-orders/${newPoId || poId}`;
+        } else {
+          setSaving(true);
+          await apiFetch(`/purchase-orders/${poId}`, { method: "PUT", body: JSON.stringify(payload) });
+          toast.push("Purchase order updated.", "success");
+          window.location.href = `/purchase-orders/${poId}`;
+        }
     } catch (err: any) {
       if (err?.status === 400 && Array.isArray(err.errors)) {
         const next: Record<string, string> = {};
@@ -169,7 +189,7 @@ export default function EditPurchaseOrderPage() {
     <AppShell>
       <div className="space-y-6">
         <div className="section-card space-y-4">
-          <div className="section-title">Edit Purchase Order</div>
+          <div className="section-title">{isAmendmentMode ? "Create Amendment" : "Edit Purchase Order"}</div>
           {metadataOnly && (
             <div className="text-sm text-textMuted">
               Only non-financial details can be edited after submission.
@@ -290,7 +310,13 @@ export default function EditPurchaseOrderPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Start Date</label>
-              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
+              <input
+                className="input mt-2"
+                type="date"
+                placeholder="e.g., 2026-02-11"
+                value={form.validFrom || ""}
+                onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
+              />
               {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
             </div>
             <div>
@@ -422,7 +448,7 @@ export default function EditPurchaseOrderPage() {
           <div className="mt-4 flex gap-3">
             <button className="btn-icon" onClick={onSave} disabled={saving}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
-              <span>{saving ? "Saving..." : "Update PO"}</span>
+              <span>{saving ? "Saving..." : (isAmendmentMode ? "Create Amendment" : "Update PO")}</span>
             </button>
             <button className="btn-ghost" type="button" onClick={() => { window.location.href = `/purchase-orders/${poId}`; }}>
               Cancel

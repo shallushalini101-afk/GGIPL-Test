@@ -13,6 +13,9 @@ import { formatCurrency } from "../../lib/formatCurrency";
 import { IconButton } from "../../components/ui/IconButton";
 
   const renderPOIndicators = (po: any) => {
+    if (po.amendmentNumber && Number(po.amendmentNumber) > 0) {
+      return <span className="badge badge-warning">Amendment {po.amendmentNumber}</span>;
+    }
     if (po.isAmended) {
       return <span className="badge badge-warning">Amended</span>;
     }
@@ -35,13 +38,6 @@ export default function PurchaseOrdersPage() {
   const [pos, setPos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [showAmendmentModal, setShowAmendmentModal] = useState(false);
-  const [amendTarget, setAmendTarget] = useState<any>(null);
-  const [amendmentStartDate, setAmendmentStartDate] = useState("");
-  const [newAmount, setNewAmount] = useState<number | "">("");
-  const [reason, setReason] = useState("");
-  const [amendLoading, setAmendLoading] = useState(false);
-  const [amendError, setAmendError] = useState<string | null>(null);
   const toast = useToast();
 
   const formatDate = (value?: string) => {
@@ -73,54 +69,6 @@ export default function PurchaseOrdersPage() {
     }
   }
 
-  async function submitAmendment() {
-    setAmendError(null);
-    if (!amendTarget) return;
-    const today = new Date();
-    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const start = new Date(amendmentStartDate);
-    if (!amendmentStartDate || Number.isNaN(start.getTime())) {
-      setAmendError("Amendment start date is required.");
-      return;
-    }
-    const startDateOnly = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-    if (startDateOnly < todayDate) {
-      setAmendError("Amendment start date cannot be in the past.");
-      return;
-    }
-    if (newAmount === "" || Number(newAmount) <= 0) {
-      setAmendError("New approved amount must be greater than 0.");
-      return;
-    }
-    if (!reason.trim()) {
-      setAmendError("Reason is required.");
-      return;
-    }
-    try {
-      setAmendLoading(true);
-      const result = await apiFetch<any>(`/purchase-orders/${amendTarget.id}/amend`, {
-        method: "POST",
-        body: JSON.stringify({
-          amendmentStartDate,
-          newApprovedAmount: Number(newAmount),
-          reason: reason.trim(),
-        }),
-      });
-      const newPoId = result?.amended?.id;
-      if (newPoId) {
-        setShowAmendmentModal(false);
-        setAmendTarget(null);
-        window.location.href = `/purchase-orders/${newPoId}`;
-        return;
-      }
-      setAmendError("Amendment created, but new PO could not be opened.");
-    } catch (err: any) {
-      setAmendError(err.message || "Failed to create amendment.");
-    } finally {
-      setAmendLoading(false);
-    }
-  }
-
 
   return (
     <AppShell>
@@ -137,7 +85,7 @@ export default function PurchaseOrdersPage() {
               {loading && <LoadingSpinner />}
             </div>
           </div>
-          <div className="po-table">
+          <div className="po-table po-list-table">
             <DataTable
               columns={[
               {
@@ -172,11 +120,14 @@ export default function PurchaseOrdersPage() {
                               })
                             ).values()
                           ).map((svc: any) => (
-                            <span key={svc.label} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-2.5 py-1 text-[11px] text-textMuted">
+                            <span
+                              key={svc.label}
+                              className="inline-flex items-center rounded-full border border-border bg-white px-2.5 py-1 text-[11px] text-textMuted"
+                              title={svc.label}
+                            >
                               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[color:var(--accent)] text-textPrimary">
                                 <svc.Icon className="h-3 w-3" />
                               </span>
-                              <span>{svc.label}</span>
                             </span>
                           ))
                         )}
@@ -265,8 +216,19 @@ export default function PurchaseOrdersPage() {
                 header: <span className="amount-cell block w-full">PO Amount</span>,
                 render: (po) => (
                   <div className="text-sm amount-cell">
-                    <div>{formatCurrency(po.poAmount || 0)}</div>
-                    <div className="text-xs text-textMuted">Invoiced: {formatCurrency(po.invoicedAmount || 0)}</div>
+                    <div>{formatCurrency(po.cumulativeAmount ?? po.poAmount ?? 0)}</div>
+                    {(po.cumulativeBreakdown || []).length > 0 && (
+                      <div className="mt-1 flex flex-col gap-1 text-[12px]">
+                        {(po.cumulativeBreakdown || []).map((row: any) => (
+                          <div key={`amend-${row.amendmentNumber}`} className="flex items-center justify-between gap-2">
+                            <span className={`badge ${row.amendmentNumber === 0 ? "badge-dark" : "badge-warning"}`}>
+                              {row.amendmentNumber === 0 ? "Original" : `Amendment ${row.amendmentNumber}`}
+                            </span>
+                            <span className="tabular-nums text-textPrimary">{formatCurrency(row.totalAmount || 0)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ),
                 className: "amount-cell align-top",
@@ -277,8 +239,8 @@ export default function PurchaseOrdersPage() {
                 header: <span className="amount-cell block w-full">Balance Due</span>,
                 render: (po) => (
                   <div className="cell-stack amount-cell">
-                    <span className="cell-title">{formatCurrency(po.balanceAmount || 0)}</span>
-                    <span className="cell-subtle">Invoiced: {formatCurrency(po.invoicedAmount || 0)}</span>
+                    <span className="cell-title">{formatCurrency(po.cumulativeBalanceAmount ?? po.balanceAmount || 0)}</span>
+                    <span className="cell-subtle">Invoiced: {formatCurrency(po.cumulativeInvoicedAmount ?? po.invoicedAmount || 0)}</span>
                   </div>
                 ),
                 className: "amount-cell align-top",
@@ -326,12 +288,7 @@ export default function PurchaseOrdersPage() {
                           toast.push("This PO is superseded. Amend the latest PO.", "error");
                           return;
                         }
-                        setAmendTarget(po);
-                        setAmendmentStartDate("");
-                        setNewAmount("");
-                        setReason("");
-                        setAmendError(null);
-                        setShowAmendmentModal(true);
+                        window.location.href = `/purchase-orders/${po.id}/edit?amend=1`;
                       }}
                       ariaLabel="Create Amendment"
                     />
@@ -389,66 +346,6 @@ export default function PurchaseOrdersPage() {
           </div>
         </div>
       </div>
-      {showAmendmentModal && amendTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl">
-            <div className="text-lg font-semibold">Create Amendment</div>
-            <div className="mt-2 text-sm text-textMuted">
-              {amendTarget.poNumber} - {amendTarget.account?.companyName || "-"}
-            </div>
-            <div className="mt-4 space-y-4">
-              <div>
-                <label className="text-sm text-textMuted">Amendment Start Date</label>
-                <input
-                  className="input mt-2"
-                  type="date"
-                  placeholder="e.g., 2026-02-15"
-                  value={amendmentStartDate}
-                  onChange={(e) => setAmendmentStartDate(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">New Approved Amount</label>
-                <input
-                  className="input mt-2"
-                  type="number"
-                  placeholder="e.g., 500000"
-                  value={newAmount}
-                  onChange={(e) => setNewAmount(e.target.value === "" ? "" : Number(e.target.value))}
-                />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Reason</label>
-                <textarea
-                  className="input mt-2 h-24"
-                  placeholder="e.g., Scope increased due to additional resources"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </div>
-              {amendError && <div className="form-error">{amendError}</div>}
-            </div>
-            <div className="mt-6 flex gap-3">
-              <button className="btn-icon" type="button" onClick={submitAmendment} disabled={amendLoading}>
-                {amendLoading ? <div className="spinner" /> : null}
-                <span>{amendLoading ? "Submitting..." : "Submit Amendment"}</span>
-              </button>
-              <button
-                className="btn-ghost"
-                type="button"
-                onClick={() => {
-                  setShowAmendmentModal(false);
-                  setAmendTarget(null);
-                  setAmendError(null);
-                }}
-                disabled={amendLoading}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </AppShell>
   );
 }

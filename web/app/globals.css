@@ -319,6 +319,19 @@ a[role="button"]:active,
   max-width: 100%;
 }
 
+.table-wrap-fit {
+  display: inline-block;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.table-stretch {
+  width: 100%;
+  min-width: max-content;
+  max-width: 100%;
+}
+
 
 .po-table .table {
   table-layout: fixed;
@@ -331,6 +344,15 @@ a[role="button"]:active,
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
+}
+
+.po-list-table .table {
+  table-layout: auto;
+}
+
+.po-list-table .table th,
+.po-list-table .table td {
+  vertical-align: top;
 }
 
 .table thead tr {
@@ -406,6 +428,18 @@ a[role="button"]:active,
 
 .badge-dark {
   @apply bg-black text-white border border-black;
+}
+
+.badge-monthly {
+  @apply bg-red-600 text-white border border-red-700;
+}
+
+.badge-one-time {
+  @apply bg-slate-200 text-slate-800 border border-slate-300;
+}
+
+.badge-limit {
+  @apply bg-amber-500 text-black border border-amber-600;
 }
 
 .table-pagination {

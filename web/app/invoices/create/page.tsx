@@ -46,7 +46,8 @@ export default function CreateInvoicePage() {
       .map((pe: any) => pe.employee?.name)
       .filter(Boolean)
       .join(", ");
-    const parts = [po.poNumber];
+    const amendLabel = po.amendmentNumber && Number(po.amendmentNumber) > 0 ? `Amendment ${po.amendmentNumber}` : "Original";
+    const parts = [po.poNumber, amendLabel];
     if (project) parts.push(project);
     if (employees) parts.push(employees);
     return parts.join(" - ");
@@ -55,7 +56,17 @@ export default function CreateInvoicePage() {
   async function load() {
     setLoading(true);
     const poData = await apiFetch<any[]>("/purchase-orders");
-    setPos((poData || []).filter((po) => hasNonTravelItems(po)));
+    const mapped = (poData || [])
+      .filter((po) => hasNonTravelItems(po))
+      .map((po) => {
+      const invoicedAmount = (po.invoices || [])
+        .filter((inv: any) => inv.irnStatus !== "CANCELLED")
+        .reduce((sum: number, inv: any) => sum + Number(inv.subtotal || 0), 0);
+      const poAmount = Number(po.totalAmount || 0);
+      const remainingAmount = Math.max(0, poAmount - invoicedAmount);
+      return { ...po, remainingAmount };
+    });
+    setPos(mapped);
     const emp = await apiFetch<any[]>("/employees");
     setEmployees(emp);
     const noteData = await apiFetch<any[]>("/credit-notes?status=ISSUED");
@@ -337,9 +348,13 @@ export default function CreateInvoicePage() {
                 <option value="">Select PO</option>
                 {pos.map((p) => {
                   const isSuperseded = Boolean(p.supersededByPoId);
-                  const suffix = isSuperseded ? " (Superseded)" : "";
+                  const isFullyInvoiced = Number(p.remainingAmount || 0) <= 0;
+                  const suffixParts = [];
+                  if (isSuperseded) suffixParts.push("Superseded");
+                  if (isFullyInvoiced) suffixParts.push("Fully Invoiced");
+                  const suffix = suffixParts.length > 0 ? ` (${suffixParts.join(", ")})` : "";
                   return (
-                    <option key={p.id} value={p.id}>
+                    <option key={p.id} value={p.id} disabled={isFullyInvoiced}>
                       {poLabel(p)}{suffix}
                     </option>
                   );
@@ -626,7 +641,7 @@ export default function CreateInvoicePage() {
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Invoice"}</span>
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/invoices"; }}>
+            <button className="btn-black" type="button" onClick={() => { window.location.href = "/invoices"; }}>
               Cancel
             </button>
           </div>

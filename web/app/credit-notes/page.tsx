@@ -190,13 +190,13 @@ export default function CreditNotesPage() {
                       onClick={() => openDetails(note.id)}
                       ariaLabel="Edit"
                     />
-                    <IconButton
-                      icon={<Eye className="h-4 w-4" />}
-                      tooltip="Details"
-                      onClick={() => openPreview(note.id)}
-                      ariaLabel="Details"
-                      className="icon-button-eye"
-                    />
+                      <IconButton
+                        icon={<Eye className="h-4 w-4" />}
+                        tooltip="Preview PDF"
+                        onClick={() => openPreview(note.id)}
+                        ariaLabel="Preview PDF"
+                        className="icon-button-eye"
+                      />
                     <IconButton
                       icon={<Send className="h-4 w-4" />}
                       tooltip={note.status === "DRAFT" && !note.irnRecord ? "Generate IRN" : "Only draft notes can be issued"}
