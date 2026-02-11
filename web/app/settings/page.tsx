@@ -5,7 +5,7 @@ import { Building2, Users, LayoutGrid, Layers3, FileText } from "lucide-react";
 const cards = [
   { title: "Company Settings", desc: "Profile, GST, and billing info", icon: Building2, href: "/company-settings" },
   { title: "Accounts", desc: "Ledger and accounts overview", icon: LayoutGrid, href: "/dashboard/accounts" },
-  { title: "Services", desc: "Service catalog setup", icon: Layers3, href: "/dashboard/services" },
+  { title: "Service Types", desc: "Service catalog setup", icon: Layers3, href: "/dashboard/services" },
   { title: "Users", desc: "Roles and access control", icon: Users, href: "/users" },
   // Hidden from UI for now.
   { title: "Audit Logs", desc: "Activity and history", icon: FileText, href: "/audit-logs", hidden: true },

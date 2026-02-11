@@ -12,16 +12,6 @@ import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { IconButton } from "../../components/ui/IconButton";
 
-  const renderPOIndicators = (po: any) => {
-    if (po.amendmentNumber && Number(po.amendmentNumber) > 0) {
-      return <span className="badge badge-warning">Amendment {po.amendmentNumber}</span>;
-    }
-    if (po.isAmended) {
-      return <span className="badge badge-warning">Amended</span>;
-    }
-    return <span className="badge badge-dark">Original</span>;
-  };
-
 const getServiceIcon = (service?: any, fallbackText?: string) => {
   const text = `${service?.name || ""} ${service?.code || ""} ${service?.description || ""} ${fallbackText || ""}`.toLowerCase();
   if (text.includes("travel") || text.includes("flight") || text.includes("air")) return Plane;
@@ -145,13 +135,6 @@ export default function PurchaseOrdersPage() {
                 className: "align-top",
               },
               {
-                key: "flags",
-                label: "Flags",
-                header: "Flags",
-                render: (po) => renderPOIndicators(po),
-                className: "align-top",
-              },
-              {
                 key: "employee",
                 label: "Employees",
                 header: (
@@ -168,7 +151,7 @@ export default function PurchaseOrdersPage() {
                       (po.employees || []).map((pe: any) => (
                         <button
                           key={pe.employeeId}
-                          className="text-xs leading-tight text-primary underline text-left"
+                          className="text-xs leading-tight text-primary underline text-left block"
                           type="button"
                           onClick={() => { window.location.href = `/employees/${pe.employeeId}`; }}
                         >
@@ -176,36 +159,26 @@ export default function PurchaseOrdersPage() {
                         </button>
                       ))
                     )}
-                    <div className="text-[11px] text-textMuted">{(po.employees || []).length} selected</div>
+                    <div className="text-xs text-textMuted">{po.account?.companyName || "-"}</div>
                   </div>
                 ),
                 className: "align-top",
               },
               {
-                key: "date",
-                label: "PO Date",
+                key: "dates",
+                label: "PO Date / Start / End",
                 header: (
                   <span className="inline-flex items-center gap-2">
                     <CalendarDays className="h-4 w-4" />
                     PO Date
+                    <span className="text-xs text-textMuted">Start / End</span>
                   </span>
                 ),
                 render: (po) => (
                   <div className="cell-stack">
-                    <span className="cell-title">{po.poDate?.slice(0, 10) || "-"}</span>
-                  </div>
-                ),
-                className: "align-top",
-              },
-              {
-                key: "servicePeriod",
-                label: "Service Period",
-                header: "Service Period",
-                render: (po) => (
-                  <div className="cell-stack">
-                    <span className="cell-title">
-                      {formatDate(po.validFrom)} - {formatDate(po.validTo)}
-                    </span>
+                    <span className="cell-title">{formatDate(po.poDate)}</span>
+                    <span className="cell-subtle">{formatDate(po.validFrom)}</span>
+                    <span className="cell-subtle">{formatDate(po.validTo)}</span>
                   </div>
                 ),
                 className: "align-top",
@@ -234,16 +207,33 @@ export default function PurchaseOrdersPage() {
                 className: "amount-cell align-top",
               },
               {
-                key: "balance",
-                label: "Balance Due",
-                header: <span className="amount-cell block w-full">Balance Due</span>,
+                key: "utilization",
+                label: "Utilization",
+                header: "Utilization",
                 render: (po) => (
-                  <div className="cell-stack amount-cell">
-                    <span className="cell-title">{formatCurrency(po.cumulativeBalanceAmount ?? po.balanceAmount || 0)}</span>
-                    <span className="cell-subtle">Invoiced: {formatCurrency(po.cumulativeInvoicedAmount ?? po.invoicedAmount || 0)}</span>
+                  <div className="text-sm space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-textMuted">ES Inv</span>
+                      <span className="tabular-nums">{formatCurrency(po.invoicedAmount || 0)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-textMuted">TR Inv</span>
+                      <span className="tabular-nums">{formatCurrency(po.travelInvoicedAmount || 0)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-textMuted">Adv</span>
+                      <span className="tabular-nums">{formatCurrency(po.advanceIssued || 0)}</span>
+                    </div>
+                    <button
+                      className="inline-flex items-center justify-center rounded-md bg-gray-700 px-3 py-1 text-xs font-medium text-white hover:bg-gray-800 transition duration-150"
+                      type="button"
+                      onClick={() => { window.location.href = `/purchase-orders/${po.id}/financials`; }}
+                    >
+                      view more →
+                    </button>
                   </div>
                 ),
-                className: "amount-cell align-top",
+                className: "align-top",
               },
               {
                 key: "status",

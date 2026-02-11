@@ -35,10 +35,21 @@ export async function listPurchaseOrders(req: Request, res: Response) {
   const poIds = pos.map((po) => po.id);
   const advances = await prisma.travelAdvance.findMany({
     where: { poId: { in: poIds } },
-    select: { poId: true },
-    distinct: ["poId"],
+    select: { poId: true, amount: true },
   });
-  const advanceSet = new Set(advances.map((row) => row.poId));
+  const advanceByPo = new Map<string, number>();
+  advances.forEach((row) => {
+    advanceByPo.set(row.poId, (advanceByPo.get(row.poId) || 0) + Number(row.amount || 0));
+  });
+  const travelInvoices = await prisma.travelInvoice.findMany({
+    where: { poId: { in: poIds } },
+    select: { poId: true, total: true, status: true },
+  });
+  const travelInvByPo = new Map<string, number>();
+  travelInvoices.forEach((inv) => {
+    if (inv.status === "CANCELLED") return;
+    travelInvByPo.set(inv.poId, (travelInvByPo.get(inv.poId) || 0) + Number(inv.total || 0));
+  });
   const parentMap = new Map<string, string | null>(pos.map((po) => [po.id, po.parentPoId || null]));
   let missingParents = Array.from(new Set(pos.map((po) => po.parentPoId).filter(Boolean))) as string[];
   while (missingParents.length > 0) {
@@ -156,7 +167,9 @@ export async function listPurchaseOrders(req: Request, res: Response) {
       hasAmendments: (po.amendments || []).length > 0,
       isAmended: Boolean(po.parentPoId || po.supersededByPoId),
       amendmentNumber: getAmendmentNumber(po.id),
-      hasTravelAdvance: advanceSet.has(po.id),
+      hasTravelAdvance: advanceByPo.has(po.id),
+      advanceIssued: advanceByPo.get(po.id) || 0,
+      travelInvoicedAmount: travelInvByPo.get(po.id) || 0,
     };
   });
   return res.json(enriched);
