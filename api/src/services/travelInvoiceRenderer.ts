@@ -152,6 +152,11 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   const expBaseWidths = [110, 210, 80, 80, 90];
   const expTotal = expBaseWidths.reduce((sum, w) => sum + w, 0);
   const expWidths = expBaseWidths.map((w) => (w / expTotal) * pageWidth);
+  const expX = expWidths.reduce<number[]>((acc, w, idx) => {
+    if (idx === 0) return [left];
+    acc.push(acc[idx - 1] + expWidths[idx - 1]);
+    return acc;
+  }, []);
   x = left;
   doc.rect(left, y, pageWidth, rowH).stroke();
   doc.fontSize(8).font("Helvetica-Bold");
@@ -184,8 +189,11 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   });
   const totalRowHeight = rowH;
   doc.rect(left, y, pageWidth, totalRowHeight).stroke();
-  doc.font("Helvetica-Bold").text("Total Expenses", left + pageWidth - 180, y + 6, { width: 120, align: "right" });
-  doc.text(rupee(dto.subtotal), left + pageWidth - 60, y + 6, { width: 50, align: "right" });
+  doc.font("Helvetica-Bold");
+  const receiptColX = expX[3];
+  const amountColX = expX[4];
+  doc.text("Total Expenses", receiptColX + 2, y + 6, { width: expWidths[3] - 4, align: "right" });
+  doc.text(rupee(dto.subtotal), amountColX + 2, y + 6, { width: expWidths[4] - 4, align: "right" });
 
   return await new Promise<Buffer>((resolve, reject) => {
     doc.on("end", () => resolve(Buffer.concat(chunks)));

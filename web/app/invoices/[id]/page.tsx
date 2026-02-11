@@ -373,6 +373,10 @@ export default function InvoiceDetailPage() {
           ) : (
             <div className="mt-4">
               <div className="form-section-title">Invoice Items</div>
+              <button className="btn-icon mt-2" onClick={addItem} disabled={!isEditable} type="button">
+                <Plus className="h-4 w-4" />
+                Add Item
+              </button>
               <div className="mt-3 table-wrap">
                 <table className="table">
                   <thead>
@@ -451,17 +455,6 @@ export default function InvoiceDetailPage() {
                   </tbody>
                 </table>
               </div>
-              <div className="mt-2">
-                <div className="table-actions">
-                  <IconButton
-                    icon={<Plus className="h-4 w-4" />}
-                    tooltip="Add Item"
-                    onClick={addItem}
-                    disabled={!isEditable}
-                    ariaLabel="Add Item"
-                  />
-                </div>
-              </div>
             </div>
           )}
 
@@ -512,6 +505,7 @@ export default function InvoiceDetailPage() {
                 onClick={onSaveDraft}
                 disabled={saving}
                 ariaLabel="Save Draft"
+                className="bg-emerald-500 text-white border-emerald-500 hover:bg-emerald-600 hover:border-emerald-600"
               />
             )}
             <IconButton

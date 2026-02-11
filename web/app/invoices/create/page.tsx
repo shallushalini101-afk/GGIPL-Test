@@ -417,7 +417,10 @@ export default function CreateInvoicePage() {
               </div>
             )}
 
-            <button className="btn mt-2" onClick={addItem} type="button" disabled={Boolean(form.poId)}>Add Item</button>
+            <button className="btn-icon mt-2" onClick={addItem} type="button" disabled={Boolean(form.poId)}>
+              <Plus className="h-4 w-4" />
+              Add Item
+            </button>
 
             {(form.items || []).length > 0 && (
               <div className="mt-3 table-wrap">

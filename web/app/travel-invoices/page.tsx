@@ -35,6 +35,10 @@ export default function TravelInvoicesPage() {
     window.location.href = `/travel-invoices/${id}`;
   }
 
+  function openEdit(id: string) {
+    window.location.href = `/travel-invoices/${id}?edit=1`;
+  }
+
   function openPreview(id: string) {
     window.location.href = `/travel-invoices/${id}/preview`;
   }
@@ -148,7 +152,7 @@ export default function TravelInvoicesPage() {
                     <IconButton
                       icon={<Pencil className="h-4 w-4" />}
                       tooltip="Edit"
-                      onClick={() => openDetails(inv.id)}
+                      onClick={() => openEdit(inv.id)}
                       ariaLabel="Edit"
                     />
                     <IconButton
