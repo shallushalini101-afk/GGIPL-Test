@@ -14,11 +14,26 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   const left = doc.page.margins.left;
   let y = doc.page.margins.top;
 
-  doc.fontSize(10).text("Copyright © 2026 G G Instruments Private Limited", left, y, { width: pageWidth, align: "center" });
+  doc.fontSize(10).text("Copyright © 2026 GG Instruments Pvt Ltd", left, y, { width: pageWidth, align: "center" });
   y += 18;
+
+  // LOGO
+  const path = require("path");
+  const logoPath = [
+    path.join(process.cwd(), "assets", "gg-logo.png"),
+    path.join(process.cwd(), "api", "assets", "gg-logo.png"),
+    path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
+  ].find(p => require("fs").existsSync(p)) || "";
+
+  if (logoPath) {
+    doc.image(logoPath, left + pageWidth / 2 - 25, y, { width: 50 });
+    y += 60;
+  }
+
   doc.fontSize(16).fillColor("#C20000").text("GG Instruments Pvt Ltd", left, y, { width: pageWidth, align: "center" });
   doc.fillColor("black");
   y += 18;
+
   const addrLine = `${dto.company.address}, ${dto.company.city} - ${dto.company.pincode}.`;
   doc.fontSize(9).text(addrLine, left, y, { width: pageWidth, align: "center" });
   y += doc.heightOfString(addrLine, { width: pageWidth }) + 4;
@@ -34,13 +49,16 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   doc.rect(left, y, pageWidth, irnHeight).stroke();
   const irnTextStart = y + 16;
   doc.fontSize(9)
-    .text(`Ack No : ${dto.irn.ackNo}`, left + 8, irnTextStart)
-    .text(`Ack Date : ${dto.irn.ackDate}`, left + 8, irnTextStart + 16)
-    .text(`IRN No : ${dto.irn.irnNo}`, left + 8, irnTextStart + 32, { width: pageWidth - 120 });
-  const qrDataUrl = await QRCode.toDataURL(dto.irn.irnNo);
-  const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
-  const qrBuffer = Buffer.from(base64, "base64");
-  doc.image(qrBuffer, left + pageWidth - 74, y + 8, { width: 60, height: 60 });
+    .text(`Ack No : ${dto.irn?.ackNo || "N/A"}`, left + 8, irnTextStart)
+    .text(`Ack Date : ${dto.irn?.ackDate || "N/A"}`, left + 8, irnTextStart + 16)
+    .text(`IRN No : ${dto.irn?.irnNumber || "N/A"}`, left + 8, irnTextStart + 32, { width: pageWidth - 120 });
+
+  if (dto.irn?.irnNumber) {
+    const qrDataUrl = await QRCode.toDataURL(dto.irn.irnNumber);
+    const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
+    const qrBuffer = Buffer.from(base64, "base64");
+    doc.image(qrBuffer, left + pageWidth - 74, y + 8, { width: 60, height: 60 });
+  }
   y += irnHeight + 10;
 
   const infoHeight = 90;
@@ -114,87 +132,38 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
     doc.text(val, x + 2, y + 6, { width: widths[i] - 4, align: i === 1 ? "left" : "center" });
     x += widths[i];
   });
-  y += rowH + 12;
-
-  const amountBlockHeight = 20;
-  doc.rect(left, y, pageWidth, amountBlockHeight).stroke();
-  doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 8, y + 6);
-  doc.font("Helvetica").text(`${rupee(dto.total)} Only`, left + 120, y + 6, { width: pageWidth - 128 });
-  y += amountBlockHeight + 12;
-  const termsHeight = 70;
-  doc.rect(left, y, pageWidth, termsHeight).stroke();
-  doc.fontSize(9).font("Helvetica-Bold").text("Terms & Conditions:", left + 8, y + 8);
-  doc.font("Helvetica")
-    .text("1. All disputes subject to Bangalore Jurisdiction only.", left + 8, y + 24)
-    .text("2. Interest @ 24% per annum will be charged if not paid on due date.", left + 8, y + 38);
-  doc.font("Helvetica-Bold").text("For GG Instruments Pvt Ltd", left + pageWidth - 220, y + 12);
-  doc.font("Helvetica").text("Authorised Signatory", left + pageWidth - 190, y + 44);
-  y += termsHeight + 18;
-
-  const signBlockHeight = 64;
-  const signBlockGap = 10;
-  const halfWidth = (pageWidth - signBlockGap) / 2;
-  doc.rect(left, y, halfWidth, signBlockHeight).stroke();
-  doc.rect(left + halfWidth + signBlockGap, y, halfWidth, signBlockHeight).stroke();
-  doc.fontSize(9).font("Helvetica-Bold").text("Prepared By", left + 8, y + 8);
-  doc.fontSize(9).font("Helvetica-Bold").text("Checked By", left + halfWidth + signBlockGap + 8, y + 8);
-  doc.font("Helvetica").text("GG Instruments Pvt Ltd", left + 8, y + 26);
-  doc.font("Helvetica").text("GG Instruments Pvt Ltd", left + halfWidth + signBlockGap + 8, y + 26);
-  y += signBlockHeight + 18;
-
-  // Travel expense details table
-  doc.fontSize(9).font("Helvetica-Bold").text(`Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`, left, y, { width: pageWidth, align: "center" });
-  y += 12;
-  doc.font("Helvetica").text(`Employee: ${dto.employeeName}`, left, y, { width: pageWidth, align: "center" });
-  y += 16;
-
-  const expHeaders = ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"];
-  const expBaseWidths = [110, 210, 80, 80, 90];
-  const expTotal = expBaseWidths.reduce((sum, w) => sum + w, 0);
-  const expWidths = expBaseWidths.map((w) => (w / expTotal) * pageWidth);
-  const expX = expWidths.reduce<number[]>((acc, w, idx) => {
-    if (idx === 0) return [left];
-    acc.push(acc[idx - 1] + expWidths[idx - 1]);
-    return acc;
-  }, []);
-  const expTableWidth = expWidths.reduce((sum, w) => sum + w, 0);
-  x = left;
-  doc.rect(left, y, expTableWidth, rowH).stroke();
-  doc.fontSize(8).font("Helvetica-Bold");
-  expHeaders.forEach((h, i) => {
-    doc.text(h, x + 2, y + 6, { width: expWidths[i] - 4, align: "center" });
-    x += expWidths[i];
-  });
   y += rowH;
 
-  doc.font("Helvetica").fontSize(8);
-  dto.items.forEach((it) => {
-    x = left;
-    const rowVals = [
-      `${it.fromDate} - ${it.toDate}`,
-      it.description,
-      it.category,
-      it.receiptNumber,
-      rupee(it.amount),
-    ];
-    const rowHeight =
-      Math.max(
-        ...rowVals.map((val, i) => doc.heightOfString(String(val ?? ""), { width: expWidths[i] - 4 }))
-      ) + 10;
-    doc.rect(left, y, expTableWidth, rowHeight).stroke();
-    rowVals.forEach((val, i) => {
-      doc.text(String(val ?? ""), x + 2, y + 5, { width: expWidths[i] - 4, align: i === 1 ? "left" : "center" });
-      x += expWidths[i];
-    });
-    y += rowHeight;
-  });
-  const totalRowHeight = rowH;
-  doc.rect(left, y, expTableWidth, totalRowHeight).stroke();
-  doc.font("Helvetica-Bold");
-  const receiptColX = expX[3];
-  const amountColX = expX[4];
-  doc.text("Total Expenses", receiptColX + 2, y + 6, { width: expWidths[3] - 4, align: "right" });
-  doc.text(rupee(dto.subtotal), amountColX + 2, y + 6, { width: expWidths[4] - 4, align: "right" });
+  const amountBlockHeight = 18;
+  const totalsHeight = 96;
+  doc.rect(left, y, pageWidth, totalsHeight).stroke();
+  doc.fontSize(9);
+
+  doc.text(`Taxable Value`, left + pageWidth - 180, y + 8);
+  doc.text(rupee(dto.subtotal), left + pageWidth - 70, y + 8, { align: "right", width: 60 });
+  doc.text(`CGST Total`, left + pageWidth - 180, y + 24);
+  doc.text(rupee(dto.cgst), left + pageWidth - 70, y + 24, { align: "right", width: 60 });
+  doc.text(`SGST Total`, left + pageWidth - 180, y + 40);
+  doc.text(rupee(dto.sgst), left + pageWidth - 70, y + 40, { align: "right", width: 60 });
+  doc.font("Helvetica-Bold").text(`Invoice Total`, left + pageWidth - 180, y + 58);
+  doc.text(rupee(dto.total), left + pageWidth - 70, y + 58, { align: "right", width: 60 });
+
+  const amountBlockY = y + totalsHeight - amountBlockHeight - 6;
+  doc.rect(left + 6, amountBlockY, pageWidth - 12, amountBlockHeight).stroke();
+  doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 12, amountBlockY + 4);
+
+  // NOTE: Need a travel invoice dummy text function or similar if strictly needed. 
+  // For now using local dummyText logic or simple string
+  const num = Math.round(Number(dto.total || 0));
+  const amountWords = `${num.toLocaleString("en-IN")} only.`;
+  doc.font("Helvetica").text(amountWords, left + 120, amountBlockY + 4, { width: pageWidth - 132 });
+
+  y += totalsHeight + 14;
+
+  doc.fontSize(8).text("Terms & Conditions:", left, y);
+  doc.text("1. All disputes subject to Bangalore Jurisdiction only.", left, y + 12);
+  doc.text("2. No claim for damage of goods will be considered unless made within 24 hours.", left, y + 24);
+  doc.text("3. Interest @24% per annum will be charged if not paid on due date.", left, y + 36);
 
   return await new Promise<Buffer>((resolve, reject) => {
     doc.on("end", () => resolve(Buffer.concat(chunks)));

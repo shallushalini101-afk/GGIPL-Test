@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
 import { IconButton } from "../../../../components/ui/IconButton";
-import { ArrowLeft, Download, Eye, Pencil, RotateCcw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Eye, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
 
 export default function InvoicePreviewPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -70,7 +71,21 @@ export default function InvoicePreviewPage() {
       setInvoice(updated);
       toast.push("IRN submitted.", "success");
     } catch (err: any) {
-      toast.push(err.message || "Failed to submit IRN.", "error");
+      toast.push(err.message || "Failed to Submit IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onCancel() {
+    if (!confirm("Cancel IRN for this invoice?")) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/invoices/${id}/cancel`, { method: "POST" });
+      await load();
+      toast.push("IRN cancelled.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
       setSaving(false);
     }
@@ -97,27 +112,34 @@ export default function InvoicePreviewPage() {
               <IconButton
                 icon={<ArrowLeft className="h-4 w-4" />}
                 tooltip="Back to List"
-                onClick={() => { window.location.href = "/invoices"; }}
+                onClick={() => router.push("/invoices")}
                 ariaLabel="Back to List"
               />
               <IconButton
                 icon={<Pencil className="h-4 w-4" />}
                 tooltip="Edit Invoice"
-                onClick={() => { window.location.href = `/invoices/${id}`; }}
+                onClick={() => router.push(`/invoices/${id}`)}
                 ariaLabel="Edit Invoice"
               />
-              <IconButton
+              {/* <IconButton
                 icon={<RotateCcw className="h-4 w-4" />}
                 tooltip="Refresh Preview"
                 onClick={() => setPreviewUrl(buildPdfUrl())}
                 ariaLabel="Refresh Preview"
-              />
+              /> */}
               <IconButton
                 icon={<Send className="h-4 w-4" />}
-                tooltip={invoice.status === "DRAFT" && !invoice.irnRecord ? "Generate e-Invoice" : "IRN already generated"}
+                tooltip={invoice.irnRecord ? "IRN already generated" : "Generate e-Invoice"}
                 onClick={onSubmitIrn}
-                disabled={saving || invoice.status !== "DRAFT" || invoice.irnRecord}
                 ariaLabel="Generate e-Invoice"
+                disabled={saving || !!invoice.irnRecord || invoice.status === "CANCELLED"}
+              />
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                ariaLabel="Cancel IRN"
+                disabled={saving || !invoice.irnRecord || invoice.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}

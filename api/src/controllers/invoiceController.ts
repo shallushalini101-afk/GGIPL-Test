@@ -96,10 +96,10 @@ export async function createInvoice(req: Request, res: Response) {
   if (po.projectStatus === "CANCELLED") {
     return res.status(400).json({ message: "Project is cancelled. Action blocked." });
   }
-    const isLegacySuperseded = po.status === "SUPERSEDED";
-    if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && !po.supersededByPoId && !isLegacySuperseded) {
-      return res.status(400).json({ message: "Invoices can only be created for active or superseded POs" });
-    }
+  const isLegacySuperseded = po.status === "SUPERSEDED";
+  if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po.status) && !po.supersededByPoId && !isLegacySuperseded) {
+    return res.status(400).json({ message: "Invoices can only be created for active or superseded POs" });
+  }
   const invoiceDate = new Date(data.invoiceDate);
   const today = new Date();
   if (Number.isNaN(invoiceDate.getTime())) {
@@ -305,9 +305,9 @@ export async function downloadInvoicePdf(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.invoice.findUnique({ where: { id }, include: { irnRecord: true } });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
-  if (invoice.status === "CANCELLED") {
-    return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
-  }
+  // if (invoice.status === "CANCELLED") {
+  //   return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  // }
   const pdfBuffer = await generateInvoicePdf(id);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename=invoice-${id}.pdf`);
@@ -334,10 +334,10 @@ export async function deleteInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.invoice.findUnique({ where: { id }, include: { irnRecord: true } });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
-    const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irnRecord;
-    if (!canDeleteDraft) {
-      return res.status(405).json({ message: "Cannot delete invoice once IRN is issued or cancelled" });
-    }
+  const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irnRecord;
+  if (!canDeleteDraft) {
+    return res.status(405).json({ message: "Cannot delete invoice once IRN is issued or cancelled" });
+  }
   await prisma.invoice.delete({ where: { id } });
   return res.json({ message: "Invoice deleted" });
 }

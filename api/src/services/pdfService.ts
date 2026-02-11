@@ -1,7 +1,7 @@
 import { assembleInvoicePrint } from "./invoiceAssembler";
 import { assembleCreditNotePrint } from "./creditNoteAssembler";
 import { assembleDebitNotePrint } from "./debitNoteAssembler";
-import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem } from "./documentPdfRenderer";
+import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem, type DocumentPdfTotals } from "./documentPdfRenderer";
 import { amountToWords } from "../utils/amountToWords";
 import path from "node:path";
 
@@ -32,7 +32,7 @@ function toItems(items: Array<{ description: string; quantity: number; rate: num
 export async function generateInvoicePdf(invoiceId: string) {
   const dto = await assembleInvoicePrint(invoiceId);
 
-  const totals = [
+  const totals: DocumentPdfTotals[] = [
     { label: "Taxable Value", amount: Number(dto.subtotal || 0) },
     { label: "CGST Total", amount: Number(dto.cgst || 0) },
     { label: "SGST Total", amount: Number(dto.sgst || 0) },
@@ -46,18 +46,18 @@ export async function generateInvoicePdf(invoiceId: string) {
   const travelTable =
     isTravel && dto.travelItems && dto.travelItems.length > 0
       ? [{
-          title: "Travel Invoice Items",
-          columns: ["From - To", "Mode", "Receipt #", "Category", "Description", "Amount"],
-          columnWidths: [90, 60, 80, 80, 170, 70],
-          rows: dto.travelItems.map((item) => ([
-            `${item.fromDate} - ${item.toDate}`,
-            item.mode,
-            item.receiptNo,
-            item.category,
-            item.description,
-            Number(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          ])),
-        }]
+        title: "Travel Invoice Items",
+        columns: ["From - To", "Mode", "Receipt #", "Category", "Description", "Amount"],
+        columnWidths: [90, 60, 80, 80, 170, 70],
+        rows: dto.travelItems.map((item) => ([
+          `${item.fromDate} - ${item.toDate}`,
+          item.mode,
+          item.receiptNo,
+          item.category,
+          item.description,
+          Number(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        ])),
+      }]
       : undefined;
 
   const doc: DocumentPdfDTO = {
@@ -83,7 +83,11 @@ export async function generateInvoicePdf(invoiceId: string) {
       gstCommissionerate: dto.company.gstCommissionerate,
       phone: dto.company.invoicePhone,
       email: dto.company.invoiceEmail,
-      logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
+      logoUrl: dto.company.logoUrl || [
+        path.resolve(process.cwd(), "assets/gg-logo.png"),
+        path.resolve(process.cwd(), "api/assets/gg-logo.png"),
+        path.resolve(__dirname, "../../../assets/gg-logo.png")
+      ].find(p => require("fs").existsSync(p)) || "",
     },
     documentInfoLeft: [
       { label: "GSTIN No", value: dto.company.gstin },
@@ -110,11 +114,11 @@ export async function generateInvoicePdf(invoiceId: string) {
     totals,
     irn: dto.irn
       ? {
-          irnNumber: dto.irn.irnNumber,
-          signedQr: dto.irn.signedQr,
-          ackNumber: dto.irn.ackNumber,
-          ackDate: dto.irn.ackDate,
-        }
+        irnNumber: dto.irn.irnNumber,
+        signedQr: dto.irn.signedQr,
+        ackNumber: dto.irn.ackNumber,
+        ackDate: dto.irn.ackDate,
+      }
       : undefined,
     notes: defaultNotes,
     extraTables: travelTable,
@@ -133,7 +137,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
   const sgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
   const description = `Rejection of Invoice due to changes in value (Invoice No: ${dto.referenceInvoiceNumber}, dated ${dto.referenceInvoiceDate}, Employee Name: ${dto.employeeName}).`;
 
-  const totals = [
+  const totals: DocumentPdfTotals[] = [
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
   ];
   if (Number(dto.igst || 0) > 0) {
@@ -168,7 +172,11 @@ export async function generateCreditNotePdf(creditNoteId: string) {
       gstCommissionerate: dto.company.gstCommissionerate,
       phone: dto.company.invoicePhone,
       email: dto.company.invoiceEmail,
-      logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
+      logoUrl: dto.company.logoUrl || [
+        path.resolve(process.cwd(), "assets/logo.png"),
+        path.resolve(process.cwd(), "api/assets/logo.png"),
+        path.resolve(__dirname, "../../../assets/logo.png")
+      ].find(p => require("fs").existsSync(p)) || "",
     },
     documentInfoLeft: [
       { label: "Credit Note No", value: dto.creditNoteNumber },
@@ -206,11 +214,11 @@ export async function generateCreditNotePdf(creditNoteId: string) {
     totals,
     irn: dto.irn
       ? {
-          irnNumber: dto.irn.irnNumber,
-          signedQr: dto.irn.signedQr,
-          ackNumber: dto.irn.ackNumber,
-          ackDate: dto.irn.ackDate,
-        }
+        irnNumber: dto.irn.irnNumber,
+        signedQr: dto.irn.signedQr,
+        ackNumber: dto.irn.ackNumber,
+        ackDate: dto.irn.ackDate,
+      }
       : undefined,
     notes: defaultNotes,
   };
@@ -228,7 +236,7 @@ export async function generateDebitNotePdf(debitNoteId: string) {
   const sgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
   const description = `Debit note raised against Invoice No: ${dto.referenceInvoiceNumber}, dated ${dto.referenceInvoiceDate}, Employee Name: ${dto.employeeName}.`;
 
-  const totals = [
+  const totals: DocumentPdfTotals[] = [
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
   ];
   if (Number(dto.igst || 0) > 0) {
@@ -301,11 +309,11 @@ export async function generateDebitNotePdf(debitNoteId: string) {
     totals,
     irn: dto.irn
       ? {
-          irnNumber: dto.irn.irnNumber,
-          signedQr: dto.irn.signedQr,
-          ackNumber: dto.irn.ackNumber,
-          ackDate: dto.irn.ackDate,
-        }
+        irnNumber: dto.irn.irnNumber,
+        signedQr: dto.irn.signedQr,
+        ackNumber: dto.irn.ackNumber,
+        ackDate: dto.irn.ackDate,
+      }
       : undefined,
     notes: defaultNotes,
   };

@@ -166,10 +166,6 @@ export default function InvoiceDetailPage() {
   }
 
   function openPreview() {
-    if (invoice.status === "CANCELLED") {
-      toast.push("Cancelled invoices cannot be previewed", "error");
-      return;
-    }
     window.location.href = `/invoices/${id}/preview`;
   }
 
@@ -184,6 +180,23 @@ export default function InvoiceDetailPage() {
       toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function onDelete() {
+    if (!invoice) return;
+    const canDelete = invoice.status === "DRAFT" && !invoice.irnRecord;
+    if (!canDelete) {
+      toast.push("Cannot delete invoice once IRN is issued or cancelled", "error");
+      return;
+    }
+    if (!confirm("Delete this invoice?")) return;
+    try {
+      await apiFetch(`/invoices/${id}`, { method: "DELETE" });
+      toast.push("Invoice deleted.", "success");
+      window.location.href = "/invoices";
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete invoice.", "error");
     }
   }
 
@@ -207,7 +220,6 @@ export default function InvoiceDetailPage() {
       setSaving(false);
     }
   }
-
   async function onSaveDraft() {
     if (invoice?.status !== "DRAFT") return;
     try {
@@ -341,7 +353,7 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <div className="text-sm text-textMuted">Invoice Total</div>
-              <div className="text-base">{formatCurrency(isTravel ? invoice.total || 0 : invoice.originalTotal ?? form.total || 0)}</div>
+              <div className="text-base">{formatCurrency(isTravel ? (invoice.total || 0) : ((invoice.originalTotal ?? form.total) || 0))}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Credit Notes Applied</div>
@@ -349,7 +361,7 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <div className="text-sm text-textMuted">Net Payable</div>
-              <div className="text-base">{formatCurrency(isTravel ? invoice.total || 0 : invoice.netPayable ?? form.total || 0)}</div>
+              <div className="text-base">{formatCurrency(isTravel ? (invoice.total || 0) : ((invoice.netPayable ?? form.total) || 0))}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Subtotal</div>
@@ -394,61 +406,61 @@ export default function InvoiceDetailPage() {
                     {(form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
                         <td>
-                        <input
-                          className="input"
-                          placeholder="e.g., Consulting services"
-                          value={i.description || ""}
-                          disabled={!isEditable}
-                          onChange={(e) => updateItem(idx, { description: e.target.value })}
-                        />
+                          <input
+                            className="input"
+                            placeholder="e.g., Consulting services"
+                            value={i.description || ""}
+                            disabled={!isEditable}
+                            onChange={(e) => updateItem(idx, { description: e.target.value })}
+                          />
                         </td>
                         <td>
-                        <input
-                          className="input"
-                          placeholder="e.g., 998313"
-                          value={i.hsnSac || ""}
-                          disabled={!isEditable}
-                          onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
-                        />
+                          <input
+                            className="input"
+                            placeholder="e.g., 998313"
+                            value={i.hsnSac || ""}
+                            disabled={!isEditable}
+                            onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
+                          />
                         </td>
                         <td>
-                        <input
-                          className="input"
-                          type="number"
-                          placeholder="e.g., 2"
-                          value={i.quantity || 0}
-                          disabled={!isEditable}
-                          onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
-                        />
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="e.g., 2"
+                            value={i.quantity || 0}
+                            disabled={!isEditable}
+                            onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                          />
                         </td>
                         <td>
-                        <input
-                          className="input"
-                          placeholder="e.g., NOS"
-                          value={i.unit || "NOS"}
-                          disabled={!isEditable}
-                          onChange={(e) => updateItem(idx, { unit: e.target.value })}
-                        />
+                          <input
+                            className="input"
+                            placeholder="e.g., NOS"
+                            value={i.unit || "NOS"}
+                            disabled={!isEditable}
+                            onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                          />
                         </td>
                         <td>
-                        <input
-                          className="input"
-                          type="number"
-                          placeholder="e.g., 5000"
-                          value={i.rate || 0}
-                          disabled={!isEditable}
-                          onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
-                        />
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="e.g., 5000"
+                            value={i.rate || 0}
+                            disabled={!isEditable}
+                            onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
+                          />
                         </td>
                         <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
                         <td>
-                        <IconButton
-                          icon={<Trash2 className="h-4 w-4" />}
-                          tooltip="Delete"
-                          onClick={() => removeItem(idx)}
-                          disabled={!isEditable}
-                          ariaLabel="Delete"
-                        />
+                          <IconButton
+                            icon={<Trash2 className="h-4 w-4" />}
+                            tooltip="Delete"
+                            onClick={() => removeItem(idx)}
+                            disabled={!isEditable}
+                            ariaLabel="Delete"
+                          />
                         </td>
                       </tr>
                     ))}
@@ -487,17 +499,25 @@ export default function InvoiceDetailPage() {
               icon={<Eye className="h-4 w-4" />}
               tooltip="Preview PDF"
               onClick={openPreview}
-              disabled={invoice.status === "CANCELLED"}
+              // disabled={invoice.status === "CANCELLED"} // Enabled for cancelled
               ariaLabel="Preview PDF"
               className="icon-button-eye"
             />
             <IconButton
               icon={<Download className="h-4 w-4" />}
-              tooltip={invoice.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+              tooltip="Download PDF"
               onClick={openPdf}
-              disabled={invoice.status === "CANCELLED"}
+              // disabled={invoice.status === "CANCELLED"} // Enabled for cancelled
               ariaLabel="Download PDF"
             />
+            {isDraft && (
+              <IconButton
+                icon={<Trash2 className="h-4 w-4" />}
+                tooltip="Delete"
+                onClick={onDelete}
+                ariaLabel="Delete"
+              />
+            )}
             {isDraft && (
               <IconButton
                 icon={<Save className="h-4 w-4" />}
@@ -505,17 +525,17 @@ export default function InvoiceDetailPage() {
                 onClick={onSaveDraft}
                 disabled={saving}
                 ariaLabel="Save Draft"
-                className="bg-emerald-500 text-white border-emerald-500 hover:bg-emerald-600 hover:border-emerald-600"
+                className="bg-green-500 text-white border-green-500 hover:bg-green-600 hover:border-green-600"
               />
             )}
-            <IconButton
+            {/* <IconButton
               icon={<Send className="h-4 w-4" />}
               tooltip={isDraft ? "Submit IRN" : "Only draft invoices can be submitted"}
               onClick={onSubmitIrn}
               disabled={saving || !isDraft}
               ariaLabel="Submit IRN"
-            />
-            {canCancel && (
+            /> */}
+            {/* {canCancel && (
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip="Cancel IRN"
@@ -523,7 +543,7 @@ export default function InvoiceDetailPage() {
                 disabled={saving}
                 ariaLabel="Cancel IRN"
               />
-            )}
+            )} */}
           </div>
         </div>
       </div>

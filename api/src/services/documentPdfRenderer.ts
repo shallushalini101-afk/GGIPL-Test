@@ -38,6 +38,7 @@ export type DocumentPdfExtraTable = {
   columns: string[];
   rows: string[][];
   columnWidths?: number[];
+  columnAligns?: string[];
 };
 
 export type DocumentPdfIRN = {
@@ -94,33 +95,48 @@ const EMBEDDED_LOGO_BASE64 =
   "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";
 
 async function loadLogoSource(logoUrl?: string): Promise<Buffer | string | null> {
-  const fallbackPath = path.resolve(__dirname, "../../assets/gg-icon.png");
-  const embedded = Buffer.from(EMBEDDED_LOGO_BASE64, "base64");
-  if (!logoUrl) {
-    if (fs.existsSync(fallbackPath)) return fallbackPath;
-    return embedded;
-  }
-  try {
-    if (logoUrl.startsWith("data:image/")) {
-      const base64 = logoUrl.split(",")[1] || "";
-      return Buffer.from(base64, "base64");
-    }
-    if (logoUrl.endsWith(".svg")) {
-      return embedded;
-    }
+  const fs = require("fs");
+  const path = require("path");
+
+  // Define potential fallback paths
+  const potentialPaths = [
+    path.resolve(process.cwd(), "assets/gg-logo.png"),
+    path.resolve(process.cwd(), "api/assets/gg-logo.png"),
+    path.resolve(__dirname, "../../assets/gg-logo.png"),
+    path.resolve(__dirname, "../../../assets/gg-logo.png"),
+  ];
+
+  // If a URL is provided, try to resolve it first
+  if (logoUrl) {
     if (logoUrl.startsWith("http://") || logoUrl.startsWith("https://")) {
-      const res = await fetch(logoUrl);
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
-      return Buffer.from(arr);
+      try {
+        const res = await fetch(logoUrl);
+        if (res.ok) {
+          const arr = await res.arrayBuffer();
+          return Buffer.from(arr);
+        }
+      } catch (e) {
+        console.error("Failed to fetch logo from URL:", logoUrl, e);
+      }
+    } else if (!logoUrl.startsWith("data:")) {
+      // Treating as file path
+      const resolved = path.isAbsolute(logoUrl) ? logoUrl : path.resolve(logoUrl);
+      if (fs.existsSync(resolved)) return resolved;
+      // checks if the path exists relative to process.cwd
+      const resolvedRelative = path.resolve(process.cwd(), logoUrl);
+      if (fs.existsSync(resolvedRelative)) return resolvedRelative;
     }
-    const resolved = path.isAbsolute(logoUrl) ? logoUrl : path.resolve(logoUrl);
-    if (!fs.existsSync(resolved)) return embedded;
-    return resolved;
-  } catch {
-    if (fs.existsSync(fallbackPath)) return fallbackPath;
-    return embedded;
   }
+
+  // Fallback: Check all potential paths
+  for (const p of potentialPaths) {
+    if (fs.existsSync(p)) {
+      return p;
+    }
+  }
+
+  console.error("Logo not found in any checked path:", potentialPaths);
+  return null;
 }
 
 export async function renderDocumentPdf(dto: DocumentPdfDTO) {
@@ -134,8 +150,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     dto.copyLabels && dto.copyLabels.length > 0
       ? dto.copyLabels
       : dto.copyLabel
-      ? [dto.copyLabel]
-      : [undefined];
+        ? [dto.copyLabel]
+        : [undefined];
 
   const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const left = doc.page.margins.left;
@@ -162,17 +178,16 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     const companyName = "GG Instruments Pvt Ltd";
     doc.fontSize(18).font("Helvetica-Bold");
-    const nameWidth = doc.widthOfString(companyName);
-    const logoSize = logoSource ? 26 : 0;
-    const gap = logoSource ? 8 : 0;
-    const totalWidth = nameWidth + logoSize + gap;
-    const startX = left + Math.max(0, (pageWidth - totalWidth) / 2);
     if (logoSource) {
-      doc.image(logoSource as any, startX, y - 2, { width: logoSize, height: logoSize });
+      // Render Logo Centered and Larger, skip text
+      doc.image(logoSource, left + pageWidth / 2 - 100, y + 15, { width: 200 });
+      y += 50; // Reduced spacing so text below isn't pushed down too much
+    } else {
+      // Fallback to Text if no logo
+      doc.fillColor(brandColor).text(companyName, left, y, { align: "center", width: pageWidth });
+      y += doc.heightOfString(companyName);
     }
-    doc.fillColor(brandColor).text(companyName, startX + logoSize + gap, y, { width: pageWidth, align: "left" });
-    doc.fillColor("black");
-    y += advance(companyName, 18);
+    y += 5; // Spacing after logo/header
 
     const companyLine = `${text(dto.company.address)}${dto.company.city ? ", " + dto.company.city : ""}${dto.company.pincode ? " - " + dto.company.pincode : ""}.`;
     doc.fontSize(9).font("Helvetica").text(companyLine, left, y, { width: pageWidth, align: "center" });
@@ -360,11 +375,16 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
           y += 14;
         }
         const widths = table.columnWidths || Array.from({ length: table.columns.length }, () => Math.floor(pageWidth / table.columns.length));
+        const aligns = table.columnAligns || Array.from({ length: table.columns.length }, (_, i) => i === 1 ? "left" : "center");
+
         x = left;
         doc.rect(left, y, pageWidth, rowHeight).stroke();
         doc.fontSize(8).font("Helvetica-Bold");
         table.columns.forEach((h, i) => {
-          doc.text(h, x + 2, y + 6, { width: widths[i] - 4, align: "center" });
+          doc.text(h, x + 2, y + 6, {
+            width: widths[i] - 4,
+            align: (aligns[i] as any) || "center",
+          });
           x += widths[i];
         });
         y += rowHeight;
@@ -374,7 +394,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
           x = left;
           doc.rect(left, y, pageWidth, rowHeight).stroke();
           rowVals.forEach((val, i) => {
-            doc.text(val, x + 2, y + 6, { width: widths[i] - 4, align: i === 1 ? "left" : "center" });
+            doc.text(val, x + 2, y + 6, {
+              width: widths[i] - 4,
+              align: (aligns[i] as any) || (i === 1 ? "left" : "center"),
+            });
             x += widths[i];
           });
           y += rowHeight;

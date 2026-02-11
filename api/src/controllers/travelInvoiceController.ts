@@ -157,6 +157,30 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
     }
 
+    // Strict lock: if IRN exists, block financial fields but allow status
+    if (existing.irn) {
+      if (data.trNumber && data.trNumber !== existing.trNumber) {
+        return res.status(400).json({ message: "Cannot change Invoice Number after IRN generation." });
+      }
+      if (data.invoiceDate && new Date(data.invoiceDate).getTime() !== new Date(existing.invoiceDate).getTime()) {
+        return res.status(400).json({ message: "Cannot change Invoice Date after IRN generation." });
+      }
+      if (data.employeeId && data.employeeId !== existing.employeeId) {
+        return res.status(400).json({ message: "Cannot change Employee after IRN generation." });
+      }
+      // Check if items are being modified
+      if (data.items) {
+        // Ideally we should compare deep equality, but for now, any attempt to send items (which implies update) is blocked if IRN exists.
+        // The frontend should not send items if they are disabled.
+        // However, existing update logic replaces items. 
+        // Let's rely on the fact that if data.items is present, it's an attempt to update.
+        // But wait, the frontend might send items even if unchanged?
+        // Let's assume strict blocking of "items" field in payload if IRN exists, OR we could check if they are actually different.
+        // For safety and detailed requirement "must not be able to add more items", we block updates to items.
+        return res.status(400).json({ message: "Cannot change Expense Items after IRN generation." });
+      }
+    }
+
     const invoice = await prisma.travelInvoice.update({
       where: { id },
       data: {
@@ -273,10 +297,12 @@ export async function issueTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const existing = await prisma.travelInvoice.findUnique({ where: { id } });
   if (!existing) return res.status(404).json({ message: "Travel invoice not found" });
-  if (existing.status === "CANCELLED") {
-    return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  // if (existing.status === "CANCELLED") {
+  //   return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  // }
+  if (existing.status !== "DRAFT") {
+    return res.status(400).json({ message: "Travel invoice already issued" });
   }
-  if (existing.status !== "DRAFT") return res.json(existing);
   const updated = await issueTravelInvoiceWithIrn(id, async ({ travelInvoice }) => {
     const payload = buildTravelInvoiceIrnPayload({ travelInvoice });
     return await irnService.createDocumentIRN({
@@ -329,10 +355,10 @@ export async function deleteTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
-    const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irn;
-    if (!canDeleteDraft) {
-      return res.status(405).json({ message: "Cannot delete travel invoice once IRN is issued or cancelled" });
-    }
+  const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irn;
+  if (!canDeleteDraft) {
+    return res.status(405).json({ message: "Cannot delete travel invoice once IRN is issued or cancelled" });
+  }
   await prisma.travelInvoice.delete({ where: { id } });
   return res.json({ message: "Travel invoice deleted" });
 }

@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
 import { IconButton } from "../../../../components/ui/IconButton";
-import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
 
 export default function TravelInvoicePreviewPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -66,6 +67,20 @@ export default function TravelInvoicePreviewPage() {
     }
   }
 
+  async function onCancel() {
+    if (!confirm("Cancel IRN for this travel invoice?")) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/travel-invoices/${id}/cancel`, { method: "POST" });
+      await load();
+      toast.push("IRN cancelled.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to cancel IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (loading || !invoice) {
     return (
       <AppShell>
@@ -87,27 +102,34 @@ export default function TravelInvoicePreviewPage() {
               <IconButton
                 icon={<ArrowLeft className="h-4 w-4" />}
                 tooltip="Back to List"
-                onClick={() => { window.location.href = "/travel-invoices"; }}
+                onClick={() => router.push("/travel-invoices")}
                 ariaLabel="Back to List"
               />
               <IconButton
                 icon={<Pencil className="h-4 w-4" />}
                 tooltip="Edit Invoice"
-                onClick={() => { window.location.href = `/travel-invoices/${id}`; }}
+                onClick={() => router.push(`/travel-invoices/${id}?edit=1`)}
                 ariaLabel="Edit Invoice"
               />
-              <IconButton
+              {/* <IconButton
                 icon={<RotateCcw className="h-4 w-4" />}
                 tooltip="Refresh Preview"
                 onClick={() => setPreviewUrl(buildPdfUrl())}
                 ariaLabel="Refresh Preview"
-              />
+              /> */}
               <IconButton
                 icon={<Send className="h-4 w-4" />}
-                tooltip="Generate e-Invoice"
+                tooltip={invoice.irn ? "IRN already generated" : "Generate e-Invoice"}
                 onClick={onIssueIrn}
                 ariaLabel="Generate e-Invoice"
-                disabled={saving}
+                disabled={saving || !!invoice.irn || invoice.status === "CANCELLED"}
+              />
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                ariaLabel="Cancel IRN"
+                disabled={saving || !invoice.irn || invoice.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}
@@ -120,9 +142,33 @@ export default function TravelInvoicePreviewPage() {
                 tooltip="Delete"
                 onClick={onDelete}
                 ariaLabel="Delete"
+                disabled={invoice.status !== "DRAFT" || !!invoice.irn}
               />
             </div>
           </div>
+          {invoice.irn && (
+            <div className="mt-4 p-4 border border-border rounded-md bg-bgSubtle">
+              <div className="text-sm font-semibold text-textMuted mb-2">IRN Details</div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-xs text-textMuted uppercase">IRN</div>
+                  <div className="text-sm break-all font-mono">{invoice.irn}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase">Signed QR</div>
+                  <div className="text-sm break-all font-mono truncate">{invoice.signedQr || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase">Ack No</div>
+                  <div className="text-sm">{invoice.ackNo || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase">Ack Date</div>
+                  <div className="text-sm">{invoice.ackDate?.slice(0, 10) || "-"}</div>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="mt-4">
             <iframe
               title="Travel Invoice Preview"

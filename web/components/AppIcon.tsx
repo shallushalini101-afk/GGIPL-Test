@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 
+// import logo from "../src/assets/logo.png";
+
 export function AppIcon() {
   const router = useRouter();
 
@@ -13,7 +15,7 @@ export function AppIcon() {
     }
     router.push("/login");
   }
-  
+
   return (
     <button
       type="button"

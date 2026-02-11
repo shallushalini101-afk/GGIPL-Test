@@ -6,6 +6,8 @@ type AuthShellProps = {
   children: ReactNode;
 };
 
+// import logo from "../src/assets/logo.png";
+
 export function AuthShell({ title, children }: AuthShellProps) {
   return (
     <div className="min-h-screen bg-auth flex flex-col">

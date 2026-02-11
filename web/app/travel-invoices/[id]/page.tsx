@@ -88,12 +88,9 @@ export default function TravelInvoiceDetailPage() {
   }
 
   function openPreview() {
-    if (invoice.status === "CANCELLED") {
-      toast.push("Cancelled invoices cannot be previewed", "error");
-      return;
-    }
     window.location.href = `/travel-invoices/${id}/preview`;
   }
+
 
   function recalcTotals(nextItems: any[]) {
     const subtotal = nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
@@ -155,7 +152,7 @@ export default function TravelInvoiceDetailPage() {
         invoicesRaised: Number(form.invoicesRaised || 0),
         billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
         poBalanceRemaining: Number(form.poBalanceRemaining || 0),
-        items: (form.items || []).map((it: any) => ({ ...it, gstRate })),
+        items: invoice.irn ? undefined : (form.items || []).map((it: any) => ({ ...it, gstRate })), // Don't send items if IRN exists
       };
       await apiFetch(`/travel-invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       await load();
@@ -195,7 +192,7 @@ export default function TravelInvoiceDetailPage() {
   }
 
   const canIssue = true;
-  const canCancel = Boolean(invoice.irn);
+  const canCancel = Boolean(invoice.irn) && invoice.status !== "CANCELLED";
   const canEditStatus = true;
   const statusChanged = form?.status && form.status !== invoice.status;
 
@@ -224,6 +221,7 @@ export default function TravelInvoiceDetailPage() {
                     setForm({ ...form, invoiceDate: e.target.value });
                     setDirty(true);
                   }}
+                  disabled={!!invoice.irn}
                 />
               ) : (
                 <div className="text-base">{invoice.invoiceDate?.slice(0, 10)}</div>
@@ -295,6 +293,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           >
                             <option value="Flight">Flight</option>
                             <option value="Hotel">Hotel</option>
@@ -313,6 +312,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           />
                         </td>
                         <td>
@@ -327,6 +327,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           />
                         </td>
                         <td>
@@ -341,6 +342,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           />
                         </td>
                         <td>
@@ -354,6 +356,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           />
                         </td>
                         <td>
@@ -371,6 +374,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           />
                         </td>
                         <td>
@@ -388,6 +392,7 @@ export default function TravelInvoiceDetailPage() {
                               setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                               setDirty(true);
                             }}
+                            disabled={!!invoice.irn}
                           />
                         </td>
                         <td className="amount-cell">{formatCurrency(item.amount || 0)}</td>
@@ -402,6 +407,7 @@ export default function TravelInvoiceDetailPage() {
                               setDirty(true);
                             }}
                             ariaLabel="Remove"
+                            disabled={!!invoice.irn}
                           />
                         </td>
                       </tr>
@@ -412,6 +418,7 @@ export default function TravelInvoiceDetailPage() {
               <button
                 className="btn mt-2"
                 type="button"
+                disabled={!!invoice.irn}
                 onClick={() => {
                   const nextItems = [
                     ...(form.items || []),
@@ -463,25 +470,26 @@ export default function TravelInvoiceDetailPage() {
           )}
 
           <div className="table-actions">
-            <IconButton
+            {/* <IconButton
               icon={<Pencil className="h-4 w-4" />}
               tooltip={editMode ? "Exit Edit" : "Edit"}
               onClick={() => setEditMode((v) => !v)}
               ariaLabel="Edit"
-            />
+            // disabled={!!invoice.irn} // Re-enabled to allow status edit
+            /> */}
             <IconButton
               icon={<Eye className="h-4 w-4" />}
               tooltip="Preview PDF"
               onClick={openPreview}
-              disabled={invoice.status === "CANCELLED"}
+              // disabled={invoice.status === "CANCELLED"}
               ariaLabel="Preview PDF"
               className="icon-button-eye"
             />
             <IconButton
               icon={<Download className="h-4 w-4" />}
-              tooltip={invoice.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+              tooltip="Download PDF"
               onClick={openPdf}
-              disabled={invoice.status === "CANCELLED"}
+              // disabled={invoice.status === "CANCELLED"}
               ariaLabel="Download PDF"
             />
             {editMode && (
@@ -498,14 +506,14 @@ export default function TravelInvoiceDetailPage() {
                 ariaLabel="Save Status"
               />
             )}
-            <IconButton
+            {/* <IconButton
               icon={<Send className="h-4 w-4" />}
-              tooltip="Issue Travel Invoice"
+              tooltip={canIssue ? "Generate IRN" : "Cannot generate IRN"}
               onClick={onIssue}
-              disabled={saving}
-              ariaLabel="Issue Travel Invoice"
-            />
-            {canCancel && (
+              disabled={saving || !canIssue || !!invoice.irn}
+              ariaLabel="Generate IRN"
+            /> */}
+            {/* {canCancel && (
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip="Cancel IRN"
@@ -513,7 +521,7 @@ export default function TravelInvoiceDetailPage() {
                 disabled={saving}
                 ariaLabel="Cancel IRN"
               />
-            )}
+            )} */}
           </div>
         </div>
       </div>

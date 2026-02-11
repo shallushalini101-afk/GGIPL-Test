@@ -80,18 +80,19 @@ export async function generateTravelInvoicePdf(id: string) {
     amountInWords: amountToWords(Number(dto.total || 0)),
     irn: dto.irn
       ? {
-          irnNumber: dto.irn.irnNumber,
-          signedQr: dto.irn.signedQr,
-          ackNumber: dto.irn.ackNo,
-          ackDate: dto.irn.ackDate,
-        }
+        irnNumber: dto.irn.irnNumber,
+        signedQr: dto.irn.signedQr,
+        ackNumber: dto.irn.ackNo,
+        ackDate: dto.irn.ackDate,
+      }
       : undefined,
     notes: defaultNotes,
     extraTables: [
       {
         title: `Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`,
         columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"],
-        columnWidths: [110, 200, 80, 90, 90],
+        columnWidths: [180, 110, 70, 70, 80],
+        columnAligns: ["center", "left", "center", "center", "right"],
         rows: dto.items.map((it) => [
           `${it.fromDate} - ${it.toDate}`,
           it.description,

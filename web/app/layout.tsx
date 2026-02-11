@@ -9,8 +9,8 @@ const body = IBM_Plex_Sans({ subsets: ["latin"], weight: ["300", "400", "500", "
 
 export const metadata: Metadata = {
   title: {
-    default: "GGI App",
-    template: "%s | GGI App",
+    default: "GG Instruments",
+    template: "%s | GG Instruments",
   },
   description: "GG Instruments Pvt Ltd internal application.",
 };

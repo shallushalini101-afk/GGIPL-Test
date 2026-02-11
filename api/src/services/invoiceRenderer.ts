@@ -97,6 +97,20 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.fontSize(9).font("Helvetica-Bold").text(subtitle, left, y, { width: pageWidth, align: "center" });
   y += advance(subtitle, 9);
 
+  // LOGO
+  const path = require("path");
+  const logoPath = [
+    path.join(process.cwd(), "assets", "gg-logo.png"),
+    path.join(process.cwd(), "api", "assets", "gg-logo.png"),
+    path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
+  ].find(p => require("fs").existsSync(p)) || "";
+
+  if (logoPath) {
+    // Center logo above company name
+    doc.image(logoPath, left + pageWidth / 2 - 25, y, { width: 50 });
+    y += 55;
+  }
+
   doc.fontSize(18).font("Helvetica-Bold").text(companyName, left, y, { width: pageWidth, align: "center" });
   y += advance(companyName, 18);
 
@@ -159,7 +173,6 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     .text(`GSTIN No : ${buyerGstin}`, left + pageWidth / 2 + 8, y + 96);
   y += buyerBoxHeight + 10;
 
-  const tableTop = y;
   const colWidths = [20, 140, 50, 25, 30, 45, 55, 30, 35, 30, 35, 40];
   const headers = [
     "Sl No",

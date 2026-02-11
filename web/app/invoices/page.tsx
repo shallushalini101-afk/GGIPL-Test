@@ -102,13 +102,13 @@ export default function InvoicesPage() {
                 ),
                 render: (inv) => (
                   <div className="space-y-1">
-                      <button
-                        className="text-primary underline"
-                        type="button"
-                        onClick={() => openDetails(inv.id)}
-                      >
-                        {highlight(inv.invoiceNumber, search)}
-                      </button>
+                    <button
+                      className="text-primary underline"
+                      type="button"
+                      onClick={() => openDetails(inv.id)}
+                    >
+                      {highlight(inv.invoiceNumber, search)}
+                    </button>
                   </div>
                 ),
               },
@@ -139,10 +139,10 @@ export default function InvoicesPage() {
                     status === "IRN_GENERATED"
                       ? "badge badge-success"
                       : status === "SUBMITTED"
-                      ? "badge badge-warning"
-                      : status === "CANCELLED"
-                      ? "badge badge-danger"
-                      : "badge badge-muted";
+                        ? "badge badge-warning"
+                        : status === "CANCELLED"
+                          ? "badge badge-danger"
+                          : "badge badge-muted";
                   return <span className={cls}>{status}</span>;
                 },
               },
@@ -188,18 +188,18 @@ export default function InvoicesPage() {
                         ariaLabel="Preview PDF"
                         className="icon-button-eye"
                       />
-                      <IconButton
+                      {/* <IconButton
                         icon={<Send className="h-4 w-4" />}
                         tooltip={canSubmitIrn ? "Generate IRN" : "Only draft invoices can be submitted"}
                         onClick={() => onSubmitIrn(inv)}
                         disabled={!canSubmitIrn}
                         ariaLabel="Generate IRN"
-                      />
+                      /> */}
                       <IconButton
                         icon={<Download className="h-4 w-4" />}
-                        tooltip={inv.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+                        tooltip="Download PDF"
                         onClick={() => openPdf(inv.id)}
-                        disabled={inv.status === "CANCELLED"}
+                        // disabled={inv.status === "CANCELLED"} // Enabled
                         ariaLabel="Download PDF"
                       />
                       <IconButton

@@ -137,10 +137,10 @@ export default function TravelInvoicesPage() {
                     status === "PAID"
                       ? "badge badge-success"
                       : status === "SUBMITTED" || status === "ISSUED"
-                      ? "badge badge-warning"
-                      : status === "CANCELLED"
-                      ? "badge badge-danger"
-                      : "badge badge-muted";
+                        ? "badge badge-warning"
+                        : status === "CANCELLED"
+                          ? "badge badge-danger"
+                          : "badge badge-muted";
                   return <span className={cls}>{status}</span>;
                 },
               },
@@ -162,17 +162,18 @@ export default function TravelInvoicesPage() {
                       ariaLabel="Preview PDF"
                       className="icon-button-eye"
                     />
-                    <IconButton
+                    {/* <IconButton
                       icon={<Send className="h-4 w-4" />}
                       tooltip="Generate IRN"
                       onClick={() => onIssueIrn(inv.id)}
                       ariaLabel="Generate IRN"
-                    />
+                      disabled={inv.status !== "DRAFT" || !!inv.irn}
+                    /> */}
                     <IconButton
                       icon={<Download className="h-4 w-4" />}
-                      tooltip={inv.status === "CANCELLED" ? "Cancelled invoices cannot be downloaded" : "Download PDF"}
+                      tooltip="Download PDF"
                       onClick={() => openPdf(inv.id)}
-                      disabled={inv.status === "CANCELLED"}
+                      // disabled={inv.status === "CANCELLED"} // Enabled
                       ariaLabel="Download PDF"
                     />
                     <IconButton
@@ -180,6 +181,7 @@ export default function TravelInvoicesPage() {
                       tooltip="Delete"
                       onClick={() => onDelete(inv.id)}
                       ariaLabel="Delete"
+                      disabled={inv.status !== "DRAFT" || !!inv.irn}
                     />
                   </div>
                 ),
