@@ -6,7 +6,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { FileText, Trash2, Eye, Download, Send, Plus } from "lucide-react";
+import { FileText, Trash2, Eye, Download, Send, Plus, Pencil } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { IconButton } from "../../components/ui/IconButton";
@@ -175,6 +175,12 @@ export default function InvoicesPage() {
                   const canSubmitIrn = inv.status === "DRAFT" && !inv.irnRecord;
                   return (
                     <div className="table-actions">
+                      <IconButton
+                        icon={<Pencil className="h-4 w-4" />}
+                        tooltip="Edit"
+                        onClick={() => openDetails(inv.id)}
+                        ariaLabel="Edit"
+                      />
                       <IconButton
                         icon={<Eye className="h-4 w-4" />}
                         tooltip="Details"

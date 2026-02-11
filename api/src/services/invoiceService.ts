@@ -293,9 +293,6 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
   if (existing.status === "CANCELLED") {
     throw new Error("This document has been cancelled and is legally immutable.");
   }
-  if (existing.purchaseOrder?.serviceType !== "TRAVEL") {
-    throw new Error("Only Travel invoices can be edited");
-  }
   if (data.poId !== undefined) {
     throw new Error("Invoice PO cannot be changed once created");
   }

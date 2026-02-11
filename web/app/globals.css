@@ -581,7 +581,7 @@ a[role="button"]:active,
 }
 
 .btn-save {
-  @apply inline-flex items-center gap-2 px-3 py-2 rounded-md bg-primary text-white hover:bg-[color:var(--accent)] hover:text-textPrimary transition duration-150;
+  @apply inline-flex items-center gap-2 px-3 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition duration-150;
 }
 
 .btn-success {

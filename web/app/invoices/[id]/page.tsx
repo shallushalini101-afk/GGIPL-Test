@@ -210,23 +210,21 @@ export default function InvoiceDetailPage() {
 
   async function onSaveDraft() {
     if (invoice?.status !== "DRAFT") return;
-    if (!isTravel) {
-      toast.push("Only Travel invoices can be edited.", "error");
-      return;
-    }
     try {
       setSaving(true);
       const items = form.items || [];
-      if (items.length === 0) {
-        throw new Error("Please add at least one invoice item.");
-      }
-      const invalid = items.find((it: any) => {
-        const description = String(it.description || "").trim();
-        const hsnSac = String(it.hsnSac || "").trim();
-        return !description || !hsnSac || Number(it.quantity || 0) <= 0 || Number(it.rate || 0) <= 0;
-      });
-      if (invalid) {
-        throw new Error("All invoice items must have description, HSN/SAC, quantity, and rate.");
+      if (!isTravel) {
+        if (items.length === 0) {
+          throw new Error("Please add at least one invoice item.");
+        }
+        const invalid = items.find((it: any) => {
+          const description = String(it.description || "").trim();
+          const hsnSac = String(it.hsnSac || "").trim();
+          return !description || !hsnSac || Number(it.quantity || 0) <= 0 || Number(it.rate || 0) <= 0;
+        });
+        if (invalid) {
+          throw new Error("All invoice items must have description, HSN/SAC, quantity, and rate.");
+        }
       }
       const invoiceNumber = String(form.invoiceNumber || "").trim().toUpperCase();
       if (!invoiceNumber) {
@@ -240,7 +238,7 @@ export default function InvoiceDetailPage() {
         invoiceDate: form.invoiceDate,
         employeeId: form.employeeId,
         taxType: form.taxType,
-        items,
+        items: isTravel ? undefined : items,
       };
       await apiFetch(`/invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       await load();
@@ -263,7 +261,7 @@ export default function InvoiceDetailPage() {
 
   const canCancel = invoice.status === "IRN_GENERATED" && invoice.irnRecord?.irnNumber;
   const isDraft = invoice.status === "DRAFT";
-  const isEditable = isDraft && isTravel;
+  const isEditable = isDraft;
 
   return (
     <AppShell>
@@ -507,7 +505,7 @@ export default function InvoiceDetailPage() {
               disabled={invoice.status === "CANCELLED"}
               ariaLabel="Download PDF"
             />
-            {isDraft && !isTravel && (
+            {isDraft && (
               <IconButton
                 icon={<Save className="h-4 w-4" />}
                 tooltip="Save Draft"

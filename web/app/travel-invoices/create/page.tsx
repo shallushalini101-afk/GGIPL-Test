@@ -20,8 +20,8 @@ function hasTravelService(po: any) {
 export default function CreateTravelInvoicePage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
+  const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [form, setForm] = useState<any>({ items: [], status: "DRAFT", trNumber: "" });
-  const [item, setItem] = useState<any>({ category: "Flight", description: "", fromDate: "", toDate: "", receiptNumber: "", quantity: 1, rate: 0, gstRate: 0, amount: 0 });
   const [billsEnabled, setBillsEnabled] = useState(false);
   const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced">("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
@@ -47,13 +47,17 @@ export default function CreateTravelInvoicePage() {
     return Number(value.toFixed(2));
   }
 
+  function getDefaultGstRate() {
+    const cgst = Number(invoiceSettings.defaultCgstRate || 0);
+    const sgst = Number(invoiceSettings.defaultSgstRate || 0);
+    const igst = Number(invoiceSettings.defaultIgstRate || 0);
+    return cgst + sgst > 0 ? cgst + sgst : igst;
+  }
+
   function recalcTotals(items: any[]) {
     const subtotal = items.reduce((sum, it) => sum + Number(it.amount || 0), 0);
-    const gstTotal = items.reduce((sum, it) => {
-      const amount = Number(it.amount || 0);
-      const rate = Number(it.gstRate || 0);
-      return sum + (amount * rate) / 100;
-    }, 0);
+    const gstRate = getDefaultGstRate();
+    const gstTotal = items.reduce((sum, it) => sum + (Number(it.amount || 0) * gstRate) / 100, 0);
     const cgst = gstTotal / 2;
     const sgst = gstTotal / 2;
     const total = subtotal + gstTotal;
@@ -63,7 +67,7 @@ export default function CreateTravelInvoicePage() {
       cgst: round2(cgst),
       sgst: round2(sgst),
       total: round2(total),
-      items,
+      items: items.map((it) => ({ ...it, gstRate })),
     }));
   }
 
@@ -83,6 +87,10 @@ export default function CreateTravelInvoicePage() {
     setLoading(true);
     const emp = await apiFetch<any[]>("/employees");
     setEmployees(emp);
+    const settings = await apiFetch<any>("/invoice-settings").catch(() => null);
+    if (settings) {
+      setInvoiceSettings(settings);
+    }
     const poData = await apiFetch<any[]>("/purchase-orders");
     setPos((poData || []).filter((po) => hasTravelService(po)));
     setLoading(false);
@@ -93,28 +101,22 @@ export default function CreateTravelInvoicePage() {
   }, []);
 
   function addItem() {
-    const description = String(item.description || "").trim();
-    const receiptNumber = String(item.receiptNumber || "").trim();
-    if (!description) {
-      toast.push("Description is required.", "error");
-      return;
-    }
-    if (!item.fromDate || !item.toDate) {
-      toast.push("From and To dates are required.", "error");
-      return;
-    }
-    if (!receiptNumber) {
-      toast.push("Receipt number is required.", "error");
-      return;
-    }
-    if (Number(item.quantity || 0) <= 0 || Number(item.rate || 0) <= 0) {
-      toast.push("Quantity and rate must be greater than 0.", "error");
-      return;
-    }
-    const amount = Number(item.quantity) * Number(item.rate);
-    const nextItems = [...(form.items || []), { ...item, amount }];
+    const gstRate = getDefaultGstRate();
+    const nextItems = [
+      ...(form.items || []),
+      {
+        category: "Flight",
+        description: "",
+        fromDate: "",
+        toDate: "",
+        receiptNumber: "",
+        quantity: 1,
+        rate: 0,
+        gstRate,
+        amount: 0,
+      },
+    ];
     recalcTotals(nextItems);
-    setItem({ category: "Flight", description: "", fromDate: "", toDate: "", receiptNumber: "", quantity: 1, rate: 0, gstRate: 0, amount: 0 });
   }
 
   function removeItem(index: number) {
@@ -328,77 +330,133 @@ export default function CreateTravelInvoicePage() {
 
           <div className="mt-6">
             <div className="form-section-title">Expense Items</div>
-            <div className="mt-3 flex flex-col gap-4">
-              <div>
-                <button className="btn" type="button" onClick={addItem}>
-                  <Plus className="h-4 w-4" />
-                  Add Item
-                </button>
-              </div>
+            <button className="btn mt-2" type="button" onClick={addItem}>
+              <Plus className="h-4 w-4" />
+              Add Item
+            </button>
 
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
+            <div className="mt-3 table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Receipt No</th>
+                    <th>Qty</th>
+                    <th>Rate</th>
+                    <th className="amount-cell">Amount</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.items || []).length === 0 ? (
                     <tr>
-                      <th>Category</th>
-                      <th>Description</th>
-                      <th>From</th>
-                      <th>To</th>
-                      <th>Receipt No</th>
-                      <th>Qty</th>
-                      <th>Rate</th>
-                      <th>GST %</th>
-                      <th className="amount-cell">Amount</th>
-                      <th className="text-center">Add</th>
+                      <td colSpan={9} className="text-center text-sm text-textMuted">No expense items added.</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>
-                        <select className="input" value={item.category} onChange={(e) => setItem({ ...item, category: e.target.value })}>
-                          <option value="Flight">Flight</option>
-                          <option value="Hotel">Hotel</option>
-                          <option value="Cab">Cab</option>
-                          <option value="Train">Train</option>
-                        </select>
-                      </td>
-                      <td>
-                        <input className="input" placeholder="e.g., Hotel stay" value={item.description} onChange={(e) => setItem({ ...item, description: e.target.value })} />
-                      </td>
-                      <td>
-                        <input className="input" type="date" placeholder="e.g., 2026-02-11" value={item.fromDate} onChange={(e) => setItem({ ...item, fromDate: e.target.value })} />
-                      </td>
-                      <td>
-                        <input className="input" type="date" placeholder="e.g., 2026-02-12" value={item.toDate} onChange={(e) => setItem({ ...item, toDate: e.target.value })} />
-                      </td>
-                      <td>
-                        <input className="input" placeholder="e.g., RCPT-123" value={item.receiptNumber} onChange={(e) => setItem({ ...item, receiptNumber: e.target.value })} />
-                      </td>
-                      <td>
-                        <input className="input" type="number" placeholder="e.g., 2" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
-                      </td>
-                      <td>
-                        <input className="input" type="number" placeholder="e.g., 2500" value={item.rate} onChange={(e) => setItem({ ...item, rate: Number(e.target.value) })} />
-                      </td>
-                      <td>
-                        <input className="input" type="number" placeholder="e.g., 12" value={item.gstRate} onChange={(e) => setItem({ ...item, gstRate: Number(e.target.value) })} />
-                      </td>
-                      <td className="amount-cell">{Number(item.quantity || 0) * Number(item.rate || 0)}</td>
-                      <td className="text-center">
-                        <IconButton icon={<Plus className="h-4 w-4" />} tooltip="Add Item" onClick={addItem} ariaLabel="Add Item" />
-                      </td>
-                    </tr>
-                    {(form.items || []).map((i: any, idx: number) => (
+                  ) : (
+                    (form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
-                        <td>{i.category}</td>
-                        <td>{i.description}</td>
-                        <td>{i.fromDate}</td>
-                        <td>{i.toDate}</td>
-                        <td>{i.receiptNumber}</td>
-                        <td>{i.quantity}</td>
-                        <td>{i.rate}</td>
-                        <td>{i.gstRate}</td>
-                        <td className="amount-cell">{i.amount}</td>
+                        <td>
+                          <select
+                            className="input"
+                            value={i.category || "Flight"}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, category: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          >
+                            <option value="Flight">Flight</option>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Cab">Cab</option>
+                            <option value="Train">Train</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            placeholder="e.g., Hotel stay"
+                            value={i.description || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, description: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            type="date"
+                            placeholder="e.g., 2026-02-11"
+                            value={i.fromDate || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, fromDate: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            type="date"
+                            placeholder="e.g., 2026-02-12"
+                            value={i.toDate || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, toDate: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            placeholder="e.g., RCPT-123"
+                            value={i.receiptNumber || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, receiptNumber: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="e.g., 2"
+                            value={i.quantity || 0}
+                            onChange={(e) => {
+                              const quantity = Number(e.target.value || 0);
+                              const amount = quantity * Number(i.rate || 0);
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, quantity, amount };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="e.g., 2500"
+                            value={i.rate || 0}
+                            onChange={(e) => {
+                              const rate = Number(e.target.value || 0);
+                              const amount = Number(i.quantity || 0) * rate;
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, rate, amount };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td className="amount-cell">
+                          {Number(i.amount || 0) * (1 + getDefaultGstRate() / 100)}
+                        </td>
                         <td>
                           <IconButton
                             icon={<Trash2 className="h-4 w-4" />}
@@ -408,29 +466,24 @@ export default function CreateTravelInvoicePage() {
                           />
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex justify-end">
-                <div className="section-card w-full max-w-md space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-textMuted">Total Taxable Value</span>
-                    <span>{form.subtotal || 0}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-textMuted">Total CGST</span>
-                    <span>{form.cgst || 0}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-textMuted">Total SGST</span>
-                    <span>{form.sgst || 0}</span>
-                  </div>
-                  <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
-                    <span>Grand Total</span>
-                    <span>{form.total || 0}</span>
-                  </div>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex justify-end mt-4">
+              <div className="section-card w-full max-w-md space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Total Taxable Value</span>
+                  <span>{form.subtotal || 0}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Total GST</span>
+                  <span>{Number(form.cgst || 0) + Number(form.sgst || 0)}</span>
+                </div>
+                <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
+                  <span>Grand Total</span>
+                  <span>{form.total || 0}</span>
                 </div>
               </div>
             </div>

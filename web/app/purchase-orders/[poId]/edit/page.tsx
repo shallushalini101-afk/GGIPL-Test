@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { IconButton } from "../../../../components/ui/IconButton";
 
@@ -15,17 +15,8 @@ export default function EditPurchaseOrderPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({
-    items: [],
-    employeeIds: [],
-    serviceType: "SERVICES",
-    billingType: "ONE_TIME",
-    projectStatus: "ACTIVE",
-    projectName: "",
-    poTitles: [],
-  });
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
-  const [item, setItem] = useState<any>({
+  const [employeeOpen, setEmployeeOpen] = useState(false);
+  const createEmptyItem = () => ({
     serviceId: "",
     description: "",
     quantity: 1,
@@ -34,6 +25,15 @@ export default function EditPurchaseOrderPage() {
     hsnSac: "",
     gstRate: 0,
     billingType: "MONTHLY_FEE",
+  });
+  const [form, setForm] = useState<any>({
+    items: [],
+    employeeIds: [],
+    serviceType: "SERVICES",
+    billingType: "ONE_TIME",
+    projectStatus: "ACTIVE",
+    projectName: "",
+    poTitles: [],
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -51,8 +51,8 @@ export default function EditPurchaseOrderPage() {
     setEmployees(emp);
     setAccounts(acc);
     setServices(svc);
-    setMetadataOnly(Boolean(data.immutableAt) || data.status !== "ORIGINAL");
-    setItemsLocked((data.invoices || []).some((inv: any) => inv.irnStatus === "IRN_GENERATED"));
+    setMetadataOnly(false);
+    setItemsLocked(false);
     setForm({
       poNumber: data.poNumber,
       projectName: data.projectName || "",
@@ -74,9 +74,9 @@ export default function EditPurchaseOrderPage() {
         description: i.description,
         quantity: i.quantity,
         unitPrice: Number(i.unitPrice),
-        total: Number(i.total),
+        total: Number(Number(i.quantity || 0) * Number(i.unitPrice || 0)),
         hsnSac: i.hsnSac,
-        gstRate: Number(i.gstRate),
+        gstRate: 0,
         billingType: i.billingType || "MONTHLY_FEE",
       })),
     });
@@ -88,23 +88,10 @@ export default function EditPurchaseOrderPage() {
   }, [poId]);
 
   function addItem() {
-    const base = Number(item.quantity) * Number(item.unitPrice);
-    const gst = (base * Number(item.gstRate || 0)) / 100;
-    const total = Number((base + gst).toFixed(2));
     setForm((prev: any) => ({
       ...prev,
-      items: [...(prev.items || []), { ...item, total }],
+      items: [...(prev.items || []), createEmptyItem()],
     }));
-    setItem({
-      serviceId: "",
-      description: "",
-      quantity: 1,
-      unitPrice: 0,
-      total: 0,
-      hsnSac: "",
-      gstRate: 0,
-      billingType: "MONTHLY_FEE",
-    });
   }
 
   function removeItem(index: number) {
@@ -112,6 +99,17 @@ export default function EditPurchaseOrderPage() {
       ...prev,
       items: (prev.items || []).filter((_: any, idx: number) => idx !== index),
     }));
+  }
+
+  function updateItem(index: number, patch: Partial<any>) {
+    setForm((prev: any) => {
+      const nextItems = (prev.items || []).map((i: any, idx: number) => (idx === index ? { ...i, ...patch } : i));
+      const updated = nextItems.map((i: any) => ({
+        ...i,
+        total: Number((Number(i.quantity || 0) * Number(i.unitPrice || 0)).toFixed(2)),
+      }));
+      return { ...prev, items: updated };
+    });
   }
 
   async function onSave() {
@@ -122,6 +120,10 @@ export default function EditPurchaseOrderPage() {
         return;
       }
       setSaving(true);
+      const reimbursementLimit =
+        form.reimbursementLimit === "" || form.reimbursementLimit == null
+          ? undefined
+          : Number(form.reimbursementLimit);
       const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
       const itemsTotal = (form.items || []).reduce((sum: number, i: any) => sum + Number(i.total || 0), 0);
       const payload = metadataOnly
@@ -134,9 +136,9 @@ export default function EditPurchaseOrderPage() {
             validFrom: form.validFrom,
             validTo: form.validTo,
             isActive: form.isActive,
-            ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal }),
+            ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal, reimbursementLimit }),
           }
-        : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal };
+        : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal, reimbursementLimit };
       await apiFetch(`/purchase-orders/${poId}`, { method: "PUT", body: JSON.stringify(payload) });
       toast.push("Purchase order updated.", "success");
       window.location.href = `/purchase-orders/${poId}`;
@@ -221,56 +223,67 @@ export default function EditPurchaseOrderPage() {
             </div>
             <div className="col-span-2">
               <label className="text-sm text-textMuted">Employees</label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <select
-                  className="input max-w-sm"
-                  disabled={metadataOnly}
-                  value={selectedEmployeeId}
-                  onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                >
-                  <option value="">Select Employee</option>
-                  {employees.filter((e) => e.isActive).map((e) => (
-                    <option key={e.id} value={e.id}>{e.name}</option>
-                  ))}
-                </select>
+              <div className="mt-2 relative">
                 <button
-                  className="btn"
+                  className="input flex items-center justify-between"
                   type="button"
                   disabled={metadataOnly}
-                  onClick={() => {
-                    if (!selectedEmployeeId) return;
-                    if ((form.employeeIds || []).includes(selectedEmployeeId)) return;
-                    setForm({ ...form, employeeIds: [...(form.employeeIds || []), selectedEmployeeId] });
-                    setSelectedEmployeeId("");
-                  }}
+                  onClick={() => setEmployeeOpen((v) => !v)}
                 >
-                  Add Employee
+                  <span>
+                    {(form.employeeIds || []).length > 0
+                      ? `${(form.employeeIds || []).length} selected`
+                      : "Select employees"}
+                  </span>
+                  <span className="text-textMuted">▾</span>
                 </button>
+                {employeeOpen && !metadataOnly && (
+                  <div className="absolute left-0 right-0 mt-2 rounded-md border border-border bg-white p-2 max-h-48 overflow-y-auto shadow-md z-20">
+                    {employees.filter((e) => e.isActive).map((e) => {
+                      const checked = (form.employeeIds || []).includes(e.id);
+                      return (
+                        <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              const next = checked
+                                ? (form.employeeIds || []).filter((id: string) => id !== e.id)
+                                : [...(form.employeeIds || []), e.id];
+                              setForm({ ...form, employeeIds: next });
+                            }}
+                          />
+                          <span>{e.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               {(form.employeeIds || []).length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2 text-sm">
                   {(form.employeeIds || []).map((id: string) => {
                     const emp = employees.find((e) => e.id === id);
-                      return (
-                        <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
-                          {emp?.name || "Employee"}
-                          <button
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
-                            type="button"
-                            disabled={metadataOnly}
-                            aria-label="Remove employee"
-                            onClick={() =>
-                              setForm({
-                                ...form,
-                                employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
-                              })
-                            }
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </span>
-                      );
-                    })}
+                    return (
+                      <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
+                        {emp?.name || "Employee"}
+                        <button
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
+                          type="button"
+                          disabled={metadataOnly}
+                          aria-label="Remove employee"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
+                            })
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })}
                 </div>
               )}
               {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
@@ -297,79 +310,26 @@ export default function EditPurchaseOrderPage() {
               />
               {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
             </div>
-            <label className="flex items-center gap-2 text-sm text-textMuted">
-              <input
-                type="checkbox"
-                checked={form.isActive ?? true}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              />
-              Active
-            </label>
           </div>
 
           <div className="mt-6">
             <div className="form-section-title">PO Items</div>
-            <div className="grid grid-cols-6 gap-2 mt-3">
-              <div className="col-span-2">
-                <label className="text-sm text-textMuted">Service Name</label>
-                <select
-                  className="input mt-2"
-                  disabled={itemsLocked}
-                  value={item.serviceId}
-                  onChange={(e) => {
-                    const service = services.find((s) => s.id === e.target.value);
-                    setItem({
-                      ...item,
-                      serviceId: e.target.value,
-                      hsnSac: service?.hsnSac || "",
-                      gstRate: Number(service?.defaultGst || 0),
-                      description: service?.name || "",
-                    });
-                  }}
-                >
-                  <option value="">Select Service</option>
-                  {services.filter((s) => s.isActive).map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Billing Type</label>
-                <select
-                  className="input mt-2"
-                  disabled={itemsLocked}
-                  value={item.billingType || "MONTHLY_FEE"}
-                  onChange={(e) => setItem({ ...item, billingType: e.target.value })}
-                >
-                  <option value="ONE_TIME">One Time</option>
-                  <option value="MONTHLY_FEE">Monthly Fee</option>
-                  <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Rate</label>
-                <input className="input mt-2" disabled={itemsLocked} type="number" placeholder="e.g., 5000" value={item.unitPrice} onChange={(e) => setItem({ ...item, unitPrice: Number(e.target.value) })} />
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Quantity</label>
-                <input className="input mt-2" disabled={itemsLocked} type="number" placeholder="e.g., 2" value={item.quantity} onChange={(e) => setItem({ ...item, quantity: Number(e.target.value) })} />
-              </div>
-              <div className="flex items-end">
-                <button className="btn w-full" disabled={itemsLocked} onClick={addItem} type="button">Add Items</button>
-              </div>
-            </div>
+            <button className="btn mt-2" disabled={itemsLocked} onClick={addItem} type="button">
+              <Plus className="h-4 w-4" />
+              Add Item
+            </button>
 
-            <div className="mt-4 table-wrap">
+            <div className="mt-3 table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th className="text-left">Service No</th>
-                    <th className="text-left">Service Name</th>
-                    <th className="text-left">Billing Type</th>
-                    <th className="amount-cell text-right">Rate</th>
-                    <th className="amount-cell text-right">Quantity</th>
-                    <th className="amount-cell text-right">Total</th>
-                    <th className="text-center">Action</th>
+                    <th>Service</th>
+                    <th>Description</th>
+                    <th>Billing Type</th>
+                    <th>Rate</th>
+                    <th>Qty</th>
+                    <th className="amount-cell">Amount</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -378,30 +338,81 @@ export default function EditPurchaseOrderPage() {
                       <td colSpan={7} className="text-center text-sm text-textMuted">No services added.</td>
                     </tr>
                   ) : (
-                    (form.items || []).map((i: any, idx: number) => {
-                      const base = Number(i.quantity || 0) * Number(i.unitPrice || 0);
-                      const gst = (base * Number(i.gstRate || 0)) / 100;
-                      const total = Number((base + gst).toFixed(2));
-                      return (
-                        <tr key={idx}>
-                          <td className="text-left">{idx + 1}</td>
-                          <td>{i.description || "-"}</td>
-                          <td>{i.billingType || "-"}</td>
-                          <td className="amount-cell">{formatCurrency(i.unitPrice || 0)}</td>
-                          <td className="amount-cell">{i.quantity || 0}</td>
-                          <td className="amount-cell">{formatCurrency(total)}</td>
-                          <td className="text-center">
-                            <IconButton
-                              icon={<Trash2 className="h-4 w-4" />}
-                              tooltip="Delete"
-                              onClick={() => removeItem(idx)}
-                              ariaLabel="Delete"
-                              disabled={itemsLocked}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })
+                    (form.items || []).map((i: any, idx: number) => (
+                      <tr key={idx}>
+                        <td>
+                          <select
+                            className="input"
+                            disabled={itemsLocked}
+                            value={i.serviceId || ""}
+                            onChange={(e) => {
+                              const service = services.find((s) => s.id === e.target.value);
+                              updateItem(idx, {
+                                serviceId: e.target.value,
+                                hsnSac: service?.hsnSac || "",
+                                description: service?.name || i.description || "",
+                              });
+                            }}
+                          >
+                            <option value="">Select Service</option>
+                            {services.filter((s) => s.isActive).map((s) => (
+                              <option key={s.id} value={s.id}>{s.name}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            placeholder="e.g., Travel support"
+                            value={i.description || ""}
+                            disabled={itemsLocked}
+                            onChange={(e) => updateItem(idx, { description: e.target.value })}
+                          />
+                        </td>
+                        <td>
+                          <select
+                            className="input"
+                            disabled={itemsLocked}
+                            value={i.billingType || "MONTHLY_FEE"}
+                            onChange={(e) => updateItem(idx, { billingType: e.target.value })}
+                          >
+                            <option value="ONE_TIME">One Time</option>
+                            <option value="MONTHLY_FEE">Monthly Fee</option>
+                            <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="e.g., 5000"
+                            value={i.unitPrice || 0}
+                            disabled={itemsLocked}
+                            onChange={(e) => updateItem(idx, { unitPrice: Number(e.target.value) })}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="e.g., 2"
+                            value={i.quantity || 0}
+                            disabled={itemsLocked}
+                            onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                          />
+                        </td>
+                        <td className="amount-cell">{formatCurrency(i.total || 0)}</td>
+                        <td>
+                          <IconButton
+                            icon={<Trash2 className="h-4 w-4" />}
+                            tooltip="Delete"
+                            onClick={() => removeItem(idx)}
+                            ariaLabel="Delete"
+                            disabled={itemsLocked}
+                          />
+                        </td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>

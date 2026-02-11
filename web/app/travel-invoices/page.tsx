@@ -78,8 +78,21 @@ export default function TravelInvoicesPage() {
           <DataTable
             columns={[
               {
+                key: "tr",
+                header: "Invoices",
+                render: (inv) => (
+                  <button
+                    className="text-primary underline"
+                    type="button"
+                    onClick={() => openDetails(inv.id)}
+                  >
+                    {inv.trNumber}
+                  </button>
+                ),
+              },
+              {
                 key: "po",
-                header: "PO",
+                header: "PO Number",
                 render: (inv) =>
                   inv.purchaseOrder?.id ? (
                     <button
@@ -92,19 +105,6 @@ export default function TravelInvoicesPage() {
                   ) : (
                     inv.purchaseOrder?.poNumber || "-"
                   ),
-              },
-              {
-                key: "tr",
-                header: "TR Number",
-                render: (inv) => (
-                  <button
-                    className="text-primary underline"
-                    type="button"
-                    onClick={() => openDetails(inv.id)}
-                  >
-                    {inv.trNumber}
-                  </button>
-                ),
               },
               {
                 key: "employee",

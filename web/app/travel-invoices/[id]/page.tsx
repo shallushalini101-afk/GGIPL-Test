@@ -21,15 +21,25 @@ export default function TravelInvoiceDetailPage() {
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
+  const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const toast = useToast();
 
+  function getDefaultGstRate() {
+    const cgst = Number(invoiceSettings.defaultCgstRate || 0);
+    const sgst = Number(invoiceSettings.defaultSgstRate || 0);
+    const igst = Number(invoiceSettings.defaultIgstRate || 0);
+    return cgst + sgst > 0 ? cgst + sgst : igst;
+  }
+
   async function load() {
     setLoading(true);
     const data = await apiFetch<any>(`/travel-invoices/${id}`);
+    const settings = await apiFetch<any>("/invoice-settings").catch(() => null);
+    if (settings) setInvoiceSettings(settings);
     setInvoice(data);
     setForm({
       trNumber: data.trNumber || "",
@@ -83,10 +93,14 @@ export default function TravelInvoiceDetailPage() {
     window.location.href = `/travel-invoices/${id}/preview`;
   }
 
-  function recalcTotals(nextItems: any[], nextCgst: number, nextSgst: number) {
+  function recalcTotals(nextItems: any[]) {
     const subtotal = nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    const total = Number(subtotal) + Number(nextCgst || 0) + Number(nextSgst || 0);
-    return { subtotal, total };
+    const gstRate = getDefaultGstRate();
+    const gstTotal = nextItems.reduce((sum, item) => sum + (Number(item.amount || 0) * gstRate) / 100, 0);
+    const cgst = gstTotal / 2;
+    const sgst = gstTotal / 2;
+    const total = Number(subtotal) + gstTotal;
+    return { subtotal, total, cgst, sgst };
   }
 
   async function onIssue() {
@@ -121,13 +135,14 @@ export default function TravelInvoiceDetailPage() {
     if (!form) return;
     try {
       setSaving(true);
-        const payload = {
-          trNumber: form.trNumber,
-          poId: form.poId,
-          employeeId: form.employeeId,
-          invoiceDate: form.invoiceDate,
-          status: form.status,
-          subtotal: Number(form.subtotal || 0),
+      const gstRate = getDefaultGstRate();
+      const payload = {
+        trNumber: form.trNumber,
+        poId: form.poId,
+        employeeId: form.employeeId,
+        invoiceDate: form.invoiceDate,
+        status: form.status,
+        subtotal: Number(form.subtotal || 0),
         cgst: Number(form.cgst || 0),
         sgst: Number(form.sgst || 0),
         total: Number(form.total || 0),
@@ -138,7 +153,7 @@ export default function TravelInvoiceDetailPage() {
         invoicesRaised: Number(form.invoicesRaised || 0),
         billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
         poBalanceRemaining: Number(form.poBalanceRemaining || 0),
-        items: form.items || [],
+        items: (form.items || []).map((it: any) => ({ ...it, gstRate })),
       };
       await apiFetch(`/travel-invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       await load();
@@ -245,40 +260,7 @@ export default function TravelInvoiceDetailPage() {
             </div>
           </div>
 
-          {editMode && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-sm text-textMuted">CGST</div>
-                <input
-                  className="input mt-2"
-                  type="number"
-                  placeholder="e.g., 2500"
-                  value={form.cgst || 0}
-                  onChange={(e) => {
-                    const cgst = Number(e.target.value || 0);
-                    const { total, subtotal } = recalcTotals(form.items || [], cgst, Number(form.sgst || 0));
-                    setForm({ ...form, cgst, subtotal, total });
-                    setDirty(true);
-                  }}
-                />
-              </div>
-              <div>
-                <div className="text-sm text-textMuted">SGST</div>
-                <input
-                  className="input mt-2"
-                  type="number"
-                  placeholder="e.g., 2500"
-                  value={form.sgst || 0}
-                  onChange={(e) => {
-                    const sgst = Number(e.target.value || 0);
-                    const { total, subtotal } = recalcTotals(form.items || [], Number(form.cgst || 0), sgst);
-                    setForm({ ...form, sgst, subtotal, total });
-                    setDirty(true);
-                  }}
-                />
-              </div>
-            </div>
-          )}
+          {editMode && null}
 
           {editMode && (
             <div className="mt-2">
@@ -294,7 +276,6 @@ export default function TravelInvoiceDetailPage() {
                       <th>Receipt</th>
                       <th>Qty</th>
                       <th>Rate</th>
-                      <th>GST %</th>
                       <th className="amount-cell">Amount</th>
                       <th />
                     </tr>
@@ -384,8 +365,8 @@ export default function TravelInvoiceDetailPage() {
                               const amount = quantity * Number(item.rate || 0);
                               const nextItems = [...form.items];
                               nextItems[idx] = { ...item, quantity, amount };
-                              const { subtotal, total } = recalcTotals(nextItems, Number(form.cgst || 0), Number(form.sgst || 0));
-                              setForm({ ...form, items: nextItems, subtotal, total });
+                              const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                              setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                               setDirty(true);
                             }}
                           />
@@ -401,22 +382,8 @@ export default function TravelInvoiceDetailPage() {
                               const amount = Number(item.quantity || 0) * rate;
                               const nextItems = [...form.items];
                               nextItems[idx] = { ...item, rate, amount };
-                              const { subtotal, total } = recalcTotals(nextItems, Number(form.cgst || 0), Number(form.sgst || 0));
-                              setForm({ ...form, items: nextItems, subtotal, total });
-                              setDirty(true);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="input"
-                            type="number"
-                            placeholder="e.g., 12"
-                            value={item.gstRate || 0}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, gstRate: Number(e.target.value || 0) };
-                              setForm({ ...form, items: nextItems });
+                              const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                              setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                               setDirty(true);
                             }}
                           />
@@ -428,8 +395,8 @@ export default function TravelInvoiceDetailPage() {
                             tooltip="Remove"
                             onClick={() => {
                               const nextItems = form.items.filter((_: any, i: number) => i !== idx);
-                              const { subtotal, total } = recalcTotals(nextItems, Number(form.cgst || 0), Number(form.sgst || 0));
-                              setForm({ ...form, items: nextItems, subtotal, total });
+                              const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                              setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                               setDirty(true);
                             }}
                             ariaLabel="Remove"
@@ -440,32 +407,32 @@ export default function TravelInvoiceDetailPage() {
                   </tbody>
                 </table>
               </div>
-              <div className="mt-2">
-                <IconButton
-                  icon={<Plus className="h-4 w-4" />}
-                  tooltip="Add Item"
-                  onClick={() => {
-                    const nextItems = [
-                      ...(form.items || []),
-                      {
-                        category: "Flight",
-                        description: "",
-                        fromDate: "",
-                        toDate: "",
-                        receiptNumber: "",
-                        quantity: 1,
-                        rate: 0,
-                        gstRate: 0,
-                        amount: 0,
-                      },
-                    ];
-                    const { subtotal, total } = recalcTotals(nextItems, Number(form.cgst || 0), Number(form.sgst || 0));
-                    setForm({ ...form, items: nextItems, subtotal, total });
-                    setDirty(true);
-                  }}
-                  ariaLabel="Add Item"
-                />
-              </div>
+              <button
+                className="btn mt-2"
+                type="button"
+                onClick={() => {
+                  const nextItems = [
+                    ...(form.items || []),
+                    {
+                      category: "Flight",
+                      description: "",
+                      fromDate: "",
+                      toDate: "",
+                      receiptNumber: "",
+                      quantity: 1,
+                      rate: 0,
+                      gstRate: 0,
+                      amount: 0,
+                    },
+                  ];
+                  const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                  setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                  setDirty(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                Add Item
+              </button>
             </div>
           )}
 
