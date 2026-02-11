@@ -1,4 +1,4 @@
-# GGIPL - Finance & Warehouse Management System
+# GGIPL - Finance Management System
 
 A comprehensive ERP-like solution for managing Purchase Orders, Invoices, Travel Expenses, and Warehouse operations. This system is built to handle complex financial workflows, including GST calculations, IRN generation (mocked), and strict audit logging.
 
@@ -126,7 +126,7 @@ Ensure you have a PostgreSQL database running. Create a new database if needed.
 ## 🔒 System Freeze & Business Logic Rules
 
 ### Finance Freeze v1
-- **Date**: 2026-02-08
+- **Date**: 2026-02-11
 - **Scope frozen**: Invoices, Credit Notes, Purchase Orders, Ledger, GST Summary
 
 ### System Notes
