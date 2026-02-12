@@ -16,9 +16,6 @@ export function AuthShell({ title, children }: AuthShellProps) {
           <Link className="auth-link" href="/">
             Login
           </Link>
-          <Link className="auth-link" href="/register">
-            Register
-          </Link>
         </nav>
       </header>
       <main className="auth-main flex-1">
