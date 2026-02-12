@@ -84,7 +84,7 @@ export default function PurchaseOrderHistoryPage() {
               {amendments.map((entry, index) => {
                 const isOpen = openId === entry.poId;
                 const label = entry.amendmentNumber === 0 ? "Original" : `Amendment ${entry.amendmentNumber}`;
-                const badgeClass = entry.amendmentNumber === 0 ? "badge badge-dark" : "badge badge-warning";
+                const badgeClass = entry.amendmentNumber === 0 ? "badge badge-success" : "badge badge-primary";
                 const cumulativeTotal = amendments
                   .slice(0, index + 1)
                   .reduce((sum, row) => sum + Number(row.totalAmount || 0), 0);
@@ -92,7 +92,7 @@ export default function PurchaseOrderHistoryPage() {
                   <div key={entry.poId} className="rounded-md border border-border">
                     <button
                       type="button"
-                      className={`w-full px-4 py-3 flex items-center justify-between ${isOpen ? "bg-red-50" : "bg-white"}`}
+                      className={`w-full px-4 py-3 flex items-center justify-between transition-colors ${isOpen ? "bg-accent/50" : "bg-white hover:bg-accent/30"}`}
                       onClick={() => setOpenId(isOpen ? null : entry.poId)}
                     >
                       <div className="flex items-center gap-4 text-left">
