@@ -10,30 +10,19 @@ export async function travelDashboard(_req: Request, res: Response) {
   });
 
   const allPos = await prisma.purchaseOrder.findMany({
-    select: { id: true, parentPoId: true, poNumber: true, poDate: true },
+    select: { id: true, accountId: true, poNumber: true, poDate: true },
   });
 
-  const parentMap = new Map<string, string | null>(allPos.map((p) => [p.id, p.parentPoId || null]));
-  const rootCache = new Map<string, string>();
-  const getRootId = (poId: string) => {
-    if (rootCache.has(poId)) return rootCache.get(poId)!;
-    let current = poId;
-    let parent = parentMap.get(current) || null;
-    while (parent) {
-      current = parent;
-      parent = parentMap.get(current) || null;
-    }
-    rootCache.set(poId, current);
-    return current;
-  };
-
-  const poInfoMap = new Map<string, { poNumber: string; poDate: Date }>();
+  const poInfoMap = new Map<string, { accountId: string; poNumber: string; poDate: Date }>();
   allPos.forEach((p) => {
-    const rootId = getRootId(p.id);
-    if (!poInfoMap.has(rootId) || (p.parentPoId === null)) {
-      poInfoMap.set(rootId, { poNumber: p.poNumber, poDate: p.poDate });
-    }
+    poInfoMap.set(p.id, { accountId: p.accountId, poNumber: p.poNumber, poDate: p.poDate });
   });
+
+  const getLogicalKey = (poId: string, employeeId: string) => {
+    const info = poInfoMap.get(poId);
+    if (!info) return `${poId}:${employeeId}`;
+    return `${info.accountId}:${info.poNumber}:${employeeId}`;
+  };
 
   const invoices = await prisma.travelInvoice.findMany({
     select: {
@@ -55,8 +44,7 @@ export async function travelDashboard(_req: Request, res: Response) {
 
   const invoiceMap = new Map<string, { amendmentNeeded: number; billsPendingSubmission: number; billsNotYetInvoiced: number }>();
   for (const inv of invoices) {
-    const rootPoId = getRootId(inv.poId);
-    const key = `${rootPoId}:${inv.employeeId}`;
+    const key = getLogicalKey(inv.poId, inv.employeeId);
     const current = invoiceMap.get(key) || { amendmentNeeded: 0, billsPendingSubmission: 0, billsNotYetInvoiced: 0 };
     invoiceMap.set(key, {
       amendmentNeeded: current.amendmentNeeded + Number(inv.amendmentNeeded || 0),
@@ -67,21 +55,19 @@ export async function travelDashboard(_req: Request, res: Response) {
 
   const advanceMap = new Map<string, number>();
   for (const adv of advances) {
-    const rootPoId = getRootId(adv.poId);
-    const key = `${rootPoId}:${adv.employeeId}`;
+    const key = getLogicalKey(adv.poId, adv.employeeId);
     advanceMap.set(key, (advanceMap.get(key) || 0) + Number(adv.amount || 0));
   }
 
   const consolidatedMap = new Map<string, any>();
   for (const rec of records) {
-    const rootId = getRootId(rec.poId);
-    const key = `${rootId}:${rec.employeeId}`;
-    const poInfo = poInfoMap.get(rootId);
+    const key = getLogicalKey(rec.poId, rec.employeeId);
+    const info = poInfoMap.get(rec.poId);
 
     const current = consolidatedMap.get(key) || {
-      poId: rootId,
-      poNumber: poInfo?.poNumber || rec.purchaseOrder?.poNumber,
-      poDate: poInfo?.poDate?.toISOString().slice(0, 10) || null,
+      poId: rec.poId, // Representative ID
+      poNumber: info?.poNumber || rec.purchaseOrder?.poNumber,
+      poDate: info?.poDate?.toISOString().slice(0, 10) || null,
       employeeId: rec.employeeId,
       employeeName: rec.employee?.name,
       totalAllowed: 0,
@@ -92,7 +78,8 @@ export async function travelDashboard(_req: Request, res: Response) {
 
     consolidatedMap.set(key, {
       ...current,
-      totalAllowed: current.totalAllowed + Number(rec.totalAllowedAmount || 0),
+      // For budget, we take the maximum found in the group (latest amendment)
+      totalAllowed: Math.max(current.totalAllowed, Number(rec.totalAllowedAmount || 0)),
       advancePaid: current.advancePaid + Number(rec.advancePaid || 0),
       billsSubmitted: current.billsSubmitted + Number(rec.totalBillsSubmitted || 0),
       invoicesRaised: current.invoicesRaised + Number(rec.totalInvoiced || 0),
@@ -100,7 +87,7 @@ export async function travelDashboard(_req: Request, res: Response) {
   }
 
   const rows = Array.from(consolidatedMap.values()).map((row) => {
-    const key = `${row.poId}:${row.employeeId}`;
+    const key = getLogicalKey(row.poId, row.employeeId);
     const totalAllowed = row.totalAllowed;
     const advancePaid = advanceMap.get(key) ?? row.advancePaid;
     const billsSubmitted = row.billsSubmitted;
