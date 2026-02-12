@@ -11,6 +11,25 @@ export function showToast(message: string, type: "success" | "error") {
   }
 }
 
+// Clean up error messages to remove UUIDs and technical IDs
+function cleanErrorMessage(message: string): string {
+  if (!message) return message;
+
+  // Remove UUIDs (e.g., "123e4567-e89b-12d3-a456-426614174000")
+  let cleaned = message.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "the record");
+
+  // Remove "with id ..." phrases
+  cleaned = cleaned.replace(/\s+with id [^\s]+/gi, "");
+
+  // Remove "id: ..." patterns
+  cleaned = cleaned.replace(/\bid:\s*[^\s,;.]+/gi, "");
+
+  // Clean up double spaces
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
+
+  return cleaned;
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit & { silent?: boolean } = {}): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers || {});
@@ -44,8 +63,8 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
     if (res.status === 401) {
       message = "Invalid email or password";
     } else if (raw.message && typeof raw.message === "string") {
-      // If backend provides a clean message, use it
-      message = raw.message;
+      // If backend provides a message, clean it and use it
+      message = cleanErrorMessage(raw.message);
     } else if (res.status === 400) {
       message = "Invalid input. Please check your data and try again.";
     } else if (res.status === 403) {
