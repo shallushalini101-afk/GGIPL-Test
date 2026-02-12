@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { loginSchema } from "../lib/validators";
 import { AuthShell } from "../components/AuthShell";
@@ -10,6 +11,7 @@ import { useToast } from "../components/ToastProvider";
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -67,14 +69,24 @@ export default function LoginPage() {
         />
 
         <label className="auth-label" htmlFor="password">Password</label>
-        <input
-          id="password"
-          className="auth-input auth-input--warn"
-          placeholder="e.g., at least 6 characters"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            className="auth-input auth-input--warn pr-10"
+            placeholder="e.g., at least 6 characters"
+            type={showPassword ? "text" : "password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        </div>
 
         <div className="auth-label" />
         <label className="auth-checkbox">
