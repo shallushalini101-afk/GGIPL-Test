@@ -37,11 +37,37 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
   }
   if (!res.ok) {
     const raw = await res.json().catch(() => ({}));
-    const message = raw.message || (res.status === 401 ? "Invalid email or password" : "Request failed");
-    if (!options.silent) showToast(message, "error");
+
+    // Extract clean user-friendly error message
+    let message = "Request failed";
+
+    if (res.status === 401) {
+      message = "Invalid email or password";
+    } else if (raw.message && typeof raw.message === "string") {
+      // If backend provides a clean message, use it
+      message = raw.message;
+    } else if (res.status === 400) {
+      message = "Invalid input. Please check your data and try again.";
+    } else if (res.status === 403) {
+      message = "You don't have permission to perform this action.";
+    } else if (res.status === 404) {
+      message = "Resource not found.";
+    } else if (res.status === 409) {
+      message = "This record already exists or conflicts with existing data.";
+    } else if (res.status >= 500) {
+      message = "Server error. Please try again later.";
+    }
+
+    // Only show toast for user-facing errors
+    if (!options.silent) {
+      showToast(message, "error");
+    }
+
+    // Create error object with details for programmatic handling
     const err: any = new Error(message);
     err.status = res.status;
-    err.errors = raw.errors;
+    err.errors = raw.errors; // Keep validation errors for form handling
+    err.rawMessage = raw.message; // Keep raw message for debugging
     throw err;
   }
   return res.json();
