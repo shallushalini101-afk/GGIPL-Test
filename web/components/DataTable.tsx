@@ -120,8 +120,10 @@ export function DataTable<T>({ columns, data, pageSize = 25, paginate = true, st
               <tr key={idx}>
                 {columns.map((col) => {
                   const label = col.label ?? (typeof col.header === "string" ? col.header : "");
+                  // Ensure align-middle is present, but don't duplicate if already in classname
+                  const className = col.className?.includes("align-") ? col.className : `${col.className || ""} align-middle`;
                   return (
-                    <td key={col.key} className={col.className} data-label={label}>
+                    <td key={col.key} className={className} data-label={label}>
                       {col.render(row)}
                     </td>
                   );

@@ -59,17 +59,17 @@ export default function CreateTravelInvoicePage() {
   function recalcTotals(items: any[]) {
     const subtotal = items.reduce((sum, it) => sum + Number(it.amount || 0), 0);
     const gstRate = getDefaultGstRate();
-    const gstTotal = items.reduce((sum, it) => sum + (Number(it.amount || 0) * gstRate) / 100, 0);
-    const cgst = gstTotal / 2;
-    const sgst = gstTotal / 2;
-    const total = subtotal + gstTotal;
+    const gstTotal = round2(items.reduce((sum, it) => sum + (Number(it.amount || 0) * gstRate) / 100, 0));
+    const cgst = round2(gstTotal / 2);
+    const sgst = round2(gstTotal / 2);
+    const total = round2(subtotal + gstTotal);
     setForm((prev: any) => ({
       ...prev,
       subtotal: round2(subtotal),
-      cgst: round2(cgst),
-      sgst: round2(sgst),
-      total: round2(total),
-      items: items.map((it) => ({ ...it, gstRate })),
+      cgst,
+      sgst,
+      total,
+      items: items.map((it) => ({ ...it, gstRate, amount: round2(it.amount || 0) })),
     }));
   }
 

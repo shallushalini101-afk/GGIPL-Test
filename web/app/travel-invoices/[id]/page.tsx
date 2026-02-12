@@ -16,6 +16,8 @@ const statusBadge = (status: string) => {
   return "badge badge-muted";
 };
 
+const round2 = (val: number) => Math.round(val * 100) / 100;
+
 export default function TravelInvoiceDetailPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -94,12 +96,12 @@ export default function TravelInvoiceDetailPage() {
 
 
   function recalcTotals(nextItems: any[]) {
-    const subtotal = nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const subtotal = round2(nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0));
     const gstRate = getDefaultGstRate();
-    const gstTotal = nextItems.reduce((sum, item) => sum + (Number(item.amount || 0) * gstRate) / 100, 0);
-    const cgst = gstTotal / 2;
-    const sgst = gstTotal / 2;
-    const total = Number(subtotal) + gstTotal;
+    const gstTotal = round2(nextItems.reduce((sum, item) => sum + (Number(item.amount || 0) * gstRate) / 100, 0));
+    const cgst = round2(gstTotal / 2);
+    const sgst = round2(gstTotal / 2);
+    const total = round2(Number(subtotal) + gstTotal);
     return { subtotal, total, cgst, sgst };
   }
 

@@ -38,7 +38,8 @@ export default function CreateEmployeePage() {
     }
     try {
       setSaving(true);
-      await apiFetch("/employees", { method: "POST", body: JSON.stringify(parsed.data) });
+      const payload = { ...parsed.data, contact: [parsed.data.contact.trim()] };
+      await apiFetch("/employees", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Employee created successfully.", "success");
       router.push("/employees");
     } catch (err: any) {

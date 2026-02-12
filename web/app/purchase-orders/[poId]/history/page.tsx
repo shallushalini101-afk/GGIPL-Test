@@ -46,20 +46,20 @@ export default function PurchaseOrderHistoryPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="section-card space-y-2 bg-primary text-white border-primary">
-          <div className="flex items-center justify-between">
+        <div className="section-card">
+          <div className="section-header">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600">
                 <Clock className="h-5 w-5" />
               </span>
               <div>
-                <div className="text-xl font-semibold">Amendment History</div>
-                <div className="text-sm text-white/80">Timeline for PO: {po.poNumber}</div>
+                <div className="text-xl font-semibold text-gray-900">Amendment History</div>
+                <div className="text-sm text-textMuted">Timeline for PO: <span className="font-medium text-gray-900">{po.poNumber}</span></div>
               </div>
             </div>
             <div className="text-right">
-              <div className="text-sm text-white/80">Vendor / Account</div>
-              <div className="text-base font-semibold">{po.account?.companyName || "-"}</div>
+              <div className="text-sm text-textMuted">Vendor / Account</div>
+              <div className="text-base font-semibold text-gray-900">{po.account?.companyName || "-"}</div>
             </div>
           </div>
         </div>

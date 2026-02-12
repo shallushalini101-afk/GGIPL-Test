@@ -23,7 +23,11 @@ export default function EditAccountPage() {
     const data = await apiFetch<any[]>("/accounts");
     const account = (data || []).find((a: any) => a.id === id);
     if (account) {
-      setForm({ ...account });
+      // Convert phoneNumber array from DB to string for UI
+      const phoneNumber = Array.isArray(account.phoneNumber) && account.phoneNumber.length > 0
+        ? account.phoneNumber[0]
+        : "";
+      setForm({ ...account, phoneNumber });
     }
     setLoading(false);
   }
@@ -52,7 +56,9 @@ export default function EditAccountPage() {
     } else if (!gstRegex.test(form.gstNumber)) {
       nextErrors.gstNumber = "Invalid GSTIN format.";
     }
-    if (form.phoneNumber && !phoneRegex.test(form.phoneNumber)) {
+    if (!form.phoneNumber || String(form.phoneNumber).trim().length === 0) {
+      nextErrors.phoneNumber = "Phone Number is required.";
+    } else if (!phoneRegex.test(form.phoneNumber)) {
       nextErrors.phoneNumber = "Phone must be a valid Indian number.";
     }
     if (form.contactPerson && !nameRegex.test(form.contactPerson)) {
@@ -68,7 +74,7 @@ export default function EditAccountPage() {
       const payload = {
         ...form,
         email: form.email && form.email.trim().length > 0 ? form.email : undefined,
-        phoneNumber: form.phoneNumber && form.phoneNumber.trim().length > 0 ? form.phoneNumber : undefined,
+        phoneNumber: form.phoneNumber && form.phoneNumber.trim().length > 0 ? [form.phoneNumber.trim()] : [],
         contactPerson: form.contactPerson && form.contactPerson.trim().length > 0 ? form.contactPerson : undefined,
       };
       await apiFetch(`/accounts/${id}`, {
@@ -145,7 +151,7 @@ export default function EditAccountPage() {
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Phone Number (optional)</label>
+              <label className="text-sm text-textMuted">Phone Number</label>
               <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phoneNumber || ""} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
               {fieldErrors.phoneNumber && <div className="form-error mt-1">{fieldErrors.phoneNumber}</div>}
             </div>

@@ -40,7 +40,7 @@ export default function EditUserPage() {
         email: user.email,
         password: "",
         role: user.role,
-        phone: user.phone || "",
+        phone: user.phone?.[0] || "",
         label: user.label || "",
         isActive: user.isActive,
       });
@@ -73,7 +73,7 @@ export default function EditUserPage() {
         basePayload.password = password;
       }
       if (phone && phone.trim().length > 0) {
-        basePayload.phone = phone;
+        basePayload.phone = [phone.trim()];
       }
       if (label && label.trim().length > 0) {
         basePayload.label = label;
@@ -164,7 +164,7 @@ export default function EditUserPage() {
               {fieldErrors.role && <div className="form-error mt-1">{fieldErrors.role}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Phone Number (optional)</label>
+              <label className="text-sm text-textMuted">Phone Number</label>
               <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>

@@ -7,23 +7,23 @@ import { apiFetch } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, ClipboardList, CalendarDays, Users as UsersIcon, BadgeCheck, Edit2, Trash2, FileText, RotateCcw, Clock, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package } from "lucide-react";
+import { Plus, ClipboardList, CalendarDays, Users as UsersIcon, BadgeCheck, Edit2, Trash2, FileText, RotateCcw, Clock, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, Hotel, Car } from "lucide-react";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { IconButton } from "../../components/ui/IconButton";
 
-const getServiceIcon = (service?: any, fallbackText?: string) => {
-  const text = `${service?.name || ""} ${service?.code || ""} ${service?.description || ""} ${fallbackText || ""}`.toLowerCase();
-  if (text.includes("travel") || text.includes("flight") || text.includes("air")) return Plane;
-  if (text.includes("laptop") || text.includes("desktop") || text.includes("computer") || text.includes("it")) return Laptop;
-  if (text.includes("construction") || text.includes("building") || text.includes("civil")) return Building2;
-  if (text.includes("engineering") || text.includes("engineer") || text.includes("maintenance") || text.includes("repair")) return Wrench;
-  if (text.includes("consult") || text.includes("professional") || text.includes("advisory")) return Briefcase;
-  if (text.includes("software") || text.includes("development") || text.includes("code")) return Code2;
-  if (text.includes("transport") || text.includes("logistics") || text.includes("delivery") || text.includes("truck")) return Truck;
-  return Package;
-};
+
+
+function getServiceIcon(service: any) {
+  const name = service?.name?.toLowerCase() || "";
+  if (name.includes("travel") || name.includes("flight") || name.includes("air")) return Plane;
+  if (name.includes("hotel") || name.includes("stay") || name.includes("accommodation")) return Hotel;
+  if (name.includes("cab") || name.includes("taxi") || name.includes("transport")) return Car;
+  if (name.includes("consult") || name.includes("manpower") || name.includes("staff")) return UsersIcon;
+  if (name.includes("office") || name.includes("rent")) return Building2;
+  return Briefcase;
+}
 
 export default function PurchaseOrdersPage() {
   const router = useRouter();
@@ -101,6 +101,7 @@ export default function PurchaseOrdersPage() {
           <div className="po-table po-list-table">
             <DataTable
               columns={[
+
                 {
                   key: "poNumber",
                   label: "PO Number",
@@ -112,30 +113,34 @@ export default function PurchaseOrdersPage() {
                     </span>
                   ),
                   render: (po) => (
-                    <div className="cell-stack">
+                    <div className="flex flex-col justify-center h-full py-1">
                       <button
-                        className="text-red-700 font-bold underline text-left hover:text-red-800"
+                        className="text-red-700 font-bold underline text-left hover:text-red-800 text-base"
                         type="button"
                         onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
                       >
                         {highlight(po.poNumber, search)}
                       </button>
-                      <span className="cell-subtle">{po.account?.companyName || "-"}</span>
+                      <div className="flex items-center gap-2 mt-2 flex-wrap">
+                        {(po.items || []).slice(0, 4).map((item: any, idx: number) => {
+                          const Icon = getServiceIcon(item.service);
+                          return (
+                            <div key={idx} className="bg-gray-100 p-1.5 rounded-md text-gray-700 border border-gray-200" title={item.service?.name}>
+                              <Icon className="h-5 w-5" />
+                            </div>
+                          );
+                        })}
+                        {(po.items || []).length > 4 && (
+                          <span className="text-xs bg-gray-100 px-2 py-1 rounded-md text-gray-600 font-medium border border-gray-200">
+                            +{(po.items?.length || 0) - 4}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   ),
-                  className: "align-top",
+                  className: "align-middle",
                 },
-                {
-                  key: "account",
-                  label: "Account",
-                  sortable: true,
-                  sortBy: (po) => po.account?.companyName || "",
-                  header: "Account",
-                  render: (po) => (
-                    <div className="cell-subtle">{po.account?.companyName || "-"}</div>
-                  ),
-                  className: "align-top",
-                },
+
                 {
                   key: "employees",
                   label: "Employees",
@@ -157,7 +162,7 @@ export default function PurchaseOrdersPage() {
                       <span className="cell-subtle">{po.account?.companyName || "-"}</span>
                     </div>
                   ),
-                  className: "align-top",
+                  className: "align-middle",
                 },
                 {
                   key: "poDate",
@@ -174,7 +179,7 @@ export default function PurchaseOrdersPage() {
                       <span className="cell-title">{formatDate(po.poDate)}</span>
                     </div>
                   ),
-                  className: "align-top",
+                  className: "align-middle",
                 },
                 {
                   key: "totalAmount",
@@ -183,11 +188,91 @@ export default function PurchaseOrdersPage() {
                   sortBy: (po) => Number(po.cumulativeAmount ?? po.poAmount ?? 0),
                   header: <span className="amount-cell block w-full text-right">PO Amount</span>,
                   render: (po) => (
-                    <div className="text-sm amount-cell text-right font-medium">
-                      {formatCurrency(po.cumulativeAmount ?? po.poAmount ?? 0)}
+                    <div className="text-right flex flex-col justify-center h-full gap-0.5">
+                      {po.cumulativeBreakdown && po.cumulativeBreakdown.length > 0 ? (
+                        [...po.cumulativeBreakdown].reverse().map((entry: any, idx: number) => {
+                          const isCurrent = idx === 0;
+                          return (
+                            <div key={entry.amendmentNumber} className={`flex items-center justify-end gap-2 ${isCurrent ? "" : "opacity-60"}`}>
+                              <span className={`text-[9px] font-bold px-1.5 py-[1px] rounded uppercase tracking-wide border ${entry.amendmentNumber === 0
+                                  ? "bg-gray-100 text-gray-500 border-gray-200"
+                                  : "bg-blue-50 text-blue-600 border-blue-100"
+                                }`}>
+                                {entry.amendmentNumber === 0 ? "Original" : `Amd ${entry.amendmentNumber}`}
+                              </span>
+                              <div className={`font-bold text-gray-900 ${isCurrent ? "text-sm" : "text-xs"}`}>
+                                {formatCurrency(entry.totalAmount || 0)}
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="flex items-center justify-end gap-2">
+                          <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded uppercase tracking-wide border border-gray-200">
+                            {po.status === "ORIGINAL" ? "Original" : `Amd ${po.amendmentNumber}`}
+                          </span>
+                          <div className="text-sm font-bold text-gray-900">
+                            {formatCurrency(po.cumulativeAmount ?? po.poAmount ?? 0)}
+                          </div>
+                        </div>
+                      )}
+                      <div className="text-[11px] text-textMuted mt-1 uppercase font-medium border-t border-dashed border-gray-200 pt-1">
+                        Inv: <span className="text-red-600 font-bold">{formatCurrency(po.cumulativeInvoicedAmount || 0)}</span>
+                      </div>
                     </div>
                   ),
-                  className: "amount-cell align-top",
+                  className: "amount-cell align-middle",
+                },
+                {
+                  key: "utilization",
+                  label: "Utilization",
+                  header: (
+                    <span className="inline-flex items-center gap-2">
+                      <Package className="h-4 w-4" />
+                      Utilization
+                    </span>
+                  ),
+                  render: (po) => {
+                    const esInv = Number(po.cumulativeInvoicedAmount || 0);
+                    const adv = Number(po.cumulativeAdvanceIssued || 0);
+                    const trInv = Number(po.cumulativeTravelInvoicedAmount || 0);
+                    const total = Number(po.cumulativeAmount || 0);
+                    const balance = total - (esInv + adv + trInv);
+
+                    return (
+                      <div className="flex flex-col gap-1 text-[11px] leading-tight min-w-[150px] p-2 border border-gray-200 rounded-md bg-gray-50/30">
+                        <div className="flex justify-between items-center border-b border-gray-100 pb-1">
+                          <span className="text-gray-500 uppercase font-medium">ES Inv:</span>
+                          <span className="font-bold text-red-600">{formatCurrency(esInv).replace("₹", "₹ ")}</span>
+                        </div>
+                        {adv > 0 && (
+                          <div className="flex justify-between items-center border-b border-gray-100 pb-1">
+                            <span className="text-gray-500 uppercase font-medium">Adv:</span>
+                            <span className="font-bold text-gray-900">{formatCurrency(adv).replace("₹", "₹ ")}</span>
+                          </div>
+                        )}
+                        {trInv > 0 && (
+                          <div className="flex justify-between items-center border-b border-gray-100 pb-1">
+                            <span className="text-gray-500 uppercase font-medium">TR Inv:</span>
+                            <span className="font-bold text-blue-600">{formatCurrency(trInv).replace("₹", "₹ ")}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-center pt-1">
+                          <span className="text-gray-600 font-bold">Balance:</span>
+                          <span className="font-bold text-green-600">{formatCurrency(balance).replace("₹", "₹ ")}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/purchase-orders/${po.id}/financials`)}
+                          className="mt-2 text-[10px] text-center py-1.5 px-2 rounded bg-gray-600 text-white font-medium hover:bg-gray-700 transition-colors flex items-center justify-center gap-1 group"
+                        >
+                          View Details
+                          <span className="group-hover:translate-x-0.5 transition-transform">→</span>
+                        </button>
+                      </div>
+                    );
+                  },
+                  className: "align-middle py-3",
                 },
                 {
                   key: "projectStatus",

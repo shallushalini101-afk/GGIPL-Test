@@ -46,7 +46,7 @@ export default function CreateUserPage() {
       setSaving(true);
       const payload = {
         ...parsed.data,
-        phone: parsed.data.phone && parsed.data.phone.trim().length > 0 ? parsed.data.phone : undefined,
+        phone: [parsed.data.phone.trim()],
         label: parsed.data.label && parsed.data.label.trim().length > 0 ? parsed.data.label : undefined,
       };
       await apiFetch("/users", { method: "POST", body: JSON.stringify(payload) });
@@ -107,7 +107,7 @@ export default function CreateUserPage() {
               {fieldErrors.role && <div className="form-error mt-1">{fieldErrors.role}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Phone Number (optional)</label>
+              <label className="text-sm text-textMuted">Phone Number</label>
               <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>

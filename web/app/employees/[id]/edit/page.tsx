@@ -34,7 +34,7 @@ export default function EditEmployeePage() {
     const employee = await apiFetch<any>(`/employees/${id}`);
     setForm({
       name: employee.name,
-      contact: employee.contact,
+      contact: employee.contact?.[0] || "",
       address: employee.address || "",
       email: employee.email || "",
       bankName: employee.bankName || "",
@@ -67,7 +67,8 @@ export default function EditEmployeePage() {
     }
     try {
       setSaving(true);
-      await apiFetch(`/employees/${id}`, { method: "PUT", body: JSON.stringify(parsed.data) });
+      const payload = { ...parsed.data, contact: [parsed.data.contact.trim()] };
+      await apiFetch(`/employees/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       toast.push("Employee updated successfully.", "success");
       router.push("/employees");
     } catch (err: any) {

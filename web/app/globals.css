@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+.align-middle {
+  vertical-align: middle !important;
+}
+
 :root {
   color-scheme: light;
   --background: #FAFAFA;
@@ -352,7 +356,7 @@ a[role="button"]:active,
 
 .po-list-table .table th,
 .po-list-table .table td {
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .table thead tr {
@@ -539,6 +543,7 @@ a[role="button"]:active,
 .icon-button[aria-label*="Download"] {
   @apply text-white border-gray-900 bg-gray-900 hover:bg-black hover:text-white hover:border-black;
 }
+
 .icon-button--danger {
   @apply text-red-700 bg-red-100 border-transparent hover:bg-red-200;
 }
@@ -574,6 +579,7 @@ a[role="button"]:active,
 .icon-button--neutral {
   @apply text-gray-700 bg-gray-100 border-transparent hover:bg-gray-200;
 }
+
 .icon-button[aria-label*="Cancel IRN"] {
   @apply text-red-700 border-red-200 hover:bg-red-50 hover:text-red-800 hover:border-red-300;
 }

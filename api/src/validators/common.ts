@@ -82,9 +82,9 @@ export const safeTextField = (max = 500) =>
 export const moneyField = z
   .number()
   .nonnegative()
-  .refine((value) => Number.isInteger(Number(value) * 100), "Max 2 decimal places");
+  .refine((value) => Number(value.toFixed(2)) === value, "Max 2 decimal places");
 
 export const positiveMoneyField = z
   .number()
   .positive()
-  .refine((value) => Number.isInteger(Number(value) * 100), "Max 2 decimal places");
+  .refine((value) => Number(value.toFixed(2)) === value, "Max 2 decimal places");
