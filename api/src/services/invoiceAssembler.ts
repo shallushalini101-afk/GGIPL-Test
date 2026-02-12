@@ -51,22 +51,22 @@ export type InvoicePrintDTO = {
     gstCommissionerate: string;
     invoiceCity: string;
     invoiceStateCode: string;
-    invoicePhone: string;
+    invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
     logoUrl?: string | null;
   };
   account: {
     companyName: string;
-    address: string;
-    city: string;
-    state: string;
-    stateCode: string;
-    pincode: string;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    stateCode?: string | null;
+    pincode?: string | null;
     gstNumber: string;
     pan: string;
     email?: string | null;
-    phoneNumber?: string | null;
+    phoneNumber?: string[] | null;
   };
   irn?: {
     irnNumber: string;
@@ -145,30 +145,30 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
       gstCommissionerate: invoice.companySnapshot.gstCommissionerate,
       invoiceCity: invoice.companySnapshot.invoiceCity,
       invoiceStateCode: invoice.companySnapshot.invoiceStateCode,
-      invoicePhone: invoice.companySnapshot.invoicePhone,
+      invoicePhone: invoice.companySnapshot.invoicePhone as any,
       invoiceEmail: invoice.companySnapshot.invoiceEmail,
       taxCalculationMode: invoice.companySnapshot.taxCalculationMode,
       logoUrl: companySettings?.logoUrl || null,
     },
     account: {
       companyName: invoice.account.companyName,
-      address: invoice.account.address,
-      city: invoice.account.city,
-      state: invoice.account.state,
-      stateCode: invoice.account.stateCode,
-      pincode: invoice.account.pincode,
+      address: invoice.account.address || null,
+      city: invoice.account.city || null,
+      state: invoice.account.state || null,
+      stateCode: invoice.account.stateCode || null,
+      pincode: invoice.account.pincode || null,
       gstNumber: invoice.account.gstNumber,
       pan: invoice.account.pan,
       email: invoice.account.email,
-      phoneNumber: invoice.account.phoneNumber,
+      phoneNumber: invoice.account.phoneNumber as any,
     },
     irn: invoice.irnRecord
       ? {
-          irnNumber: invoice.irnRecord.irnNumber,
-          signedQr: invoice.irnRecord.signedQr,
-          ackNumber: invoice.irnRecord.ackNumber || undefined,
-          ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
-        }
+        irnNumber: invoice.irnRecord.irnNumber,
+        signedQr: invoice.irnRecord.signedQr,
+        ackNumber: invoice.irnRecord.ackNumber || undefined,
+        ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
+      }
       : undefined,
   };
 }

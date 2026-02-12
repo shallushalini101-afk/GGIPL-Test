@@ -63,7 +63,7 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   const stateCode = text(company?.invoiceStateCode, dummy.stateCode);
   const gstin = text(company?.gstin, dummy.gstin);
   const pan = text(company?.pan, dummy.pan);
-  const phone = text(company?.invoicePhone, dummy.phone);
+  const phone = text(Array.isArray(company?.invoicePhone) ? company.invoicePhone.join(", ") : company?.invoicePhone, dummy.phone);
   const email = text(company?.invoiceEmail, dummy.email);
   const gstRange = text(company?.gstRange, dummy.gstRange);
   const gstDivision = text(company?.gstDivision, dummy.gstDivision);

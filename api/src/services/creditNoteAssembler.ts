@@ -47,22 +47,22 @@ export type CreditNotePrintDTO = {
     gstCommissionerate: string;
     invoiceCity: string;
     invoiceStateCode: string;
-    invoicePhone: string;
+    invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
     logoUrl?: string | null;
   };
   account: {
     companyName: string;
-    address: string;
-    city: string;
-    state: string;
-    stateCode: string;
-    pincode: string;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    stateCode?: string | null;
+    pincode?: string | null;
     gstNumber: string;
     pan: string;
     email?: string | null;
-    phoneNumber?: string | null;
+    phoneNumber?: string[] | null;
   };
   irn?: {
     irnNumber: string;
@@ -78,7 +78,7 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     include: {
       items: true,
       irnRecord: true,
-    invoice: { include: { companySnapshot: true, account: true, employee: true } },
+      invoice: { include: { companySnapshot: true, account: true, employee: true } },
     },
   });
 
@@ -115,35 +115,35 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     poDate: creditNote.poDate ? creditNote.poDate.toISOString().slice(0, 10) : "-",
     items: creditNote.items.length > 0
       ? creditNote.items.map((item) => ({
-          description: item.description,
-          quantity: item.quantity,
-          rate: Number(item.rate),
-          hsnSac: item.hsnSac,
-          cgstRate: Number(item.cgstRate),
-          sgstRate: Number(item.sgstRate),
-          igstRate: Number(item.igstRate || 0),
-          amount: Number(item.amount),
-        }))
+        description: item.description,
+        quantity: item.quantity,
+        rate: Number(item.rate),
+        hsnSac: item.hsnSac,
+        cgstRate: Number(item.cgstRate),
+        sgstRate: Number(item.sgstRate),
+        igstRate: Number(item.igstRate || 0),
+        amount: Number(item.amount),
+      }))
       : (() => {
-          const taxable = Number(creditNote.taxableAmount || 0);
-          const totalTax = Number(creditNote.cgst || 0) + Number(creditNote.sgst || 0) + Number(creditNote.igst || 0);
-          const rate = taxable > 0 ? Number(((totalTax / taxable) * 100).toFixed(2)) : 0;
-          const igstRate = Number(creditNote.igst || 0) > 0 ? rate : 0;
-          const cgstRate = Number(creditNote.igst || 0) > 0 ? 0 : Number((rate / 2).toFixed(2));
-          const sgstRate = Number(creditNote.igst || 0) > 0 ? 0 : Number((rate / 2).toFixed(2));
-          return [
-            {
-              description: "Credit Note Adjustment",
-              quantity: 1,
-              rate: taxable,
-              hsnSac: "-",
-              cgstRate,
-              sgstRate,
-              igstRate,
-              amount: taxable,
-            },
-          ];
-        })(),
+        const taxable = Number(creditNote.taxableAmount || 0);
+        const totalTax = Number(creditNote.cgst || 0) + Number(creditNote.sgst || 0) + Number(creditNote.igst || 0);
+        const rate = taxable > 0 ? Number(((totalTax / taxable) * 100).toFixed(2)) : 0;
+        const igstRate = Number(creditNote.igst || 0) > 0 ? rate : 0;
+        const cgstRate = Number(creditNote.igst || 0) > 0 ? 0 : Number((rate / 2).toFixed(2));
+        const sgstRate = Number(creditNote.igst || 0) > 0 ? 0 : Number((rate / 2).toFixed(2));
+        return [
+          {
+            description: "Credit Note Adjustment",
+            quantity: 1,
+            rate: taxable,
+            hsnSac: "-",
+            cgstRate,
+            sgstRate,
+            igstRate,
+            amount: taxable,
+          },
+        ];
+      })(),
     company: {
       companyName: creditNote.invoice.companySnapshot.companyName,
       legalName: creditNote.invoice.companySnapshot.legalName,
@@ -159,30 +159,30 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
       gstCommissionerate: creditNote.invoice.companySnapshot.gstCommissionerate,
       invoiceCity: creditNote.invoice.companySnapshot.invoiceCity,
       invoiceStateCode: creditNote.invoice.companySnapshot.invoiceStateCode,
-      invoicePhone: creditNote.invoice.companySnapshot.invoicePhone,
+      invoicePhone: creditNote.invoice.companySnapshot.invoicePhone as any,
       invoiceEmail: creditNote.invoice.companySnapshot.invoiceEmail,
       taxCalculationMode: creditNote.invoice.companySnapshot.taxCalculationMode,
       logoUrl: companySettings?.logoUrl || null,
     },
     account: {
       companyName: creditNote.invoice.account.companyName,
-      address: creditNote.invoice.account.address,
-      city: creditNote.invoice.account.city,
-      state: creditNote.invoice.account.state,
-      stateCode: creditNote.invoice.account.stateCode,
-      pincode: creditNote.invoice.account.pincode,
+      address: creditNote.invoice.account.address || null,
+      city: creditNote.invoice.account.city || null,
+      state: creditNote.invoice.account.state || null,
+      stateCode: creditNote.invoice.account.stateCode || null,
+      pincode: creditNote.invoice.account.pincode || null,
       gstNumber: creditNote.invoice.account.gstNumber,
       pan: creditNote.invoice.account.pan,
       email: creditNote.invoice.account.email,
-      phoneNumber: creditNote.invoice.account.phoneNumber,
+      phoneNumber: creditNote.invoice.account.phoneNumber as any,
     },
     irn: creditNote.irnRecord
       ? {
-          irnNumber: creditNote.irnRecord.irnNumber,
-          signedQr: creditNote.irnRecord.signedQr,
-          ackNumber: creditNote.irnRecord.ackNumber || undefined,
-          ackDate: creditNote.irnRecord.ackDate ? creditNote.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
-        }
+        irnNumber: creditNote.irnRecord.irnNumber,
+        signedQr: creditNote.irnRecord.signedQr,
+        ackNumber: creditNote.irnRecord.ackNumber || undefined,
+        ackDate: creditNote.irnRecord.ackDate ? creditNote.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
+      }
       : undefined,
   };
 }

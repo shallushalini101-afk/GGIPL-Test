@@ -70,6 +70,7 @@ export default function EditPurchaseOrderPage() {
       serviceType: data.serviceType || "SERVICES",
       billingType: data.billingType || "ONE_TIME",
       reimbursementLimit: data.reimbursementLimit ?? "",
+      remarks: data.remarks || "",
       isActive: data.isActive,
       items: (data.items || []).map((i: any) => ({
         serviceId: i.serviceId,
@@ -443,6 +444,12 @@ export default function EditPurchaseOrderPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+
+          <div className="mt-4">
+            <label className="text-sm text-textMuted">Remarks (optional)</label>
+            <textarea className="input mt-2" rows={3} placeholder="e.g., Additional notes or special instructions" value={form.remarks || ""} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
+            {fieldErrors.remarks && <div className="form-error mt-1">{fieldErrors.remarks}</div>}
           </div>
 
           <div className="mt-4 flex gap-3">

@@ -56,7 +56,7 @@ export default function CreateAccountPage() {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      toast.push("Account created.", "success");
+      toast.push("Account added successfully", "success");
       window.location.href = "/dashboard/accounts";
     } catch (err: any) {
       const fe = extractFieldErrors(err);
@@ -132,17 +132,17 @@ export default function CreateAccountPage() {
           <div className="form-section-title-muted">Address Details</div>
           <div className="form-grid">
             <div className="col-span-2">
-              <label className="text-sm text-textMuted">Address</label>
+              <label className="text-sm text-textMuted">Address (optional)</label>
               <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
               {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">City</label>
+              <label className="text-sm text-textMuted">City (optional)</label>
               <input className="input mt-2" placeholder="e.g., Bengaluru" value={form.city || ""} onChange={(e) => setForm({ ...form, city: e.target.value })} />
               {fieldErrors.city && <div className="form-error mt-1">{fieldErrors.city}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">State</label>
+              <label className="text-sm text-textMuted">State (optional)</label>
               <select
                 className="input mt-2"
                 value={form.state || "Karnataka"}
@@ -159,12 +159,12 @@ export default function CreateAccountPage() {
               {fieldErrors.state && <div className="form-error mt-1">{fieldErrors.state}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">State Code</label>
+              <label className="text-sm text-textMuted">State Code (optional)</label>
               <input className="input mt-2" value={form.stateCode || ""} readOnly />
               {fieldErrors.stateCode && <div className="form-error mt-1">{fieldErrors.stateCode}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Pincode</label>
+              <label className="text-sm text-textMuted">Pincode (optional)</label>
               <input className="input mt-2" placeholder="e.g., 560001" value={form.pincode || ""} onChange={(e) => setForm({ ...form, pincode: e.target.value })} />
               {fieldErrors.pincode && <div className="form-error mt-1">{fieldErrors.pincode}</div>}
             </div>
@@ -173,22 +173,22 @@ export default function CreateAccountPage() {
           <div className="form-section-title-muted">GST Jurisdiction Details</div>
           <div className="form-grid">
             <div>
-              <label className="text-sm text-textMuted">GST Jurisdiction</label>
+              <label className="text-sm text-textMuted">GST Jurisdiction (optional)</label>
               <input className="input mt-2" placeholder="e.g., Bengaluru North" value={form.gstJurisdiction || ""} onChange={(e) => setForm({ ...form, gstJurisdiction: e.target.value })} />
               {fieldErrors.gstJurisdiction && <div className="form-error mt-1">{fieldErrors.gstJurisdiction}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">GST Range</label>
+              <label className="text-sm text-textMuted">GST Range (optional)</label>
               <input className="input mt-2" placeholder="e.g., Range A" value={form.gstRange || ""} onChange={(e) => setForm({ ...form, gstRange: e.target.value })} />
               {fieldErrors.gstRange && <div className="form-error mt-1">{fieldErrors.gstRange}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">GST Division</label>
+              <label className="text-sm text-textMuted">GST Division (optional)</label>
               <input className="input mt-2" placeholder="e.g., Division 1" value={form.gstDivision || ""} onChange={(e) => setForm({ ...form, gstDivision: e.target.value })} />
               {fieldErrors.gstDivision && <div className="form-error mt-1">{fieldErrors.gstDivision}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">GST Commissionerate</label>
+              <label className="text-sm text-textMuted">GST Commissionerate (optional)</label>
               <input className="input mt-2" placeholder="e.g., Bengaluru" value={form.gstCommissionerate || ""} onChange={(e) => setForm({ ...form, gstCommissionerate: e.target.value })} />
               {fieldErrors.gstCommissionerate && <div className="form-error mt-1">{fieldErrors.gstCommissionerate}</div>}
             </div>

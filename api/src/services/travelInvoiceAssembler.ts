@@ -28,18 +28,19 @@ export type TravelInvoicePrintDTO = {
     gstRange: string;
     gstDivision: string;
     gstCommissionerate: string;
-    phone: string;
+    phone: string[];
     email: string;
     logoUrl?: string | null;
   };
   account: {
     companyName: string;
-    address: string;
-    city: string;
-    state: string;
-    stateCode: string;
-    pincode: string;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    stateCode?: string | null;
+    pincode?: string | null;
     gstNumber: string;
+    phoneNumber?: string[] | null;
   };
   irn?: {
     ackNo: string;
@@ -92,26 +93,27 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       gstRange: invoiceSettings?.gstRange || "Bengaluru North Range",
       gstDivision: invoiceSettings?.gstDivision || "Bengaluru North Division",
       gstCommissionerate: invoiceSettings?.gstCommissionerate || "Bengaluru North Commissionerate",
-      phone: company?.phone || "+91-80-2314 7747",
+      phone: (company?.phone || ["+91-80-2314 7747"]) as any,
       email: company?.email || "ggipl@ggipl.com",
       logoUrl: company?.logoUrl || null,
     },
     account: {
       companyName: account?.companyName || "ABB India Ltd",
-      address: account?.address || "Plot No: 4A, 5 & 6, 2nd Phase, Peenya Industrial Area",
-      city: account?.city || "Bangalore",
-      state: account?.state || "Karnataka",
-      stateCode: account?.stateCode || "29",
-      pincode: account?.pincode || "560058",
+      address: account?.address || null,
+      city: account?.city || null,
+      state: account?.state || null,
+      stateCode: account?.stateCode || null,
+      pincode: account?.pincode || null,
       gstNumber: account?.gstNumber || "29AAACA3834B1Z4",
+      phoneNumber: (account?.phoneNumber || null) as any,
     },
     irn: invoice.irn
       ? {
-          ackNo: invoice.ackNo || "-",
-          ackDate: invoice.ackDate ? invoice.ackDate.toISOString().slice(0, 10) : "-",
-          irnNumber: invoice.irn,
-          signedQr: invoice.signedQr || invoice.irn,
-        }
+        ackNo: invoice.ackNo || "-",
+        ackDate: invoice.ackDate ? invoice.ackDate.toISOString().slice(0, 10) : "-",
+        irnNumber: invoice.irn,
+        signedQr: invoice.signedQr || invoice.irn,
+      }
       : undefined,
   };
 }

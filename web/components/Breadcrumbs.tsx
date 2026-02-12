@@ -12,6 +12,7 @@ import {
   BriefcaseBusiness,
   ClipboardList,
   Plane,
+  Settings,
 } from "lucide-react";
 import { breadcrumbLabelMap } from "../lib/breadcrumbs";
 import { apiFetch } from "../lib/api";
@@ -109,15 +110,27 @@ export function Breadcrumbs() {
     accounts: LayoutGrid,
     profile: User,
     "audit-logs": FileText,
-    settings: LayoutGrid,
+    settings: Settings,
+    services: LayoutGrid,
   };
 
+  // Determine if we need to add Settings as a virtual parent
+  const needsSettingsParent =
+    segments.some(seg => ["users", "company-settings"].includes(seg)) ||
+    (segments[0] === "dashboard" && ["accounts", "services"].includes(segments[1]));
+
   const crumbs = [{ href: "/dashboard", label: "Dashboard", isLast: segments.length === 0 }];
+
+  // Add Settings breadcrumb for settings-related pages
+  if (needsSettingsParent) {
+    crumbs.push({ href: "/settings", label: "Settings", isLast: false });
+  }
+
   let currentPath = "";
   segments.forEach((segment, index) => {
     currentPath += `/${segment}`;
     const isLast = index === segments.length - 1;
-    if (segment === "dashboard" && crumbs.length === 1) {
+    if (segment === "dashboard" && crumbs.length >= 1) {
       return;
     }
     const override = labelOverrides[currentPath];

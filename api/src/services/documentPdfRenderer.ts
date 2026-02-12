@@ -13,6 +13,7 @@ export type DocumentPdfParty = {
   stateCode: string;
   pincode: string;
   gstin: string;
+  phone?: string | string[] | null;
 };
 
 export type DocumentPdfItem = {
@@ -70,8 +71,8 @@ export type DocumentPdfDTO = {
     gstRange?: string;
     gstDivision?: string;
     gstCommissionerate?: string;
-    phone?: string;
-    email?: string;
+    phone?: string | string[] | null;
+    email?: string | null;
     logoUrl?: string;
   };
   documentInfoLeft: DocumentPdfInfo[];
@@ -88,7 +89,7 @@ export type DocumentPdfDTO = {
 const rupee = (value: number) =>
   Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const text = (val: string | number | null | undefined, fallback = "-") =>
+const text = (val: string | number | string[] | null | undefined, fallback = "-") =>
   String(val ?? "").trim() || fallback;
 
 const EMBEDDED_LOGO_BASE64 =

@@ -49,11 +49,11 @@ export async function generateTravelInvoicePdf(id: string) {
     ],
     buyer: {
       name: dto.account.companyName,
-      address: dto.account.address,
-      city: dto.account.city,
-      state: dto.account.state,
-      stateCode: dto.account.stateCode,
-      pincode: dto.account.pincode,
+      address: dto.account.address || "",
+      city: dto.account.city || "",
+      state: dto.account.state || "",
+      stateCode: dto.account.stateCode || "",
+      pincode: dto.account.pincode || "",
       gstin: dto.account.gstNumber,
     },
     items: [

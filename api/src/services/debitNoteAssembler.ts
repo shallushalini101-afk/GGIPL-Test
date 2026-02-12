@@ -29,22 +29,22 @@ export type DebitNotePrintDTO = {
     gstCommissionerate: string;
     invoiceCity: string;
     invoiceStateCode: string;
-    invoicePhone: string;
+    invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
     logoUrl?: string | null;
   };
   account: {
     companyName: string;
-    address: string;
-    city: string;
-    state: string;
-    stateCode: string;
-    pincode: string;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    stateCode?: string | null;
+    pincode?: string | null;
     gstNumber: string;
     pan: string;
     email?: string | null;
-    phoneNumber?: string | null;
+    phoneNumber?: string[] | null;
   };
   irn?: {
     irnNumber: string;
@@ -107,30 +107,30 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
       gstCommissionerate: referenceInvoice.companySnapshot.gstCommissionerate,
       invoiceCity: referenceInvoice.companySnapshot.invoiceCity,
       invoiceStateCode: referenceInvoice.companySnapshot.invoiceStateCode,
-      invoicePhone: referenceInvoice.companySnapshot.invoicePhone,
+      invoicePhone: referenceInvoice.companySnapshot.invoicePhone as any,
       invoiceEmail: referenceInvoice.companySnapshot.invoiceEmail,
       taxCalculationMode: referenceInvoice.companySnapshot.taxCalculationMode,
       logoUrl: companySettings?.logoUrl || null,
     },
     account: {
       companyName: referenceInvoice.account.companyName,
-      address: referenceInvoice.account.address,
-      city: referenceInvoice.account.city,
-      state: referenceInvoice.account.state,
-      stateCode: referenceInvoice.account.stateCode,
-      pincode: referenceInvoice.account.pincode,
+      address: referenceInvoice.account.address || null,
+      city: referenceInvoice.account.city || null,
+      state: referenceInvoice.account.state || null,
+      stateCode: referenceInvoice.account.stateCode || null,
+      pincode: referenceInvoice.account.pincode || null,
       gstNumber: referenceInvoice.account.gstNumber,
       pan: referenceInvoice.account.pan,
       email: referenceInvoice.account.email,
-      phoneNumber: referenceInvoice.account.phoneNumber,
+      phoneNumber: referenceInvoice.account.phoneNumber as any,
     },
     irn: note.irn
       ? {
-          irnNumber: note.irn,
-          signedQr: note.signedQr || note.irn,
-          ackNumber: note.ackNo || undefined,
-          ackDate: note.ackDate ? note.ackDate.toISOString().slice(0, 10) : undefined,
-        }
+        irnNumber: note.irn,
+        signedQr: note.signedQr || note.irn,
+        ackNumber: note.ackNo || undefined,
+        ackDate: note.ackDate ? note.ackDate.toISOString().slice(0, 10) : undefined,
+      }
       : undefined,
   };
 }

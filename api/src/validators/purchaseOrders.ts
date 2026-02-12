@@ -46,6 +46,7 @@ const purchaseOrderBaseSchema = z.object({
     .refine(decimalTwoPlaces, "Max 2 decimal places")
     .optional(),
   isActive: z.boolean().optional(),
+  remarks: safeTextField(1000).optional(),
   items: z.array(poItemSchema).min(1, "At least one PO item is required"),
 });
 

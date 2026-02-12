@@ -498,7 +498,7 @@ export async function submitInvoiceWithIrn(
     gstCommissionerate: string;
     invoiceCity: string;
     invoiceStateCode: string;
-    invoicePhone: string;
+    invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: TaxCalculationMode;
   }, invoice: any) => Promise<{ irnNumber: string; signedQr: string; ackNumber: string; ackDate: Date }>

@@ -22,7 +22,7 @@ export function buildIrnPayload(
     gstCommissionerate: string;
     invoiceCity: string;
     invoiceStateCode: string;
-    invoicePhone: string;
+    invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
   },
@@ -127,7 +127,7 @@ export function buildCreditNoteIrnPayload(
     gstCommissionerate: string;
     invoiceCity: string;
     invoiceStateCode: string;
-    invoicePhone: string;
+    invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
   },

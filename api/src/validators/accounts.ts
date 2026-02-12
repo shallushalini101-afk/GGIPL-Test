@@ -58,25 +58,27 @@ const baseAccountSchema = z.object({
   email: emailField.optional(),
   phoneNumber: phoneField.optional(),
   contactPerson: nameField.optional(),
-  address: safeTextField(500),
-  city: safeTextField(100),
-  state: z.enum(INDIA_STATES.map((s) => s.name) as [string, ...string[]]),
-  stateCode: z.string().length(2),
-  pincode: pincodeField,
-  gstJurisdiction: safeTextField(100),
-  gstRange: safeTextField(100),
-  gstDivision: safeTextField(100),
-  gstCommissionerate: safeTextField(100),
+  address: safeTextField(500).optional().or(z.literal("")),
+  city: safeTextField(100).optional().or(z.literal("")),
+  state: z.enum(INDIA_STATES.map((s) => s.name) as [string, ...string[]]).optional().or(z.literal("")),
+  stateCode: z.string().length(2).optional().or(z.literal("")),
+  pincode: pincodeField.optional().or(z.literal("")),
+  gstJurisdiction: safeTextField(100).optional().or(z.literal("")),
+  gstRange: safeTextField(100).optional().or(z.literal("")),
+  gstDivision: safeTextField(100).optional().or(z.literal("")),
+  gstCommissionerate: safeTextField(100).optional().or(z.literal("")),
 });
 
 export const accountSchema = baseAccountSchema.superRefine((data, ctx) => {
-  const expected = STATE_CODES.get(data.state);
-  if (expected && data.stateCode !== expected) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["stateCode"],
-      message: "State code does not match selected state",
-    });
+  if (data.state && data.stateCode) {
+    const expected = STATE_CODES.get(data.state);
+    if (expected && data.stateCode !== expected) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stateCode"],
+        message: "State code does not match selected state",
+      });
+    }
   }
 });
 

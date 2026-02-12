@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const NAME_ALLOWED_REGEX = /^[A-Za-z.& ]+$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_REGEX = /^[6-9][0-9]{9}$/;
+const PHONE_REGEX = /^[0-9]{10,11}$/;
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
@@ -13,12 +13,34 @@ const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const strip = (val: unknown) => (typeof val === "string" ? val.trim() : val);
 const stripLower = (val: unknown) => (typeof val === "string" ? val.trim().toLowerCase() : val);
 const stripUpper = (val: unknown) => (typeof val === "string" ? val.trim().toUpperCase() : val);
+
 const normalizePhone = (val: unknown) => {
   if (typeof val !== "string") return val;
+  // Remove all non-digit characters (spaces, hyphens, etc.)
   const digits = val.replace(/\D/g, "");
+  // Remove country code if present
   if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  // Remove leading 0 for STD codes (keep 10 digits for landlines)
   if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
   return digits;
+};
+
+const normalizePhoneArray = (val: unknown) => {
+  if (typeof val !== "string") return [];
+  if (!val.trim()) return [];
+
+  // Split by comma and process each phone number
+  const phones = val.split(",").map(p => p.trim()).filter(p => p.length > 0);
+  const normalized = phones.map(phone => {
+    const digits = phone.replace(/\D/g, "");
+    // Remove country code if present
+    if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+    // Remove leading 0 for STD codes
+    if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+    return digits;
+  });
+
+  return normalized;
 };
 
 const disallowConsecutiveSpaces = (value: string) => !/\s{2,}/.test(value);
@@ -32,7 +54,7 @@ export const emailField = z
   .preprocess(stripLower, z.string().max(150).regex(EMAIL_REGEX, "Invalid email address"));
 
 export const phoneField = z
-  .preprocess(normalizePhone, z.string().regex(PHONE_REGEX, "Phone must be a valid 10-digit Indian number"));
+  .preprocess(normalizePhoneArray, z.array(z.string().regex(PHONE_REGEX, "Each phone must be 10-11 digits")));
 
 export const panField = z
   .preprocess(stripUpper, z.string().regex(PAN_REGEX, "Invalid PAN"));

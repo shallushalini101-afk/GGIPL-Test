@@ -98,7 +98,7 @@ model User {
   email     String   @unique
   password  String
   role      UserRole
-  phone     String?
+  phone     String[]
   label     String?
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -115,7 +115,7 @@ model CompanySettings {
   state             String
   country           String
   pincode           String
-  phone             String
+  phone             String[]
   email             String
   pan               String
   gstin             String
@@ -173,6 +173,7 @@ model PurchaseOrder {
   cancellationEffectiveAt DateTime?
   immutableAt DateTime?
   immutableReason String?
+  remarks String?
   approvedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -481,7 +482,7 @@ model InvoiceCompanySnapshot {
   gstCommissionerate String
   invoiceCity String
   invoiceStateCode String
-  invoicePhone String
+  invoicePhone String[]
   invoiceEmail String
   taxCalculationMode TaxCalculationMode
   createdAt   DateTime @default(now())
@@ -500,7 +501,7 @@ model InvoiceSettings {
   taxCalculationMode  TaxCalculationMode
   invoiceCity         String
   invoiceStateCode    String
-  invoicePhone        String
+  invoicePhone        String[]
   invoiceEmail        String
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
@@ -530,17 +531,17 @@ model Account {
   gstNumber         String
   isActive          Boolean  @default(true)
   email             String?
-  phoneNumber       String?
+  phoneNumber       String[]
   contactPerson     String?
-  address           String
-  city              String
-  state             String
-  stateCode         String
-  pincode           String
-  gstJurisdiction   String
-  gstRange          String
-  gstDivision       String
-  gstCommissionerate String
+  address           String?
+  city              String?
+  state             String?
+  stateCode         String?
+  pincode           String?
+  gstJurisdiction   String?
+  gstRange          String?
+  gstDivision       String?
+  gstCommissionerate String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

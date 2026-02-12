@@ -369,6 +369,12 @@ export default function CreatePurchaseOrderPage() {
             </div>
           </div>
 
+          <div className="mt-4">
+            <label className="text-sm text-textMuted">Remarks (optional)</label>
+            <textarea className="input mt-2" rows={3} placeholder="e.g., Additional notes or special instructions" value={form.remarks || ""} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
+            {fieldErrors.remarks && <div className="form-error mt-1">{fieldErrors.remarks}</div>}
+          </div>
+
           {message && <div className="form-error mt-2">{message}</div>}
           <div className="mt-4 flex gap-3">
             <button className="btn-icon" onClick={onCreate} disabled={saving}>

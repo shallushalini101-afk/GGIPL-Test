@@ -42,28 +42,34 @@ export async function createAccount(req: Request, res: Response) {
       pan,
       gstNumber,
       isActive: data.isActive ?? true,
-      email: data.email,
-      phoneNumber: data.phoneNumber,
+      email: data.email || null,
+      phoneNumber: data.phoneNumber || null,
       contactPerson: data.contactPerson || null,
-      address: data.address,
-      city: data.city,
-      state: data.state,
-      stateCode: data.stateCode,
-      pincode: data.pincode,
-      gstJurisdiction: data.gstJurisdiction,
-      gstRange: data.gstRange,
-      gstDivision: data.gstDivision,
-      gstCommissionerate: data.gstCommissionerate,
+      address: data.address || null,
+      city: data.city || null,
+      state: data.state || null,
+      stateCode: data.stateCode || null,
+      pincode: data.pincode || null,
+      gstJurisdiction: data.gstJurisdiction || null,
+      gstRange: data.gstRange || null,
+      gstDivision: data.gstDivision || null,
+      gstCommissionerate: data.gstCommissionerate || null,
     },
   });
 
-  await logAudit({
-    entityType: "Account",
-    entityId: account.id,
-    action: AuditAction.CREATE,
-    userId: req.user!.id,
-    after: account,
-  });
+  if (req.user?.id) {
+    try {
+      await logAudit({
+        entityType: "Account",
+        entityId: account.id,
+        action: AuditAction.CREATE,
+        userId: req.user.id,
+        after: account,
+      });
+    } catch (error) {
+      console.error("Failed to log audit:", error);
+    }
+  }
 
   return res.status(201).json(account);
 }

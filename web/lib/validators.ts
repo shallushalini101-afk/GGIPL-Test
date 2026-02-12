@@ -82,9 +82,9 @@ export const employeeSchema = z.object({
   bankName: nameField,
   ifscCode: ifscField,
   accountNumber: bankAccountField,
-  branchName: nameField,
-  aadharNumber: aadhaarField,
-  panNumber: panField,
+  branchName: nameField.optional().or(z.literal("")),
+  aadharNumber: aadhaarField.optional().or(z.literal("")),
+  panNumber: panField.optional().or(z.literal("")),
   pfAccountNumber: z.string().optional().or(z.literal("")),
   uanNumber: z.string().length(12),
   esiNumber: z.string().optional().or(z.literal("")),
@@ -140,7 +140,7 @@ export const companySettingsSchema = z.object({
   email: emailField,
   pan: panField,
   gstin: gstinField,
-  invoiceFooterNotes: safeTextField(500),
+  invoiceFooterNotes: safeTextField(500).optional().or(z.literal("")),
 });
 
 const STATE_CODE_REGEX = /^[0-9]{2}$/;
