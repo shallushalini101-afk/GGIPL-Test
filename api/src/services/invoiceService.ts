@@ -516,7 +516,13 @@ export async function submitInvoiceWithIrn(
   const snapshotData = invoice.companySnapshot;
   if (!snapshotData) throw new Error("Invoice company snapshot missing");
 
-  const irnResult = await createIrn(snapshotData, invoice);
+  // Ensure invoicePhone is an array (Prisma type is String[])
+  const typedSnapshot = {
+    ...snapshotData,
+    invoicePhone: snapshotData.invoicePhone as unknown as string[],
+  };
+
+  const irnResult = await createIrn(typedSnapshot, invoice);
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.invoice.update({
