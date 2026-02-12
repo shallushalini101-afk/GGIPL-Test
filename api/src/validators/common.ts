@@ -26,16 +26,18 @@ const normalizePhone = (val: unknown) => {
 };
 
 const normalizePhoneArray = (val: unknown) => {
-  if (typeof val !== "string") return [];
-  if (!val.trim()) return [];
+  let phones: string[] = [];
+  if (Array.isArray(val)) {
+    phones = val.map(p => String(p).trim()).filter(p => p.length > 0);
+  } else if (typeof val === "string") {
+    phones = val.split(",").map(p => p.trim()).filter(p => p.length > 0);
+  } else {
+    return [];
+  }
 
-  // Split by comma and process each phone number
-  const phones = val.split(",").map(p => p.trim()).filter(p => p.length > 0);
   const normalized = phones.map(phone => {
     const digits = phone.replace(/\D/g, "");
-    // Remove country code if present
     if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
-    // Remove leading 0 for STD codes
     if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
     return digits;
   });

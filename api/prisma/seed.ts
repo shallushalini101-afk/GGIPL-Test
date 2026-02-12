@@ -29,7 +29,7 @@ async function main() {
         state: "Maharashtra",
         country: "India",
         pincode: "400001",
-        phone: "+91-0000000000",
+        phone: ["+91-0000000000"],
         email: "finance@ggipl.local",
         pan: "ABCDE1234F",
         gstin: "27ABCDE1234F1Z5",
@@ -52,7 +52,7 @@ async function main() {
         taxCalculationMode: "TAX_EXCLUSIVE",
         invoiceCity: "Mumbai",
         invoiceStateCode: "27",
-        invoicePhone: "+91-0000000000",
+        invoicePhone: ["+91-0000000000"],
         invoiceEmail: "billing@ggipl.local",
       },
     });

@@ -128,7 +128,7 @@ model CompanySettings {
 model Employee {
   id           String   @id @default(uuid())
   name         String
-  contact      String
+  contact      String[]
   address      String?
   email        String?
   bankName     String?

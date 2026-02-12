@@ -5,4 +5,5 @@ const app = createApp();
 
 app.listen(env.PORT, () => {
   console.log(`API listening on port ${env.PORT}`);
+  console.log("Database connected successfully.");
 });

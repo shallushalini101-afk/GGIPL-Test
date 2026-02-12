@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
@@ -10,6 +10,7 @@ import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2 } from "lucide-rea
 
 export default function DebitNotePreviewPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [note, setNote] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +51,7 @@ export default function DebitNotePreviewPage() {
     try {
       await apiFetch(`/debit-notes/${id}`, { method: "DELETE" });
       toast.push("Debit note deleted.", "success");
-      window.location.href = "/debit-notes";
+      router.push("/debit-notes");
     } catch (err: any) {
       toast.push(err.message || "Failed to delete debit note.", "error");
     }
@@ -95,13 +96,13 @@ export default function DebitNotePreviewPage() {
               <IconButton
                 icon={<ArrowLeft className="h-4 w-4" />}
                 tooltip="Back to List"
-                onClick={() => { window.location.href = "/debit-notes"; }}
+                onClick={() => { router.push("/debit-notes"); }}
                 ariaLabel="Back to List"
               />
               <IconButton
                 icon={<Pencil className="h-4 w-4" />}
                 tooltip="Edit Note"
-                onClick={() => { window.location.href = `/debit-notes/${id}`; }}
+                onClick={() => { router.push(`/debit-notes/${id}`); }}
                 ariaLabel="Edit Note"
               />
               <IconButton

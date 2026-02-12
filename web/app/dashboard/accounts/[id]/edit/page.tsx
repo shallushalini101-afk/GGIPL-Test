@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../../components/AppShell";
 import { apiFetch } from "../../../../../lib/api";
 import { extractFieldErrors } from "../../../../../lib/validationErrors";
@@ -9,6 +9,7 @@ import { useToast } from "../../../../../components/ToastProvider";
 import { INDIA_STATES } from "../../../../../lib/indiaStates";
 
 export default function EditAccountPage() {
+  const router = useRouter();
   const params = useParams();
   const id = params?.id as string;
   const [form, setForm] = useState<any>({ isActive: true, state: "Karnataka", stateCode: "29" });
@@ -75,7 +76,7 @@ export default function EditAccountPage() {
         body: JSON.stringify(payload),
       });
       toast.push("Account saved successfully", "success");
-      window.location.href = "/dashboard/accounts";
+      router.push("/dashboard/accounts");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -224,7 +225,7 @@ export default function EditAccountPage() {
             <button className="btn-save" onClick={onSave} disabled={saving}>
               {saving ? "Saving..." : "Update Account"}
             </button>
-            <button className="btn-black" type="button" onClick={() => { window.location.href = "/dashboard/accounts"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

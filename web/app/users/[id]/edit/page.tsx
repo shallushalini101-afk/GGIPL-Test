@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { extractFieldErrors } from "../../../../lib/validationErrors";
@@ -11,6 +11,7 @@ import { Users } from "lucide-react";
 
 export default function EditUserPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [form, setForm] = useState<any>({ role: "ADMIN" });
   const [message, setMessage] = useState<string | null>(null);
@@ -80,7 +81,7 @@ export default function EditUserPage() {
       const updatePayload = currentRole === "SUPER_ADMIN" ? { ...basePayload, role } : basePayload;
       await apiFetch(`/users/${id}`, { method: "PUT", body: JSON.stringify(updatePayload) });
       toast.push("User updated successfully.", "success");
-      window.location.href = "/users";
+      router.push("/users");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -107,7 +108,7 @@ export default function EditUserPage() {
     <AppShell>
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        onClick={() => { window.location.href = "/users"; }}
+        onClick={() => { router.push("/users"); }}
       >
         <div
           className="w-full max-w-4xl rounded-lg bg-white p-6 shadow-xl"
@@ -118,7 +119,7 @@ export default function EditUserPage() {
             <button
               className="inline-flex items-center gap-2 rounded-md px-3 py-2 bg-sky-600 text-white hover:bg-sky-700 transition duration-150"
               type="button"
-              onClick={() => { window.location.href = "/users"; }}
+              onClick={() => { router.push("/users"); }}
               disabled={saving}
             >
               Close
@@ -144,7 +145,7 @@ export default function EditUserPage() {
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Password</label>
+              <label className="text-sm text-textMuted">Password (optional)</label>
               <input className="input mt-2" type="password" placeholder="e.g., at least 6 characters" value={form.password || ""} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               {fieldErrors.password && <div className="form-error mt-1">{fieldErrors.password}</div>}
             </div>
@@ -179,7 +180,7 @@ export default function EditUserPage() {
               {saving ? <div className="spinner" /> : <Users className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Update User"}</span>
             </button>
-            <button className="btn-black" type="button" onClick={() => { window.location.href = "/users"; }} disabled={saving}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }} disabled={saving}>
               Cancel
             </button>
           </div>

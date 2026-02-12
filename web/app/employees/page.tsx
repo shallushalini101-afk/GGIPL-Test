@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
@@ -12,6 +13,7 @@ import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 
 export default function EmployeesPage() {
+  const router = useRouter();
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -27,6 +29,10 @@ export default function EmployeesPage() {
   useEffect(() => {
     load();
   }, []);
+
+  function openDetails(id: string) {
+    router.push(`/employees/${id}`);
+  }
 
   async function onDeletePermanent(id: string) {
     if (!window.confirm("Delete this employee permanently? This cannot be undone.")) return;
@@ -50,7 +56,7 @@ export default function EmployeesPage() {
             </h2>
             <div className="flex items-center gap-3">
               <SearchInput className="max-w-sm" placeholder="Search employees..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => { window.location.href = "/employees/create"; }}>
+              <button className="btn-icon" onClick={() => { router.push("/employees/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create Employee</span>
               </button>
@@ -59,9 +65,39 @@ export default function EmployeesPage() {
           </div>
           <DataTable
             columns={[
-              { key: "name", header: "Name", render: (e) => highlight(e.name, search) },
-              { key: "contact", header: "Contact", render: (e) => highlight(e.contact, search) },
-              { key: "status", header: "Status", render: (e) => (e.isActive ? "Active" : "Inactive") },
+              {
+                key: "name",
+                header: "Name",
+                sortable: true,
+                render: (e) => (
+                  <button
+                    className="text-primary underline font-medium"
+                    onClick={() => openDetails(e.id)}
+                  >
+                    {highlight(e.name, search)}
+                  </button>
+                )
+              },
+              {
+                key: "contact",
+                header: "Contact",
+                sortable: true,
+                sortBy: (e) => (Array.isArray(e.contact) ? e.contact[0] : e.contact) || "",
+                render: (e) => {
+                  const contact = Array.isArray(e.contact) ? e.contact[0] : e.contact;
+                  return highlight(contact || "-", search);
+                }
+              },
+              {
+                key: "isActive",
+                header: "Status",
+                sortable: true,
+                render: (e) => (
+                  <span className={`badge ${e.isActive ? "badge-success" : "badge-muted"}`}>
+                    {e.isActive ? "Active" : "Inactive"}
+                  </span>
+                )
+              },
               {
                 key: "actions",
                 header: "Actions",
@@ -70,7 +106,7 @@ export default function EmployeesPage() {
                     <IconButton
                       icon={<Eye className="h-4 w-4" />}
                       tooltip="View Details"
-                      onClick={() => (window.location.href = `/employees/${e.id}`)}
+                      onClick={() => openDetails(e.id)}
                       ariaLabel="View Details"
                       className="icon-button-eye"
                     />
@@ -87,7 +123,8 @@ export default function EmployeesPage() {
             data={employees.filter((e) => {
               const q = search.trim().toLowerCase();
               if (!q) return true;
-              return [e.name || "", e.contact || ""].some((v: string) =>
+              const contact = Array.isArray(e.contact) ? e.contact.join(" ") : (e.contact || "");
+              return [e.name || "", contact].some((v: string) =>
                 v.toLowerCase().includes(q)
               );
             })}

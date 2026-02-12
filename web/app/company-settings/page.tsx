@@ -146,7 +146,7 @@ export default function CompanySettingsPage() {
               {fieldErrors.companyName && <div className="form-error mt-1">{fieldErrors.companyName}</div>}
             </div>
             <div className="col-span-2">
-              <label className="text-sm text-textMuted">Address</label>
+              <label className="text-sm text-textMuted">Address (optional)</label>
               <textarea className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => updateField("address", e.target.value)} />
               {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
             </div>
@@ -174,12 +174,12 @@ export default function CompanySettingsPage() {
               {fieldErrors.pincode && <div className="form-error mt-1">{fieldErrors.pincode}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Phone</label>
+              <label className="text-sm text-textMuted">Phone (optional)</label>
               <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => updateField("phone", e.target.value)} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Email</label>
+              <label className="text-sm text-textMuted">Email (optional)</label>
               <input className="input mt-2" placeholder="e.g., billing@company.com" value={form.email || ""} onChange={(e) => updateField("email", e.target.value)} />
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>

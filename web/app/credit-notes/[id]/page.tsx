@@ -5,7 +5,7 @@ import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Download, Send, XCircle, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
@@ -19,6 +19,7 @@ const statusBadge = (status: string) => {
 
 export default function CreditNoteDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [note, setNote] = useState<any>(null);
   const [invoice, setInvoice] = useState<any | null>(null);
@@ -124,7 +125,7 @@ export default function CreditNoteDetailPage() {
       toast.push("This credit note is cancelled and cannot be modified", "error");
       return;
     }
-    window.location.href = `/credit-notes/${id}/preview`;
+    router.push(`/credit-notes/${id}/preview`);
   }
 
   function formatPoNumber(value: string | null | undefined) {
@@ -147,7 +148,7 @@ export default function CreditNoteDetailPage() {
       setSaving(true);
       await apiFetch(`/credit-notes/${id}`, { method: "DELETE" });
       toast.push("Credit note deleted.", "success");
-      window.location.href = "/credit-notes";
+      router.push("/credit-notes");
     } catch (err: any) {
       toast.push(err.message || "Failed to delete credit note.", "error");
     } finally {
@@ -194,7 +195,7 @@ export default function CreditNoteDetailPage() {
                   <button
                     className="text-primary underline"
                     type="button"
-                    onClick={() => { window.location.href = `/invoices/${invoice.id}`; }}
+                    onClick={() => { router.push(`/invoices/${invoice.id}`); }}
                   >
                     {formatInvNumber(invoice?.invoiceNumber || note.invoiceNumber || "-")}
                   </button>
@@ -356,51 +357,51 @@ export default function CreditNoteDetailPage() {
             </div>
             {showEdit && (
               <>
-            <div className="form-grid">
-              <div>
-                <label className="text-sm text-textMuted">Credit Note Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.creditNoteDate || ""} onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })} />
-                {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">PO Number</label>
-                <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
-                {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">PO Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
-                {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Base Amount</label>
-                <input className="input mt-2" type="number" placeholder="e.g., 50000" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
-                {fieldErrors.baseAmount && <div className="form-error mt-1">{fieldErrors.baseAmount}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">GST Type</label>
-                <select className="input mt-2" value={form.gstType || "CGST_SGST"} onChange={(e) => setForm({ ...form, gstType: e.target.value })}>
-                  <option value="CGST_SGST">CGST + SGST</option>
-                  <option value="IGST">IGST</option>
-                </select>
-                {fieldErrors.gstType && <div className="form-error mt-1">{fieldErrors.gstType}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">GST Rate %</label>
-                <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
-                {fieldErrors.gstRate && <div className="form-error mt-1">{fieldErrors.gstRate}</div>}
-              </div>
-            </div>
-            {exceedsRemaining && (
-              <div className="form-error mt-2">Exceeds invoice taxable balance</div>
-            )}
+                <div className="form-grid">
+                  <div>
+                    <label className="text-sm text-textMuted">Credit Note Date</label>
+                    <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.creditNoteDate || ""} onChange={(e) => setForm({ ...form, creditNoteDate: e.target.value })} />
+                    {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">PO Number</label>
+                    <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+                    {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">PO Date</label>
+                    <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                    {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Base Amount</label>
+                    <input className="input mt-2" type="number" placeholder="e.g., 50000" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
+                    {fieldErrors.baseAmount && <div className="form-error mt-1">{fieldErrors.baseAmount}</div>}
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">GST Type</label>
+                    <select className="input mt-2" value={form.gstType || "CGST_SGST"} onChange={(e) => setForm({ ...form, gstType: e.target.value })}>
+                      <option value="CGST_SGST">CGST + SGST</option>
+                      <option value="IGST">IGST</option>
+                    </select>
+                    {fieldErrors.gstType && <div className="form-error mt-1">{fieldErrors.gstType}</div>}
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">GST Rate %</label>
+                    <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
+                    {fieldErrors.gstRate && <div className="form-error mt-1">{fieldErrors.gstRate}</div>}
+                  </div>
+                </div>
+                {exceedsRemaining && (
+                  <div className="form-error mt-2">Exceeds invoice taxable balance</div>
+                )}
 
-            <div className="flex gap-3">
-              <button className="btn-save" onClick={onSave} disabled={saving || exceedsRemaining}>
-                {saving ? <div className="spinner" /> : null}
-                Save Draft
-              </button>
-            </div>
+                <div className="flex gap-3">
+                  <button className="btn-save" onClick={onSave} disabled={saving || exceedsRemaining}>
+                    {saving ? <div className="spinner" /> : null}
+                    Save Draft
+                  </button>
+                </div>
               </>
             )}
           </div>

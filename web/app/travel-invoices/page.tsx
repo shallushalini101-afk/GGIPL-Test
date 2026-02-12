@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
@@ -10,6 +11,7 @@ import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
 
 export default function TravelInvoicesPage() {
+  const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const toast = useToast();
@@ -32,15 +34,15 @@ export default function TravelInvoicesPage() {
   }
 
   function openDetails(id: string) {
-    window.location.href = `/travel-invoices/${id}`;
+    router.push(`/travel-invoices/${id}`);
   }
 
   function openEdit(id: string) {
-    window.location.href = `/travel-invoices/${id}?edit=1`;
+    router.push(`/travel-invoices/${id}?edit=1`);
   }
 
   function openPreview(id: string) {
-    window.location.href = `/travel-invoices/${id}/preview`;
+    router.push(`/travel-invoices/${id}/preview`);
   }
 
   async function onDelete(id: string) {
@@ -72,7 +74,7 @@ export default function TravelInvoicesPage() {
           <div className="section-header">
             <h2 className="section-title">Travel Invoice List</h2>
             <div className="flex items-center gap-3">
-              <button className="btn-icon" onClick={() => { window.location.href = "/travel-invoices/create"; }}>
+              <button className="btn-icon" onClick={() => { router.push("/travel-invoices/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create Travel Invoice</span>
               </button>
@@ -102,7 +104,7 @@ export default function TravelInvoicesPage() {
                     <button
                       className="text-primary underline"
                       type="button"
-                      onClick={() => { window.location.href = `/purchase-orders/${inv.purchaseOrder.id}`; }}
+                      onClick={() => { router.push(`/purchase-orders/${inv.purchaseOrder.id}`); }}
                     >
                       {inv.purchaseOrder?.poNumber || "-"}
                     </button>
@@ -118,7 +120,7 @@ export default function TravelInvoicesPage() {
                     <button
                       className="text-primary underline text-left"
                       type="button"
-                      onClick={() => { window.location.href = `/employees/${inv.employeeId}`; }}
+                      onClick={() => { router.push(`/employees/${inv.employeeId}`); }}
                     >
                       {inv.employee?.name || "-"}
                     </button>

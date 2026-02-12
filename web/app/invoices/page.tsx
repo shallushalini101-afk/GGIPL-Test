@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
@@ -12,6 +13,7 @@ import { SearchInput } from "../../components/SearchInput";
 import { IconButton } from "../../components/ui/IconButton";
 
 export default function InvoicesPage() {
+  const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -35,11 +37,11 @@ export default function InvoicesPage() {
   }
 
   function openDetails(id: string) {
-    window.location.href = `/invoices/${id}`;
+    router.push(`/invoices/${id}`);
   }
 
   function openPreview(id: string) {
-    window.location.href = `/invoices/${id}/preview`;
+    router.push(`/invoices/${id}/preview`);
   }
 
   async function onDelete(inv: any) {
@@ -53,22 +55,7 @@ export default function InvoicesPage() {
       toast.push("Invoice deleted.", "success");
       await load();
     } catch (err: any) {
-      toast.push(err.message || "Failed to delete invoice.", "error");
-    }
-  }
-
-  async function onSubmitIrn(inv: any) {
-    if (inv.status !== "DRAFT" || inv.irnRecord) {
-      toast.push("Only draft invoices can be submitted", "error");
-      return;
-    }
-    if (!confirm("Generate IRN for this invoice?")) return;
-    try {
-      await apiFetch(`/invoices/${inv.id}/submit`, { method: "POST" });
-      toast.push("IRN submitted.", "success");
-      await load();
-    } catch (err: any) {
-      toast.push(err.message || "Failed to submit IRN.", "error");
+      // toast handled by apiFetch
     }
   }
 
@@ -83,7 +70,7 @@ export default function InvoicesPage() {
             </h2>
             <div className="flex items-center gap-3">
               <SearchInput className="max-w-sm" placeholder="Search invoices..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => { window.location.href = "/invoices/create"; }}>
+              <button className="btn-icon" onClick={() => { router.push("/invoices/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create Invoice</span>
               </button>
@@ -100,6 +87,7 @@ export default function InvoicesPage() {
                     Invoice
                   </span>
                 ),
+                sortable: true,
                 render: (inv) => (
                   <div className="space-y-1">
                     <button
@@ -115,12 +103,14 @@ export default function InvoicesPage() {
               {
                 key: "po",
                 header: "PO",
+                sortable: true,
+                sortBy: (inv) => inv.purchaseOrder?.poNumber || "",
                 render: (inv) => (
                   inv.purchaseOrder?.id ? (
                     <button
                       className="text-primary underline"
                       type="button"
-                      onClick={() => { window.location.href = `/purchase-orders/${inv.purchaseOrder.id}`; }}
+                      onClick={() => { router.push(`/purchase-orders/${inv.purchaseOrder.id}`); }}
                     >
                       {highlight(inv.purchaseOrder?.poNumber || "-", search)}
                     </button>
@@ -129,10 +119,17 @@ export default function InvoicesPage() {
                   )
                 ),
               },
-              { key: "date", header: "Date", render: (inv) => inv.invoiceDate?.slice(0, 10) },
+              {
+                key: "date",
+                header: "Date",
+                sortable: true,
+                sortBy: (inv) => inv.invoiceDate,
+                render: (inv) => inv.invoiceDate?.slice(0, 10),
+              },
               {
                 key: "status",
                 header: "Status",
+                sortable: true,
                 render: (inv) => {
                   const status = inv.status || "-";
                   const cls =
@@ -157,7 +154,7 @@ export default function InvoicesPage() {
                           key={c.id || c.creditNoteNumber}
                           className="text-primary underline"
                           type="button"
-                          onClick={() => { window.location.href = `/credit-notes/${c.id}`; }}
+                          onClick={() => { router.push(`/credit-notes/${c.id}`); }}
                         >
                           {c.creditNoteNumber}
                         </button>
@@ -172,7 +169,6 @@ export default function InvoicesPage() {
                 header: "Actions",
                 render: (inv) => {
                   const canDelete = inv.status === "DRAFT" && !inv.irnRecord;
-                  const canSubmitIrn = inv.status === "DRAFT" && !inv.irnRecord;
                   return (
                     <div className="table-actions">
                       <IconButton
@@ -188,18 +184,10 @@ export default function InvoicesPage() {
                         ariaLabel="Preview PDF"
                         className="icon-button-eye"
                       />
-                      {/* <IconButton
-                        icon={<Send className="h-4 w-4" />}
-                        tooltip={canSubmitIrn ? "Generate IRN" : "Only draft invoices can be submitted"}
-                        onClick={() => onSubmitIrn(inv)}
-                        disabled={!canSubmitIrn}
-                        ariaLabel="Generate IRN"
-                      /> */}
                       <IconButton
                         icon={<Download className="h-4 w-4" />}
                         tooltip="Download PDF"
                         onClick={() => openPdf(inv.id)}
-                        // disabled={inv.status === "CANCELLED"} // Enabled
                         ariaLabel="Download PDF"
                       />
                       <IconButton

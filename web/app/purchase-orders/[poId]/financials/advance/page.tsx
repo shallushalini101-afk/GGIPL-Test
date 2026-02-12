@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../../components/AppShell";
 import { apiFetch } from "../../../../../lib/api";
 import { useToast } from "../../../../../components/ToastProvider";
@@ -17,6 +17,7 @@ function hasTravelService(po: any) {
 
 export default function RecordAdvancePage() {
   const params = useParams();
+  const router = useRouter();
   const poId = params?.poId as string;
   const [po, setPo] = useState<any>(null);
   const [employeeId, setEmployeeId] = useState("");
@@ -55,7 +56,7 @@ export default function RecordAdvancePage() {
         }),
       });
       toast.push("Advance recorded.", "success");
-      window.location.href = `/purchase-orders/${poId}/financials`;
+      router.push(`/purchase-orders/${poId}/financials`);
     } catch (err: any) {
       setError(err.message || "Failed to record advance.");
     } finally {
@@ -98,7 +99,7 @@ export default function RecordAdvancePage() {
           </div>
           {error && <div className="form-error">{error}</div>}
           <div className="flex gap-3">
-            <button className="btn-black" type="button" onClick={() => { window.location.href = `/purchase-orders/${poId}/financials`; }}>
+            <button className="btn-black" type="button" onClick={() => { router.push(`/purchase-orders/${poId}/financials`); }}>
               Back to PO
             </button>
             <button className="btn-icon" type="button" onClick={onSubmit} disabled={saving || !hasTravelService(po)}>

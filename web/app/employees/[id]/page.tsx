@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
@@ -11,6 +11,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 
 export default function EmployeeDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [employee, setEmployee] = useState<any>(null);
   const [pos, setPos] = useState<any[]>([]);
@@ -165,10 +166,10 @@ export default function EmployeeDetailPage() {
                         <td>{(po.validFrom?.slice(0, 10) || "-")} &rarr; {(po.validTo?.slice(0, 10) || "-")}</td>
                         <td>
                           <span className={`badge ${po.projectStatus === "CANCELLED"
-                              ? "badge-danger"
-                              : po.projectStatus === "COMPLETED"
-                                ? "badge-muted"
-                                : "badge-success"
+                            ? "badge-danger"
+                            : po.projectStatus === "COMPLETED"
+                              ? "badge-muted"
+                              : "badge-success"
                             }`}>{po.projectStatus || "ACTIVE"}</span>
                         </td>
                         <td className="text-right">
@@ -176,7 +177,7 @@ export default function EmployeeDetailPage() {
                             <IconButton
                               icon={<Eye className="h-4 w-4" />}
                               tooltip="View PO"
-                              onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+                              onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
                               ariaLabel="View PO"
                               className="icon-button-eye"
                             />

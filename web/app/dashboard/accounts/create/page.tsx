@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { extractFieldErrors } from "../../../../lib/validationErrors";
 import { useToast } from "../../../../components/ToastProvider";
 import { INDIA_STATES } from "../../../../lib/indiaStates";
+import { Plus } from "lucide-react";
 
 export default function CreateAccountPage() {
+  const router = useRouter();
   const [form, setForm] = useState<any>({ isActive: true, state: "Karnataka", stateCode: "29" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -57,7 +60,7 @@ export default function CreateAccountPage() {
         body: JSON.stringify(payload),
       });
       toast.push("Account added successfully", "success");
-      window.location.href = "/dashboard/accounts";
+      router.push("/dashboard/accounts");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -195,10 +198,11 @@ export default function CreateAccountPage() {
           </div>
 
           <div className="mt-4 flex gap-3">
-            <button className="btn-save" onClick={onSave} disabled={saving}>
-              {saving ? "Saving..." : "Create Account"}
+            <button className="btn-icon" onClick={onSave} disabled={saving}>
+              {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
+              <span>{saving ? "Saving..." : "Create Account"}</span>
             </button>
-            <button className="btn-black" type="button" onClick={() => { window.location.href = "/dashboard/accounts"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

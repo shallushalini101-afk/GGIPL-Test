@@ -47,7 +47,7 @@ export default function TravelInvoicePreviewPage() {
     try {
       await apiFetch(`/travel-invoices/${id}`, { method: "DELETE" });
       toast.push("Travel invoice deleted.", "success");
-      window.location.href = "/travel-invoices";
+      router.push("/travel-invoices");
     } catch (err: any) {
       toast.push(err.message || "Failed to delete travel invoice.", "error");
     }

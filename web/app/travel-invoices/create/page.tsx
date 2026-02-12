@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
@@ -18,6 +19,7 @@ function hasTravelService(po: any) {
 }
 
 export default function CreateTravelInvoicePage() {
+  const router = useRouter();
   const [employees, setEmployees] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
@@ -151,7 +153,7 @@ export default function CreateTravelInvoicePage() {
       setSaving(true);
       await apiFetch("/travel-invoices", { method: "POST", body: JSON.stringify({ ...form, trNumber }) });
       toast.push("Travel invoice created.", "success");
-      window.location.href = "/travel-invoices";
+      router.push("/travel-invoices");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -217,6 +219,17 @@ export default function CreateTravelInvoicePage() {
               {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
             </div>
             <div>
+              <label className="text-sm text-textMuted">Advance Paid (optional)</label>
+              <input
+                className="input mt-2"
+                type="number"
+                placeholder="e.g., 5000"
+                value={form.advancePaid || 0}
+                onChange={(e) => setForm({ ...form, advancePaid: Number(e.target.value) })}
+              />
+              {fieldErrors.advancePaid && <div className="form-error mt-1">{fieldErrors.advancePaid}</div>}
+            </div>
+            <div>
               <label className="text-sm text-textMuted">Status</label>
               <select className="input mt-2" value={form.status || "DRAFT"} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 <option value="DRAFT">DRAFT</option>
@@ -238,7 +251,7 @@ export default function CreateTravelInvoicePage() {
             {billsEnabled && (
               <div className="mt-3 grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-sm text-textMuted">Bills Type</label>
+                  <label className="text-sm text-textMuted">Bills Submitted (optional)</label>
                   <select
                     className="input mt-2"
                     value={billType}
@@ -301,8 +314,8 @@ export default function CreateTravelInvoicePage() {
                                 {b.type === "billsSubmitted"
                                   ? "Bills Submitted"
                                   : b.type === "billsPendingSubmission"
-                                  ? "Bills Pending Submission"
-                                  : "Bills Not Yet Invoiced"}
+                                    ? "Bills Pending Submission"
+                                    : "Bills Not Yet Invoiced"}
                               </td>
                               <td className="amount-cell text-center">{b.amount}</td>
                               <td className="text-center">
@@ -494,7 +507,7 @@ export default function CreateTravelInvoicePage() {
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Travel Invoice"}</span>
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/travel-invoices"; }}>
+            <button className="btn-ghost" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

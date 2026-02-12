@@ -40,12 +40,8 @@ export function ProfileMenu() {
     } catch {
       // ignore
     }
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("token");
-      window.location.href = "/login";
-    } else {
-      router.push("/login");
-    }
+    localStorage.removeItem("token");
+    router.push("/login");
   }
 
   function goProfile() {

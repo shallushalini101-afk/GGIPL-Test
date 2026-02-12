@@ -7,6 +7,7 @@ import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
 import { Plus, Receipt, Trash2, Eye, Download, Send, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
@@ -19,6 +20,7 @@ const statusBadge = (status: string) => {
 };
 
 export default function DebitNotesPage() {
+  const router = useRouter();
   const [notes, setNotes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -34,6 +36,14 @@ export default function DebitNotesPage() {
   useEffect(() => {
     load();
   }, []);
+
+  function openDetails(id: string) {
+    router.push(`/debit-notes/${id}`);
+  }
+
+  function openPreview(id: string) {
+    router.push(`/debit-notes/${id}/preview`);
+  }
 
   function openPdf(id: string) {
     const token = getToken();
@@ -56,7 +66,7 @@ export default function DebitNotesPage() {
       toast.push("Debit note deleted.", "success");
       await load();
     } catch (err: any) {
-      toast.push(err.message || "Failed to delete debit note.", "error");
+      // toast handled by apiFetch
     }
   }
 
@@ -71,7 +81,7 @@ export default function DebitNotesPage() {
       toast.push("IRN generated.", "success");
       await load();
     } catch (err: any) {
-      toast.push(err.message || "Failed to generate IRN.", "error");
+      // toast handled by apiFetch
     }
   }
 
@@ -96,20 +106,22 @@ export default function DebitNotesPage() {
             </h2>
             <div className="flex items-center gap-3">
               <SearchInput className="max-w-sm" placeholder="Search debit notes..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => (window.location.href = "/debit-notes/create")}>
+              <button className="btn-icon" onClick={() => { router.push("/debit-notes/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create</span>
               </button>
               {loading && <LoadingSpinner />}
             </div>
           </div>
-          <div className="mb-4 text-sm text-textMuted">
+          <div className="mb-4 text-sm text-textMuted font-medium">
             Total Available Debit: {formatCurrency(notes.reduce((sum, note) => sum + Number(note.total || 0), 0))}
           </div>
           <DataTable
             columns={[
               {
-                key: "debitNote",
+                key: "debitNoteNumber",
+                label: "Debit Note",
+                sortable: true,
                 header: (
                   <span className="inline-flex items-center gap-2">
                     <Receipt className="h-4 w-4" />
@@ -119,50 +131,61 @@ export default function DebitNotesPage() {
                 render: (note) => (
                   <div className="space-y-1">
                     <button
-                      className="cell-title text-primary underline text-left"
+                      className="cell-title text-primary underline text-left font-bold"
                       type="button"
-                      onClick={() => (window.location.href = `/debit-notes/${note.id}`)}
+                      onClick={() => (router.push(`/debit-notes/${note.id}`))}
                     >
                       {highlight(note.debitNoteNumber, search)}
                     </button>
-                    <div className="cell-subtle">
+                    <div className="cell-subtle text-xs">
                       {note.referenceInvoice?.purchaseOrder?.id ? (
                         <button
                           className="text-primary underline"
                           type="button"
-                          onClick={() => { window.location.href = `/purchase-orders/${note.referenceInvoice.purchaseOrder.id}`; }}
+                          onClick={() => { router.push(`/purchase-orders/${note.referenceInvoice.purchaseOrder.id}`); }}
                         >
                           {highlight(formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"), search)}
                         </button>
                       ) : (
                         highlight(formatPoNumber(note.referenceInvoice?.purchaseOrder?.poNumber || note.poNumber || "-"), search)
-                      )} (
+                      )}
+                      {" ("}
                       {note.referenceInvoice?.id ? (
                         <button
                           className="text-primary underline"
                           type="button"
-                          onClick={() => { window.location.href = `/invoices/${note.referenceInvoice.id}`; }}
+                          onClick={() => { router.push(`/invoices/${note.referenceInvoice.id}`); }}
                         >
                           {highlight(formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"), search)}
                         </button>
                       ) : (
                         highlight(formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-"), search)
                       )}
-                      )
+                      {")"}
                     </div>
                   </div>
                 ),
               },
-              { key: "date", header: "Date", render: (note) => note.createdAt?.slice(0, 10) },
+              {
+                key: "createdAt",
+                header: "Date",
+                sortable: true,
+                render: (note) => note.createdAt?.slice(0, 10),
+              },
               {
                 key: "status",
                 header: "Status",
+                sortable: true,
                 render: (note) => <span className={statusBadge(note.status)}>{note.status}</span>,
               },
               {
                 key: "total",
-                header: <span className="amount-cell block w-full">Total</span>,
-                render: (note) => formatCurrency(note.total || 0),
+                header: <span className="amount-cell block w-full text-right">Total</span>,
+                sortable: true,
+                sortBy: (note) => Number(note.total || 0),
+                render: (note) => (
+                  <div className="text-right font-medium">{formatCurrency(note.total || 0)}</div>
+                ),
                 className: "amount-cell",
               },
               {
@@ -173,22 +196,15 @@ export default function DebitNotesPage() {
                     <IconButton
                       icon={<Pencil className="h-4 w-4" />}
                       tooltip="Edit"
-                      onClick={() => (window.location.href = `/debit-notes/${note.id}`)}
+                      onClick={() => (router.push(`/debit-notes/${note.id}`))}
                       ariaLabel="Edit"
                     />
                     <IconButton
                       icon={<Eye className="h-4 w-4" />}
                       tooltip="Preview PDF"
-                      onClick={() => (window.location.href = `/debit-notes/${note.id}/preview`)}
+                      onClick={() => (router.push(`/debit-notes/${note.id}/preview`))}
                       ariaLabel="Preview PDF"
                       className="icon-button-eye"
-                    />
-                    <IconButton
-                      icon={<Send className="h-4 w-4" />}
-                      tooltip={note.status === "DRAFT" && !note.irn ? "Generate IRN" : "Only draft notes can be issued"}
-                      onClick={() => onIssue(note)}
-                      disabled={note.status !== "DRAFT" || note.irn}
-                      ariaLabel="Generate IRN"
                     />
                     <IconButton
                       icon={<Download className="h-4 w-4" />}

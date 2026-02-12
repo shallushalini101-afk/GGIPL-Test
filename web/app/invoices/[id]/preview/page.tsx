@@ -53,7 +53,7 @@ export default function InvoicePreviewPage() {
     try {
       await apiFetch(`/invoices/${id}`, { method: "DELETE" });
       toast.push("Invoice deleted.", "success");
-      window.location.href = "/invoices";
+      router.push("/invoices");
     } catch (err: any) {
       toast.push(err.message || "Failed to delete invoice.", "error");
     }

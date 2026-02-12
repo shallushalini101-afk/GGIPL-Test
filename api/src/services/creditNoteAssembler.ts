@@ -50,19 +50,19 @@ export type CreditNotePrintDTO = {
     invoicePhone: string[];
     invoiceEmail: string;
     taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
-    logoUrl?: string | null;
+    logoUrl: string | null;
   };
   account: {
     companyName: string;
-    address?: string | null;
-    city?: string | null;
-    state?: string | null;
-    stateCode?: string | null;
-    pincode?: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    stateCode: string | null;
+    pincode: string | null;
     gstNumber: string;
     pan: string;
-    email?: string | null;
-    phoneNumber?: string[] | null;
+    email: string | null;
+    phoneNumber: string[] | null;
   };
   irn?: {
     irnNumber: string;

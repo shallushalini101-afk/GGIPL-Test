@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { DataTable } from "../../../components/DataTable";
@@ -32,7 +33,8 @@ function getServiceIcon(service: Service) {
 }
 
 export default function ServicesPage() {
-  const [services, setServices] = useState<Service[]>([]);
+  const router = useRouter();
+  const [services, setServices] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const toast = useToast();
 
@@ -71,7 +73,7 @@ export default function ServicesPage() {
           <h2 className="section-title">Service List</h2>
           <div className="flex items-center gap-3">
             <SearchInput className="max-w-sm" placeholder="Search services..." value={search} onChange={setSearch} />
-            <button className="btn-icon" onClick={() => { window.location.href = "/dashboard/services/create"; }}>
+            <button className="btn-icon" onClick={() => { router.push("/dashboard/services/create"); }}>
               <Plus className="h-5 w-5" />
               <span>Create Service</span>
             </button>
@@ -104,7 +106,7 @@ export default function ServicesPage() {
                   <IconButton
                     icon={<Edit2 className="h-4 w-4" />}
                     tooltip="Edit Service"
-                    onClick={() => { window.location.href = `/dashboard/services/${s.id}/edit`; }}
+                    onClick={() => { router.push(`/dashboard/services/${s.id}/edit`); }}
                     ariaLabel="Edit Service"
                   />
                   <IconButton

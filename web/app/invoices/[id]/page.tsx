@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
@@ -22,6 +22,7 @@ const createEmptyItem = () => ({ description: "", quantity: 1, rate: 0, hsnSac: 
 
 export default function InvoiceDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
@@ -166,7 +167,7 @@ export default function InvoiceDetailPage() {
   }
 
   function openPreview() {
-    window.location.href = `/invoices/${id}/preview`;
+    router.push(`/invoices/${id}/preview`);
   }
 
   async function onCancel() {
@@ -194,7 +195,7 @@ export default function InvoiceDetailPage() {
     try {
       await apiFetch(`/invoices/${id}`, { method: "DELETE" });
       toast.push("Invoice deleted.", "success");
-      window.location.href = "/invoices";
+      router.push("/invoices");
     } catch (err: any) {
       toast.push(err.message || "Failed to delete invoice.", "error");
     }

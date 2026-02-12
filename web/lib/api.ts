@@ -5,21 +5,18 @@ export function getToken() {
   return localStorage.getItem("token");
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+export function showToast(message: string, type: "success" | "error") {
+  if (typeof window !== "undefined" && (window as any).pushToast) {
+    (window as any).pushToast(message, type);
+  }
+}
+
+export async function apiFetch<T>(path: string, options: RequestInit & { silent?: boolean } = {}): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers || {});
   headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  if (typeof window !== "undefined" && (path.includes("/auth/login") || path.includes("/auth/register"))) {
-    // Debug log for auth calls
-    // eslint-disable-next-line no-console
-    console.log("[apiFetch] auth request", {
-      url: `${API_BASE_URL}${path}`,
-      method: options.method || "GET",
-      hasToken: Boolean(token),
-    });
-  }
 
   let res: Response;
   try {
@@ -28,27 +25,23 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       headers,
     });
   } catch (err) {
-    throw new Error("API unreachable. Ensure the backend is running and API_BASE_URL is correct.");
+    const msg = "API unreachable. Ensure the backend is running.";
+    if (!options.silent) showToast(msg, "error");
+    throw new Error(msg);
   }
 
-  if (typeof window !== "undefined" && (path.includes("/auth/login") || path.includes("/auth/register"))) {
-    // eslint-disable-next-line no-console
-    console.log("[apiFetch] auth response", {
-      url: `${API_BASE_URL}${path}`,
-      status: res.status,
-      ok: res.ok,
-    });
-  }
   if (res.status === 401 && typeof window !== "undefined") {
     localStorage.removeItem("token");
     window.location.href = "/login";
     throw new Error("Unauthorized");
   }
   if (!res.ok) {
-    const msg = await res.json().catch(() => ({}));
-    const err: any = new Error(msg.message || "Request failed");
+    const raw = await res.json().catch(() => ({}));
+    const message = raw.message || (res.status === 401 ? "Invalid email or password" : "Request failed");
+    if (!options.silent) showToast(message, "error");
+    const err: any = new Error(message);
     err.status = res.status;
-    err.errors = msg.errors;
+    err.errors = raw.errors;
     throw err;
   }
   return res.json();

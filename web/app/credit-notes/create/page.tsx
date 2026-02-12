@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
@@ -8,6 +9,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { formatCurrency } from "../../../lib/formatCurrency";
 
 export default function CreateCreditNotePage() {
+  const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
@@ -104,7 +106,7 @@ export default function CreateCreditNotePage() {
       const { poId, ...payload } = form || {};
       await apiFetch("/credit-notes", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Credit note created.", "success");
-      window.location.href = "/credit-notes";
+      router.push("/credit-notes");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -160,12 +162,12 @@ export default function CreateCreditNotePage() {
             {fieldErrors.creditNoteDate && <div className="form-error mt-1">{fieldErrors.creditNoteDate}</div>}
           </div>
           <div>
-            <label className="text-sm text-textMuted">PO Number</label>
+            <label className="text-sm text-textMuted">PO Number (optional)</label>
             <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
             {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
           </div>
           <div>
-            <label className="text-sm text-textMuted">PO Date</label>
+            <label className="text-sm text-textMuted">PO Date (optional)</label>
             <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
             {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
           </div>
@@ -207,7 +209,7 @@ export default function CreateCreditNotePage() {
             {saving ? <div className="spinner" /> : null}
             <span>{saving ? "Creating..." : "Create Credit Note"}</span>
           </button>
-          <button className="btn-ghost" type="button" onClick={() => (window.location.href = "/credit-notes")}>Cancel</button>
+          <button className="btn-ghost" type="button" onClick={() => (router.back())}>Cancel</button>
         </div>
       </div>
     </AppShell>

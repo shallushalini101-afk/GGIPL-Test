@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../../components/AppShell";
 import { apiFetch } from "../../../../../lib/api";
 import { extractFieldErrors } from "../../../../../lib/validationErrors";
 import { useToast } from "../../../../../components/ToastProvider";
 
 export default function EditServicePage() {
+  const router = useRouter();
   const params = useParams();
   const id = params?.id as string;
   const [form, setForm] = useState<any>({ isActive: true });
@@ -60,7 +61,7 @@ export default function EditServicePage() {
         body: JSON.stringify(form),
       });
       toast.push("Service updated.", "success");
-      window.location.href = "/dashboard/services";
+      router.push("/dashboard/services");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -124,7 +125,7 @@ export default function EditServicePage() {
             <button className="btn-save" onClick={onSave} disabled={saving}>
               {saving ? "Saving..." : "Update Service"}
             </button>
-            <button className="btn-black" type="button" onClick={() => { window.location.href = "/dashboard/services"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

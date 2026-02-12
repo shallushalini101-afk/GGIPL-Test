@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { formatCurrency } from "../../../lib/formatCurrency";
@@ -23,6 +23,7 @@ const getServiceIcon = (service?: any, fallbackText?: string) => {
 
 export default function PurchaseOrderDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const poId = params?.poId as string;
   const [po, setPo] = useState<any>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -150,13 +151,12 @@ export default function PurchaseOrderDetailPage() {
                   </span>
                 )}
                 <span
-                  className={`badge ${
-                    po.projectStatus === "CANCELLED"
-                      ? "badge-danger"
-                      : po.projectStatus === "COMPLETED"
+                  className={`badge ${po.projectStatus === "CANCELLED"
+                    ? "badge-danger"
+                    : po.projectStatus === "COMPLETED"
                       ? "badge-muted"
                       : "badge-success"
-                  }`}
+                    }`}
                 >
                   {po.projectStatus || "ACTIVE"}
                 </span>
@@ -198,20 +198,20 @@ export default function PurchaseOrderDetailPage() {
                 <IconButton
                   icon={<Edit2 className="h-4 w-4" />}
                   tooltip={po.supersededByPoId ? "Superseded POs cannot be edited" : "Edit PO"}
-                  onClick={() => { window.location.href = `/purchase-orders/${po.id}/edit`; }}
+                  onClick={() => { router.push(`/purchase-orders/${po.id}/edit`); }}
                   disabled={Boolean(po.supersededByPoId)}
                   ariaLabel="Edit PO"
                 />
                 <IconButton
                   icon={<Clock className="h-4 w-4" />}
                   tooltip="History"
-                  onClick={() => { window.location.href = `/purchase-orders/${po.id}/history`; }}
+                  onClick={() => { router.push(`/purchase-orders/${po.id}/history`); }}
                   ariaLabel="History"
                 />
                 <IconButton
                   icon={<CircleDollarSign className="h-4 w-4" />}
                   tooltip="Financials"
-                  onClick={() => { window.location.href = `/purchase-orders/${po.id}/financials`; }}
+                  onClick={() => { router.push(`/purchase-orders/${po.id}/financials`); }}
                   ariaLabel="Financials"
                 />
                 <IconButton
@@ -230,7 +230,7 @@ export default function PurchaseOrderDetailPage() {
                       toast.push("This PO is superseded. Amend the latest PO.", "error");
                       return;
                     }
-                    window.location.href = `/purchase-orders/${po.id}/edit?amend=1`;
+                    router.push(`/purchase-orders/${po.id}/edit?amend=1`);
                   }}
                   ariaLabel="Create Amendment"
                 />
@@ -241,8 +241,8 @@ export default function PurchaseOrderDetailPage() {
                       canCreateAdvance(po)
                         ? "Create Travel Advance"
                         : po.projectStatus === "CANCELLED"
-                        ? "Project is cancelled"
-                        : "Cannot raise advance on superseded PO"
+                          ? "Project is cancelled"
+                          : "Cannot raise advance on superseded PO"
                     }
                     onClick={() => {
                       if (!canCreateAdvance(po)) return;
@@ -368,11 +368,10 @@ export default function PurchaseOrderDetailPage() {
             ].map((tab) => (
               <button
                 key={tab.id}
-                className={`px-4 py-2 text-sm rounded-md border ${
-                  activeTab === tab.id
-                    ? "bg-red-50 text-primary border-primary"
-                    : "bg-white text-textMuted border-border hover:text-primary hover:border-primary/40"
-                }`}
+                className={`px-4 py-2 text-sm rounded-md border ${activeTab === tab.id
+                  ? "bg-red-50 text-primary border-primary"
+                  : "bg-white text-textMuted border-border hover:text-primary hover:border-primary/40"
+                  }`}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
               >
@@ -399,7 +398,7 @@ export default function PurchaseOrderDetailPage() {
                             <button
                               className="text-sm font-medium text-primary underline text-left"
                               type="button"
-                              onClick={() => { window.location.href = `/employees/${pe.employeeId}`; }}
+                              onClick={() => { router.push(`/employees/${pe.employeeId}`); }}
                             >
                               {pe.employee?.name || "Employee"}
                             </button>
@@ -537,7 +536,7 @@ export default function PurchaseOrderDetailPage() {
                             <button
                               className="text-primary underline"
                               type="button"
-                              onClick={() => { window.location.href = `/invoices/${inv.id}`; }}
+                              onClick={() => { router.push(`/invoices/${inv.id}`); }}
                             >
                               {inv.invoiceNumber}
                             </button>
@@ -585,7 +584,7 @@ export default function PurchaseOrderDetailPage() {
                                   <button
                                     className="text-primary underline"
                                     type="button"
-                                    onClick={() => { window.location.href = `/travel-invoices/${ti.id}`; }}
+                                    onClick={() => { router.push(`/travel-invoices/${ti.id}`); }}
                                   >
                                     {ti.trNumber}
                                   </button>
@@ -595,7 +594,7 @@ export default function PurchaseOrderDetailPage() {
                                     <button
                                       className="text-primary underline text-left"
                                       type="button"
-                                      onClick={() => { window.location.href = `/employees/${ti.employeeId}`; }}
+                                      onClick={() => { router.push(`/employees/${ti.employeeId}`); }}
                                     >
                                       {ti.employee?.name || "-"}
                                     </button>
@@ -642,21 +641,21 @@ export default function PurchaseOrderDetailPage() {
                                       <button
                                         className="text-primary underline text-left"
                                         type="button"
-                                        onClick={() => { window.location.href = `/employees/${adv.employeeId}`; }}
+                                        onClick={() => { router.push(`/employees/${adv.employeeId}`); }}
                                       >
                                         {adv.employee?.name || "-"}
                                       </button>
                                     ) : (
                                       adv.employee?.name || "-"
-                                  )}
-                                </td>
-                                <td className="amount-cell">{formatCurrency(adv.amount || 0)}</td>
-                                <td className="amount-cell">{formatCurrency(adv.usedAmount || 0)}</td>
-                                <td className="amount-cell">{formatCurrency(remaining)}</td>
-                                <td>{adv.status || "-"}</td>
-                              </tr>
-                            );
-                          })}
+                                    )}
+                                  </td>
+                                  <td className="amount-cell">{formatCurrency(adv.amount || 0)}</td>
+                                  <td className="amount-cell">{formatCurrency(adv.usedAmount || 0)}</td>
+                                  <td className="amount-cell">{formatCurrency(remaining)}</td>
+                                  <td>{adv.status || "-"}</td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

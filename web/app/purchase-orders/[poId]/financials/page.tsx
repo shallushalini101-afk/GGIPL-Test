@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
@@ -20,6 +20,7 @@ function hasTravelService(po: any) {
 
 export default function PurchaseOrderFinancialsPage() {
   const params = useParams();
+  const router = useRouter();
   const poId = params?.poId as string;
   const [po, setPo] = useState<any>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -127,7 +128,7 @@ export default function PurchaseOrderFinancialsPage() {
               <button
                 className="btn-black"
                 type="button"
-                onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+                onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
               >
                 <ArrowLeft className="h-4 w-4 text-white" />
                 Back to PO
@@ -179,7 +180,7 @@ export default function PurchaseOrderFinancialsPage() {
                     invoices.map((inv) => (
                       <tr key={inv.id}>
                         <td>
-                          <button className="text-primary underline" type="button" onClick={() => { window.location.href = `/invoices/${inv.id}`; }}>
+                          <button className="text-primary underline" type="button" onClick={() => { router.push(`/invoices/${inv.id}`); }}>
                             {inv.invoiceNumber}
                           </button>
                         </td>
@@ -190,7 +191,7 @@ export default function PurchaseOrderFinancialsPage() {
                             <IconButton
                               icon={<Eye className="h-4 w-4" />}
                               tooltip="View Invoice"
-                              onClick={() => { window.location.href = `/invoices/${inv.id}/preview`; }}
+                              onClick={() => { router.push(`/invoices/${inv.id}/preview`); }}
                               ariaLabel="View Invoice"
                               className="icon-button-eye"
                             />
@@ -277,33 +278,33 @@ export default function PurchaseOrderFinancialsPage() {
                       travelInvoices.map((inv) => (
                         <tr key={inv.id}>
                           <td>
-                            <button className="text-primary underline" type="button" onClick={() => { window.location.href = `/travel-invoices/${inv.id}`; }}>
+                            <button className="text-primary underline" type="button" onClick={() => { router.push(`/travel-invoices/${inv.id}`); }}>
                               {inv.trNumber}
                             </button>
                           </td>
-                        <td>{inv.invoiceDate?.slice(0, 10) || "-"}</td>
-                        <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
-                        <td>
-                          <div className="table-actions">
-                            <IconButton
-                              icon={<Eye className="h-4 w-4" />}
-                              tooltip="View Travel Invoice"
-                              onClick={() => { window.location.href = `/travel-invoices/${inv.id}/preview`; }}
-                              ariaLabel="View Travel Invoice"
-                              className="icon-button-eye"
-                            />
-                            <IconButton
-                              icon={<Download className="h-4 w-4" />}
-                              tooltip="Download PDF"
-                              onClick={() => openPdf(`/travel-invoices/${inv.id}/pdf`)}
-                              ariaLabel="Download PDF"
-                              className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                          <td>{inv.invoiceDate?.slice(0, 10) || "-"}</td>
+                          <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
+                          <td>
+                            <div className="table-actions">
+                              <IconButton
+                                icon={<Eye className="h-4 w-4" />}
+                                tooltip="View Travel Invoice"
+                                onClick={() => { router.push(`/travel-invoices/${inv.id}/preview`); }}
+                                ariaLabel="View Travel Invoice"
+                                className="icon-button-eye"
+                              />
+                              <IconButton
+                                icon={<Download className="h-4 w-4" />}
+                                tooltip="Download PDF"
+                                onClick={() => openPdf(`/travel-invoices/${inv.id}/pdf`)}
+                                ariaLabel="Download PDF"
+                                className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

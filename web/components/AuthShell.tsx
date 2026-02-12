@@ -1,20 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AppIcon } from "./AppIcon";
 
 type AuthShellProps = {
   title: string;
   children: ReactNode;
 };
 
-// import logo from "../src/assets/logo.png";
-
 export function AuthShell({ title, children }: AuthShellProps) {
   return (
     <div className="min-h-screen bg-auth flex flex-col">
       <header className="auth-header">
-        <div className="auth-brand flex items-center gap-3">
-          <img src="/gg-icon.png" alt="GG Instruments Pvt Ltd" className="h-8 w-8" />
-        </div>
+        <AppIcon className="auth-brand flex items-center gap-3" imgClassName="h-10 w-auto" />
         <nav className="auth-nav">
           <Link className="auth-link" href="/">
             Login

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { DataTable } from "../../../components/DataTable";
@@ -26,6 +27,7 @@ type Row = {
 };
 
 export default function TravelDashboardPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
@@ -140,7 +142,7 @@ export default function TravelDashboardPage() {
                   <button
                     className="text-primary underline text-left"
                     type="button"
-                    onClick={() => { window.location.href = `/employees/${r.employeeId}`; }}
+                    onClick={() => { router.push(`/employees/${r.employeeId}`); }}
                   >
                     {highlight(r.employeeName || "-", search)}
                   </button>

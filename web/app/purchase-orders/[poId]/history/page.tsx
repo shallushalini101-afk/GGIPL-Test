@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
@@ -10,6 +10,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Clock } from "lucide-react";
 
 export default function PurchaseOrderHistoryPage() {
   const params = useParams();
+  const router = useRouter();
   const poId = params?.poId as string;
   const [po, setPo] = useState<any>(null);
   const [amendments, setAmendments] = useState<any[]>([]);
@@ -67,7 +68,7 @@ export default function PurchaseOrderHistoryPage() {
           <button
             className="btn-black"
             type="button"
-            onClick={() => { window.location.href = `/purchase-orders/${po.id}`; }}
+            onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
           >
             <ArrowLeft className="h-4 w-4 text-white" />
             Back to PO
@@ -136,10 +137,10 @@ export default function PurchaseOrderHistoryPage() {
                                         item.billingType === "MONTHLY_FEE"
                                           ? "badge badge-monthly"
                                           : item.billingType === "ONE_TIME"
-                                          ? "badge badge-one-time"
-                                          : item.billingType === "REIMBURSEMENT_LIMIT"
-                                          ? "badge badge-limit"
-                                          : "badge badge-muted"
+                                            ? "badge badge-one-time"
+                                            : item.billingType === "REIMBURSEMENT_LIMIT"
+                                              ? "badge badge-limit"
+                                              : "badge badge-muted"
                                       }>
                                         {item.billingType || "-"}
                                       </span>

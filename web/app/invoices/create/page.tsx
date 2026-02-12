@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
@@ -35,6 +35,8 @@ function CreateInvoicePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [poItems, setPoItems] = useState<any[]>([]);
+  const params = useParams();
+  const router = useRouter();
   const toast = useToast();
   const searchParams = useSearchParams();
   const initPoRef = useRef(false);
@@ -59,13 +61,13 @@ function CreateInvoicePage() {
     const mapped = (poData || [])
       .filter((po) => hasNonTravelItems(po))
       .map((po) => {
-      const invoicedAmount = (po.invoices || [])
-        .filter((inv: any) => inv.irnStatus !== "CANCELLED")
-        .reduce((sum: number, inv: any) => sum + Number(inv.subtotal || 0), 0);
-      const poAmount = Number(po.totalAmount || 0);
-      const remainingAmount = Math.max(0, poAmount - invoicedAmount);
-      return { ...po, remainingAmount };
-    });
+        const invoicedAmount = (po.invoices || [])
+          .filter((inv: any) => inv.irnStatus !== "CANCELLED")
+          .reduce((sum: number, inv: any) => sum + Number(inv.subtotal || 0), 0);
+        const poAmount = Number(po.totalAmount || 0);
+        const remainingAmount = Math.max(0, poAmount - invoicedAmount);
+        return { ...po, remainingAmount };
+      });
     setPos(mapped);
     const emp = await apiFetch<any[]>("/employees");
     setEmployees(emp);
@@ -298,7 +300,7 @@ function CreateInvoicePage() {
 
       await apiFetch("/invoices", { method: "POST", body: JSON.stringify({ ...form, invoiceNumber, creditNoteApplications: applications }) });
       toast.push("Invoice created successfully.", "success");
-      window.location.href = "/invoices";
+      router.push("/invoices");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -641,7 +643,7 @@ function CreateInvoicePage() {
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Invoice"}</span>
             </button>
-            <button className="btn-black" type="button" onClick={() => { window.location.href = "/invoices"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

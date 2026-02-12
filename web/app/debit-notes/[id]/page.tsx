@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
@@ -18,6 +18,7 @@ const statusBadge = (status: string) => {
 
 export default function DebitNoteDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [note, setNote] = useState<any>(null);
   const [form, setForm] = useState<any>({ taxableAmount: 0 });
@@ -38,7 +39,7 @@ export default function DebitNoteDetailPage() {
       }
     } catch (err: any) {
       toast.push(err.message || "This debit note is cancelled and cannot be opened or deleted", "error");
-      window.location.href = "/debit-notes";
+      router.push("/debit-notes");
     } finally {
       setLoading(false);
     }
@@ -126,7 +127,7 @@ export default function DebitNoteDetailPage() {
       toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
       return;
     }
-    window.location.href = `/debit-notes/${id}/preview`;
+    router.push(`/debit-notes/${id}/preview`);
   }
 
   function formatPoNumber(value: string | null | undefined) {
@@ -153,7 +154,7 @@ export default function DebitNoteDetailPage() {
       setSaving(true);
       await apiFetch(`/debit-notes/${id}`, { method: "DELETE" });
       toast.push("Debit note deleted.", "success");
-      window.location.href = "/debit-notes";
+      router.push("/debit-notes");
     } catch (err: any) {
       toast.push(err.message || "Failed to delete debit note.", "error");
     } finally {
@@ -185,7 +186,7 @@ export default function DebitNoteDetailPage() {
                   <button
                     className="text-primary underline"
                     type="button"
-                    onClick={() => { window.location.href = `/invoices/${note.referenceInvoice.id}`; }}
+                    onClick={() => { router.push(`/invoices/${note.referenceInvoice.id}`); }}
                   >
                     {formatInvNumber(note.referenceInvoice?.invoiceNumber || note.referenceInvoiceNumber || "-")}
                   </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
@@ -8,6 +9,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { Plus, AlertTriangle } from "lucide-react";
 
 export default function CreateDebitNotePage() {
+  const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
   const [form, setForm] = useState<any>({ taxableAmount: 0 });
@@ -78,10 +80,10 @@ export default function CreateDebitNotePage() {
   const taxable = Number(form.taxableAmount || 0);
   const derived = slab
     ? {
-        cgst: Number(((taxable * slab.cgstRate) / 100).toFixed(2)),
-        sgst: Number(((taxable * slab.sgstRate) / 100).toFixed(2)),
-        igst: Number(((taxable * slab.igstRate) / 100).toFixed(2)),
-      }
+      cgst: Number(((taxable * slab.cgstRate) / 100).toFixed(2)),
+      sgst: Number(((taxable * slab.sgstRate) / 100).toFixed(2)),
+      igst: Number(((taxable * slab.igstRate) / 100).toFixed(2)),
+    }
     : { cgst: 0, sgst: 0, igst: 0 };
 
   async function onCreate() {
@@ -92,7 +94,7 @@ export default function CreateDebitNotePage() {
       const { poId, ...payload } = form || {};
       await apiFetch("/debit-notes", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Debit note created.", "success");
-      window.location.href = "/debit-notes";
+      router.push("/debit-notes");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -177,9 +179,6 @@ export default function CreateDebitNotePage() {
             <button className="btn-icon" onClick={onCreate} disabled={saving || slabInvalid}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Debit Note"}</span>
-            </button>
-            <button className="btn-ghost" type="button" onClick={() => (window.location.href = "/debit-notes")}>
-              Cancel
             </button>
           </div>
         </div>

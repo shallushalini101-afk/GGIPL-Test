@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { extractFieldErrors } from "../../../../lib/validationErrors";
 import { useToast } from "../../../../components/ToastProvider";
+import { Plus } from "lucide-react";
 
 export default function CreateServicePage() {
+  const router = useRouter();
   const [form, setForm] = useState<any>({ isActive: true });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -36,7 +39,7 @@ export default function CreateServicePage() {
         body: JSON.stringify(form),
       });
       toast.push("Service created.", "success");
-      window.location.href = "/dashboard/services";
+      router.push("/dashboard/services");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -89,10 +92,11 @@ export default function CreateServicePage() {
             </div>
           </div>
           <div className="mt-4 flex gap-3">
-            <button className="btn-save" onClick={onSave} disabled={saving}>
-              {saving ? "Saving..." : "Create Service"}
+            <button className="btn-icon" onClick={onSave} disabled={saving}>
+              {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
+              <span>{saving ? "Saving..." : "Create Service"}</span>
             </button>
-            <button className="btn-black" type="button" onClick={() => { window.location.href = "/dashboard/services"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

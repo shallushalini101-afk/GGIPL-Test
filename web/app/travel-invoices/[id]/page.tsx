@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
@@ -19,6 +19,7 @@ const statusBadge = (status: string) => {
 export default function TravelInvoiceDetailPage() {
   const params = useParams();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
@@ -88,7 +89,7 @@ export default function TravelInvoiceDetailPage() {
   }
 
   function openPreview() {
-    window.location.href = `/travel-invoices/${id}/preview`;
+    router.push(`/travel-invoices/${id}/preview`);
   }
 
 

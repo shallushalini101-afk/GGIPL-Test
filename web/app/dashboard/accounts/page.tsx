@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { DataTable } from "../../../components/DataTable";
@@ -31,7 +32,8 @@ type Account = {
 };
 
 export default function AccountsPage() {
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const router = useRouter();
+  const [accounts, setAccounts] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const toast = useToast();
 
@@ -73,7 +75,7 @@ export default function AccountsPage() {
           </h2>
           <div className="flex items-center gap-3">
             <SearchInput className="max-w-sm" placeholder="Search accounts..." value={search} onChange={setSearch} />
-            <button className="btn-icon" onClick={() => { window.location.href = "/dashboard/accounts/create"; }}>
+            <button className="btn-icon" onClick={() => { router.push("/dashboard/accounts/create"); }}>
               <Plus className="h-5 w-5" />
               <span>Create Account</span>
             </button>
@@ -93,7 +95,7 @@ export default function AccountsPage() {
                   <IconButton
                     icon={<Edit2 className="h-4 w-4" />}
                     tooltip="Edit Account"
-                    onClick={() => { window.location.href = `/dashboard/accounts/${a.id}/edit`; }}
+                    onClick={() => { router.push(`/dashboard/accounts/${a.id}/edit`); }}
                     ariaLabel="Edit Account"
                   />
                   <IconButton

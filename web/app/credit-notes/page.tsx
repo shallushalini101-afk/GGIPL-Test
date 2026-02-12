@@ -7,6 +7,7 @@ import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
 import { Plus, Receipt, Trash2, Eye, Download, Send, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
@@ -20,10 +21,12 @@ const statusBadge = (status: string) => {
 };
 
 export default function CreditNotesPage() {
+  const router = useRouter();
   const [notes, setNotes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const toast = useToast();
+
   async function load() {
     setLoading(true);
     const data = await apiFetch<any[]>("/credit-notes");
@@ -42,11 +45,11 @@ export default function CreditNotesPage() {
   }
 
   function openDetails(id: string) {
-    window.location.href = `/credit-notes/${id}`;
+    router.push(`/credit-notes/${id}`);
   }
 
   function openPreview(id: string) {
-    window.location.href = `/credit-notes/${id}/preview`;
+    router.push(`/credit-notes/${id}/preview`);
   }
 
   function formatPoNumber(value: string | null | undefined) {
@@ -70,7 +73,7 @@ export default function CreditNotesPage() {
       toast.push("Credit note deleted.", "success");
       await load();
     } catch (err: any) {
-      toast.push(err.message || "Failed to delete credit note.", "error");
+      // toast handled by apiFetch
     }
   }
 
@@ -85,7 +88,7 @@ export default function CreditNotesPage() {
       toast.push("IRN generated.", "success");
       await load();
     } catch (err: any) {
-      toast.push(err.message || "Failed to generate IRN.", "error");
+      // toast handled by apiFetch
     }
   }
 
@@ -100,14 +103,14 @@ export default function CreditNotesPage() {
             </h2>
             <div className="flex items-center gap-3">
               <SearchInput className="max-w-sm" placeholder="Search credit notes..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => (window.location.href = "/credit-notes/create")}>
+              <button className="btn-icon" onClick={() => { router.push("/credit-notes/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create</span>
               </button>
               {loading && <LoadingSpinner />}
             </div>
           </div>
-          <div className="mb-4 text-sm text-textMuted">
+          <div className="mb-4 text-sm text-textMuted font-medium">
             Total Available Credit:{" "}
             {formatCurrency(
               notes.reduce((sum, note) => {
@@ -123,7 +126,9 @@ export default function CreditNotesPage() {
           <DataTable
             columns={[
               {
-                key: "creditNote",
+                key: "creditNoteNumber",
+                label: "Credit Note",
+                sortable: true,
                 header: (
                   <span className="inline-flex items-center gap-2">
                     <Receipt className="h-4 w-4" />
@@ -133,50 +138,61 @@ export default function CreditNotesPage() {
                 render: (note) => (
                   <div className="space-y-1">
                     <button
-                      className="cell-title text-primary underline text-left"
+                      className="cell-title text-primary underline text-left font-bold"
                       type="button"
                       onClick={() => openDetails(note.id)}
                     >
                       {highlight(note.creditNoteNumber, search)}
                     </button>
-                    <div className="cell-subtle">
+                    <div className="cell-subtle text-xs">
                       {note.invoice?.purchaseOrder?.id ? (
                         <button
                           className="text-primary underline"
                           type="button"
-                          onClick={() => { window.location.href = `/purchase-orders/${note.invoice.purchaseOrder.id}`; }}
+                          onClick={() => { router.push(`/purchase-orders/${note.invoice.purchaseOrder.id}`); }}
                         >
-                          {formatPoNumber(note.poNumber || "-")}
+                          {highlight(formatPoNumber(note.poNumber || "-"), search)}
                         </button>
                       ) : (
-                        formatPoNumber(note.poNumber || "-")
-                      )} (
+                        highlight(formatPoNumber(note.poNumber || "-"), search)
+                      )}
+                      {" ("}
                       {note.invoiceId ? (
                         <button
                           className="text-primary underline"
                           type="button"
-                          onClick={() => { window.location.href = `/invoices/${note.invoiceId}`; }}
+                          onClick={() => { router.push(`/invoices/${note.invoiceId}`); }}
                         >
-                          {formatInvNumber(note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-")}
+                          {highlight(formatInvNumber(note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-"), search)}
                         </button>
                       ) : (
-                        formatInvNumber(note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-")
+                        highlight(formatInvNumber(note.invoiceNumber || note.referenceInvoice?.invoiceNumber || "-"), search)
                       )}
-                      )
+                      {")"}
                     </div>
                   </div>
                 ),
               },
-              { key: "date", header: "Date", render: (note) => note.creditNoteDate?.slice(0, 10) },
+              {
+                key: "creditNoteDate",
+                header: "Date",
+                sortable: true,
+                render: (note) => note.creditNoteDate?.slice(0, 10),
+              },
               {
                 key: "status",
                 header: "Status",
+                sortable: true,
                 render: (note) => <span className={statusBadge(note.status)}>{note.status}</span>,
               },
               {
                 key: "total",
-                header: <span className="amount-cell block w-full">Total</span>,
-                render: (note) => formatCurrency(note.total || 0),
+                header: <span className="amount-cell block w-full text-right">Total</span>,
+                sortable: true,
+                sortBy: (note) => Number(note.total || 0),
+                render: (note) => (
+                  <div className="text-right font-medium">{formatCurrency(note.total || 0)}</div>
+                ),
                 className: "amount-cell",
               },
               {
@@ -190,19 +206,12 @@ export default function CreditNotesPage() {
                       onClick={() => openDetails(note.id)}
                       ariaLabel="Edit"
                     />
-                      <IconButton
-                        icon={<Eye className="h-4 w-4" />}
-                        tooltip="Preview PDF"
-                        onClick={() => openPreview(note.id)}
-                        ariaLabel="Preview PDF"
-                        className="icon-button-eye"
-                      />
                     <IconButton
-                      icon={<Send className="h-4 w-4" />}
-                      tooltip={note.status === "DRAFT" && !note.irnRecord ? "Generate IRN" : "Only draft notes can be issued"}
-                      onClick={() => onIssue(note)}
-                      disabled={note.status !== "DRAFT" || note.irnRecord}
-                      ariaLabel="Generate IRN"
+                      icon={<Eye className="h-4 w-4" />}
+                      tooltip="Preview PDF"
+                      onClick={() => openPreview(note.id)}
+                      ariaLabel="Preview PDF"
+                      className="icon-button-eye"
                     />
                     <IconButton
                       icon={<Download className="h-4 w-4" />}

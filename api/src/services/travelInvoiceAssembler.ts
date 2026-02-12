@@ -40,7 +40,7 @@ export type TravelInvoicePrintDTO = {
     stateCode?: string | null;
     pincode?: string | null;
     gstNumber: string;
-    phoneNumber?: string[] | null;
+    phoneNumber: string[] | null;
   };
   irn?: {
     ackNo: string;
@@ -93,7 +93,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       gstRange: invoiceSettings?.gstRange || "Bengaluru North Range",
       gstDivision: invoiceSettings?.gstDivision || "Bengaluru North Division",
       gstCommissionerate: invoiceSettings?.gstCommissionerate || "Bengaluru North Commissionerate",
-      phone: (company?.phone || ["+91-80-2314 7747"]) as any,
+      phone: (company?.phone || ["+91-80-2314 7747"]) as string[],
       email: company?.email || "ggipl@ggipl.com",
       logoUrl: company?.logoUrl || null,
     },
@@ -105,7 +105,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       stateCode: account?.stateCode || null,
       pincode: account?.pincode || null,
       gstNumber: account?.gstNumber || "29AAACA3834B1Z4",
-      phoneNumber: (account?.phoneNumber || null) as any,
+      phoneNumber: (account?.phoneNumber || []) as string[],
     },
     irn: invoice.irn
       ? {

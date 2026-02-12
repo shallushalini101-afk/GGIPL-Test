@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
@@ -9,6 +10,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { Users } from "lucide-react";
 
 export default function CreateUserPage() {
+  const router = useRouter();
   const [form, setForm] = useState<any>({ role: "ADMIN" });
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -49,7 +51,7 @@ export default function CreateUserPage() {
       };
       await apiFetch("/users", { method: "POST", body: JSON.stringify(payload) });
       toast.push("User created successfully.", "success");
-      window.location.href = "/users";
+      router.push("/users");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -121,7 +123,7 @@ export default function CreateUserPage() {
               {saving ? <div className="spinner" /> : <Users className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Create User"}</span>
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/users"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

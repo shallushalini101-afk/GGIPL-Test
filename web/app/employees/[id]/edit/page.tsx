@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch } from "../../../../lib/api";
 import { extractFieldErrors } from "../../../../lib/validationErrors";
@@ -10,6 +10,7 @@ import { useToast } from "../../../../components/ToastProvider";
 import { Plus } from "lucide-react";
 
 export default function EditEmployeePage() {
+  const router = useRouter();
   const params = useParams();
   const id = params?.id as string;
   const [form, setForm] = useState<any>({});
@@ -68,7 +69,7 @@ export default function EditEmployeePage() {
       setSaving(true);
       await apiFetch(`/employees/${id}`, { method: "PUT", body: JSON.stringify(parsed.data) });
       toast.push("Employee updated successfully.", "success");
-      window.location.href = "/employees";
+      router.push("/employees");
     } catch (err: any) {
       const fe = extractFieldErrors(err);
       if (fe) {
@@ -110,12 +111,12 @@ export default function EditEmployeePage() {
               {fieldErrors.contact && <div className="form-error mt-1">{fieldErrors.contact}</div>}
             </div>
             <div className="col-span-2">
-              <label className="text-sm text-textMuted">Address</label>
+              <label className="text-sm text-textMuted">Address (optional)</label>
               <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
               {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Email</label>
+              <label className="text-sm text-textMuted">Email (optional)</label>
               <input className="input mt-2" placeholder="e.g., arjun@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
@@ -124,17 +125,17 @@ export default function EditEmployeePage() {
           <div className="form-section-title">Bank Details</div>
           <div className="form-grid">
             <div>
-              <label className="text-sm text-textMuted">Bank Name</label>
+              <label className="text-sm text-textMuted">Bank Name (optional)</label>
               <input className="input mt-2" placeholder="e.g., HDFC Bank" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
               {fieldErrors.bankName && <div className="form-error mt-1">{fieldErrors.bankName}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">IFSC Code</label>
+              <label className="text-sm text-textMuted">IFSC Code (optional)</label>
               <input className="input mt-2" placeholder="e.g., HDFC0001234" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
               {fieldErrors.ifscCode && <div className="form-error mt-1">{fieldErrors.ifscCode}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Account Number</label>
+              <label className="text-sm text-textMuted">Account Number (optional)</label>
               <input className="input mt-2" placeholder="e.g., 12345678901" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
               {fieldErrors.accountNumber && <div className="form-error mt-1">{fieldErrors.accountNumber}</div>}
             </div>
@@ -163,7 +164,7 @@ export default function EditEmployeePage() {
               {fieldErrors.pfAccountNumber && <div className="form-error mt-1">{fieldErrors.pfAccountNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">UAN Number</label>
+              <label className="text-sm text-textMuted">UAN Number (optional)</label>
               <input className="input mt-2" placeholder="e.g., 123456789012" value={form.uanNumber || ""} onChange={(e) => setForm({ ...form, uanNumber: e.target.value })} />
               {fieldErrors.uanNumber && <div className="form-error mt-1">{fieldErrors.uanNumber}</div>}
             </div>
@@ -190,7 +191,7 @@ export default function EditEmployeePage() {
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Update Employee"}</span>
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/employees"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>

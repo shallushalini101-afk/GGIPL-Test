@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
@@ -9,6 +10,7 @@ import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 
 export default function CreatePurchaseOrderPage() {
+  const router = useRouter();
   const [employees, setEmployees] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
@@ -101,7 +103,7 @@ export default function CreatePurchaseOrderPage() {
         }),
       });
       toast.push("Purchase order created.", "success");
-      window.location.href = "/purchase-orders";
+      router.push("/purchase-orders");
     } catch (err: any) {
       if (err?.status === 400 && Array.isArray(err.errors)) {
         const next: Record<string, string> = {};
@@ -245,6 +247,17 @@ export default function CreatePurchaseOrderPage() {
                 {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
               </div>
               <div>
+                <label className="text-sm text-textMuted">Reimbursement Limit (optional)</label>
+                <input
+                  className="input mt-2"
+                  type="number"
+                  placeholder="e.g., 50000"
+                  value={form.reimbursementLimit ?? ""}
+                  onChange={(e) => setForm({ ...form, reimbursementLimit: e.target.value })}
+                />
+                {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
+              </div>
+              <div>
                 <label className="text-sm text-textMuted">Start Date</label>
                 <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
                 {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
@@ -381,7 +394,7 @@ export default function CreatePurchaseOrderPage() {
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Create PO"}</span>
             </button>
-            <button className="btn-ghost" type="button" onClick={() => { window.location.href = "/purchase-orders"; }}>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>
