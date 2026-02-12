@@ -67,6 +67,7 @@ export default function DebitNotePreviewPage() {
       setSaving(true);
       const updated = await apiFetch(`/debit-notes/${id}/issue`, { method: "POST" });
       setNote(updated);
+      setPreviewUrl(buildPdfUrl()); // Refresh preview
       toast.push("IRN generated.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to generate IRN.", "error");

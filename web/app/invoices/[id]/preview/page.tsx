@@ -69,6 +69,7 @@ export default function InvoicePreviewPage() {
       setSaving(true);
       const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
       setInvoice(updated);
+      setPreviewUrl(buildPdfUrl()); // Refresh preview
       toast.push("IRN submitted.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to Submit IRN.", "error");
@@ -83,6 +84,7 @@ export default function InvoicePreviewPage() {
       setSaving(true);
       await apiFetch(`/invoices/${id}/cancel`, { method: "POST" });
       await load();
+      setPreviewUrl(buildPdfUrl()); // Refresh preview
       toast.push("IRN cancelled.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
