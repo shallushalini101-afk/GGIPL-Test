@@ -121,24 +121,24 @@ export default function EditPurchaseOrderPage() {
         toast.push("Please select at least one employee.", "error");
         return;
       }
-        const reimbursementLimit =
-          form.reimbursementLimit === "" || form.reimbursementLimit == null
-            ? undefined
-            : Number(form.reimbursementLimit);
+      const reimbursementLimit =
+        form.reimbursementLimit === "" || form.reimbursementLimit == null
+          ? undefined
+          : Number(form.reimbursementLimit);
       const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
       const itemsTotal = (form.items || []).reduce((sum: number, i: any) => sum + Number(i.total || 0), 0);
       const payload = metadataOnly
         ? {
-            poNumber: form.poNumber,
-            projectName: normalizedProjectName,
-            poTitles: form.poTitles,
-            projectStatus: form.projectStatus,
-            poDate: form.poDate,
-            validFrom: form.validFrom,
-            validTo: form.validTo,
-            isActive: form.isActive,
-            ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal, reimbursementLimit }),
-          }
+          poNumber: form.poNumber,
+          projectName: normalizedProjectName,
+          poTitles: form.poTitles,
+          projectStatus: form.projectStatus,
+          poDate: form.poDate,
+          validFrom: form.validFrom,
+          validTo: form.validTo,
+          isActive: form.isActive,
+          ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal, reimbursementLimit }),
+        }
         : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal, reimbursementLimit };
       if (isAmendmentMode) {
         if (!form.validFrom) {
@@ -152,16 +152,16 @@ export default function EditPurchaseOrderPage() {
           amendmentStartDate: form.validFrom,
           newApprovedAmount: itemsTotal,
         };
-          const result = await apiFetch<any>(`/purchase-orders/${poId}/amend`, { method: "POST", body: JSON.stringify(amendPayload) });
-          toast.push("Amended PO created.", "success");
-          const newPoId = result?.amended?.id;
-          window.location.href = `/purchase-orders/${newPoId || poId}`;
-        } else {
-          setSaving(true);
-          await apiFetch(`/purchase-orders/${poId}`, { method: "PUT", body: JSON.stringify(payload) });
-          toast.push("Purchase order updated.", "success");
-          window.location.href = `/purchase-orders/${poId}`;
-        }
+        const result = await apiFetch<any>(`/purchase-orders/${poId}/amend`, { method: "POST", body: JSON.stringify(amendPayload) });
+        toast.push("Amended PO created.", "success");
+        const newPoId = result?.amended?.id;
+        window.location.href = `/purchase-orders/${newPoId || poId}`;
+      } else {
+        setSaving(true);
+        await apiFetch(`/purchase-orders/${poId}`, { method: "PUT", body: JSON.stringify(payload) });
+        toast.push("Purchase order updated.", "success");
+        window.location.href = `/purchase-orders/${poId}`;
+      }
     } catch (err: any) {
       if (err?.status === 400 && Array.isArray(err.errors)) {
         const next: Record<string, string> = {};
@@ -325,7 +325,7 @@ export default function EditPurchaseOrderPage() {
               {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Total Amount</label>
+              <label className="text-sm text-textMuted">Total Amount (optional)</label>
               <input
                 className="input mt-2"
                 type="number"

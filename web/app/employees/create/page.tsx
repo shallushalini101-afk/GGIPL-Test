@@ -101,7 +101,7 @@ export default function CreateEmployeePage() {
               {fieldErrors.accountNumber && <div className="form-error mt-1">{fieldErrors.accountNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Branch Name</label>
+              <label className="text-sm text-textMuted">Branch Name (optional)</label>
               <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
               {fieldErrors.branchName && <div className="form-error mt-1">{fieldErrors.branchName}</div>}
             </div>
@@ -110,12 +110,12 @@ export default function CreateEmployeePage() {
           <div className="form-section-title">Statutory Details</div>
           <div className="form-grid">
             <div>
-              <label className="text-sm text-textMuted">Aadhar Number</label>
+              <label className="text-sm text-textMuted">Aadhar Number (optional)</label>
               <input className="input mt-2" placeholder="e.g., 123412341234" value={form.aadharNumber || ""} onChange={(e) => setForm({ ...form, aadharNumber: e.target.value })} />
               {fieldErrors.aadharNumber && <div className="form-error mt-1">{fieldErrors.aadharNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">PAN Number</label>
+              <label className="text-sm text-textMuted">PAN Number (optional)</label>
               <input className="input mt-2" placeholder="e.g., ABCDE1234F" value={form.panNumber || ""} onChange={(e) => setForm({ ...form, panNumber: e.target.value })} />
               {fieldErrors.panNumber && <div className="form-error mt-1">{fieldErrors.panNumber}</div>}
             </div>

@@ -50,5 +50,5 @@ export const companySettingsSchema = z.object({
   email: emailField,
   pan: panField,
   gstin: gstinField,
-  invoiceFooterNotes: safeTextField(500),
+  invoiceFooterNotes: safeTextField(500).optional().or(z.literal("")),
 });

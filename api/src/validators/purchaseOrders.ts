@@ -32,9 +32,10 @@ const purchaseOrderBaseSchema = z.object({
   poDate: z.string().min(1, "PO Date is required"),
   validFrom: z.string().min(1, "Start date is required"),
   validTo: z.string().min(1, "End date is required"),
-  totalAmount: z.number({ required_error: "Total amount is required", invalid_type_error: "Total amount must be a number" })
+  totalAmount: z.number({ invalid_type_error: "Total amount must be a number" })
     .nonnegative("Total amount cannot be negative")
-    .refine(decimalTwoPlaces, "Max 2 decimal places"),
+    .refine(decimalTwoPlaces, "Max 2 decimal places")
+    .optional(),
   serviceType: z.enum(["GOODS", "SERVICES", "TRAVEL"], {
     required_error: "Service type is required",
     invalid_type_error: "Invalid service type",

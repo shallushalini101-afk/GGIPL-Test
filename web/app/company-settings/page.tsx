@@ -194,7 +194,7 @@ export default function CompanySettingsPage() {
               {fieldErrors.gstin && <div className="form-error mt-1">{fieldErrors.gstin}</div>}
             </div>
             <div className="col-span-2">
-              <label className="text-sm text-textMuted">Invoice Footer Notes</label>
+              <label className="text-sm text-textMuted">Invoice Footer Notes (optional)</label>
               <textarea className="input mt-2" placeholder="e.g., This is a system-generated invoice." value={form.invoiceFooterNotes || ""} onChange={(e) => updateField("invoiceFooterNotes", e.target.value)} />
             </div>
           </div>

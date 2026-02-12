@@ -255,7 +255,7 @@ export default function CreatePurchaseOrderPage() {
                 {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
               </div>
               <div>
-                <label className="text-sm text-textMuted">Total Amount</label>
+                <label className="text-sm text-textMuted">Total Amount (optional)</label>
                 <input
                   className="input mt-2"
                   type="number"
