@@ -50,6 +50,28 @@ export default function PurchaseOrdersPage() {
     load();
   }, []);
 
+  // Auto-refresh when page becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        load();
+      }
+    };
+
+    const handleFocus = () => {
+      load();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
+
   async function onDelete(id: string) {
     if (!confirm("Delete this purchase order?")) return;
     try {

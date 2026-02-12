@@ -42,6 +42,28 @@ export default function UsersPage() {
       .catch(() => setCurrentRole(null));
   }, []);
 
+  // Auto-refresh when page becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        load();
+      }
+    };
+
+    const handleFocus = () => {
+      load();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
+
   const toFieldErrors = (issues: any[]) => {
     const next: Record<string, string> = {};
     for (const issue of issues) {

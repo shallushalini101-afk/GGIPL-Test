@@ -38,6 +38,20 @@ export default function CreditNotesPage() {
     load();
   }, []);
 
+  // Auto-refresh when page becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    const handleFocus = () => load();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
   function openPdf(id: string) {
     const token = getToken();
     const url = `${API_BASE_URL}/credit-notes/${id}/pdf`;
