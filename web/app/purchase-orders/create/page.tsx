@@ -89,17 +89,12 @@ export default function CreatePurchaseOrderPage() {
         return;
       }
       setSaving(true);
-      const reimbursementLimit =
-        form.reimbursementLimit === "" || form.reimbursementLimit == null
-          ? undefined
-          : Number(form.reimbursementLimit);
       const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
       await apiFetch("/purchase-orders", {
         method: "POST",
         body: JSON.stringify({
           ...form,
           projectName: normalizedProjectName,
-          reimbursementLimit,
         }),
       });
       toast.push("Purchase order created.", "success");
@@ -246,17 +241,7 @@ export default function CreatePurchaseOrderPage() {
                 </select>
                 {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
               </div>
-              <div>
-                <label className="text-sm text-textMuted">Reimbursement Limit (optional)</label>
-                <input
-                  className="input mt-2"
-                  type="number"
-                  placeholder="e.g., 50000"
-                  value={form.reimbursementLimit ?? ""}
-                  onChange={(e) => setForm({ ...form, reimbursementLimit: e.target.value })}
-                />
-                {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
-              </div>
+
               <div>
                 <label className="text-sm text-textMuted">Start Date</label>
                 <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />

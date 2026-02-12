@@ -70,7 +70,7 @@ export default function EditPurchaseOrderPage() {
       status: data.status,
       serviceType: data.serviceType || "SERVICES",
       billingType: data.billingType || "ONE_TIME",
-      reimbursementLimit: data.reimbursementLimit ?? "",
+
       remarks: data.remarks || "",
       isActive: data.isActive,
       items: (data.items || []).map((i: any) => ({
@@ -123,10 +123,6 @@ export default function EditPurchaseOrderPage() {
         toast.push("Please select at least one employee.", "error");
         return;
       }
-      const reimbursementLimit =
-        form.reimbursementLimit === "" || form.reimbursementLimit == null
-          ? undefined
-          : Number(form.reimbursementLimit);
       const normalizedProjectName = form.projectName || (form.poTitles || [])[0] || "";
       const itemsTotal = (form.items || []).reduce((sum: number, i: any) => sum + Number(i.total || 0), 0);
       const payload = metadataOnly
@@ -139,9 +135,9 @@ export default function EditPurchaseOrderPage() {
           validFrom: form.validFrom,
           validTo: form.validTo,
           isActive: form.isActive,
-          ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal, reimbursementLimit }),
+          ...(itemsLocked ? {} : { items: form.items, totalAmount: itemsTotal }),
         }
-        : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal, reimbursementLimit };
+        : { ...form, projectName: normalizedProjectName, totalAmount: itemsTotal };
       if (isAmendmentMode) {
         if (!form.validFrom) {
           setFieldErrors((prev) => ({ ...prev, validFrom: "Start date is required." }));
