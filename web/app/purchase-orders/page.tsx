@@ -137,6 +137,29 @@ export default function PurchaseOrdersPage() {
                   className: "align-top",
                 },
                 {
+                  key: "employees",
+                  label: "Employees",
+                  sortable: true,
+                  sortBy: (po) => (po.employees || []).map((pe: any) => pe.employee?.name).join(", ") || "",
+                  header: (
+                    <span className="inline-flex items-center gap-2">
+                      <UsersIcon className="h-4 w-4" />
+                      Employees
+                    </span>
+                  ),
+                  render: (po) => (
+                    <div className="cell-stack">
+                      <span className="cell-title">
+                        {(po.employees || []).length > 0
+                          ? (po.employees || []).map((pe: any) => pe.employee?.name || "Employee").join(", ")
+                          : "-"}
+                      </span>
+                      <span className="cell-subtle">{po.account?.companyName || "-"}</span>
+                    </div>
+                  ),
+                  className: "align-top",
+                },
+                {
                   key: "poDate",
                   label: "PO Date",
                   sortable: true,

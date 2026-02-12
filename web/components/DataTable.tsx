@@ -21,7 +21,7 @@ type DataTableProps<T> = {
   stackOnSmall?: boolean;
 };
 
-export function DataTable<T>({ columns, data, pageSize = 10, paginate = true, stackOnSmall = false }: DataTableProps<T>) {
+export function DataTable<T>({ columns, data, pageSize = 25, paginate = true, stackOnSmall = false }: DataTableProps<T>) {
   const [internalPageSize, setInternalPageSize] = useState(pageSize);
   const [page, setPage] = useState(1);
   const [sortKey, setSortKey] = useState<string | null>(null);
