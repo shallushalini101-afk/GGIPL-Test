@@ -48,6 +48,25 @@ class TaxProClient {
         return `${taxproConfig.gstin}:${taxproConfig.username}:${process.env.NODE_ENV || 'development'}`;
     }
 
+    /**
+     * Parse TokenExpiry from TaxPro auth response.
+     * Format: "YYYY-MM-DD HH:mm:ss" (no timezone)
+     * Assumption: IST (Asia/Kolkata) since TaxPro/NIC ecosystem operates in IST
+     */
+    private parseTokenExpiry(tokenExpiry: string): Date {
+        // Parse "2023-10-27 15:47:50" as IST
+        const [datePart, timePart] = tokenExpiry.split(' ');
+        const [year, month, day] = datePart.split('-').map(Number);
+        const [hour, minute, second] = timePart.split(':').map(Number);
+
+        // Create date in IST (UTC+5:30)
+        const istDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+        // Subtract IST offset (5h 30m = 19800000 ms) to get UTC
+        const utcDate = new Date(istDate.getTime() - (5.5 * 60 * 60 * 1000));
+
+        return utcDate;
+    }
+
     private async getAuthToken(forceRefresh = false): Promise<string> {
         const cacheKey = this.getCacheKey();
         const cached = this.tokenCache.get(cacheKey);
@@ -71,7 +90,16 @@ class TaxProClient {
             }
 
             const fetchedAt = new Date();
-            const expiresAt = new Date(fetchedAt.getTime() + this.TOKEN_TTL_MINUTES * 60 * 1000);
+            let expiresAt: Date;
+
+            // Use TokenExpiry as authoritative if present, otherwise fallback to 360 min TTL
+            if (res.data.Data.TokenExpiry) {
+                expiresAt = this.parseTokenExpiry(res.data.Data.TokenExpiry);
+                console.log(`[TaxPro] Using TokenExpiry from response: ${res.data.Data.TokenExpiry} (IST) -> ${expiresAt.toISOString()} (UTC)`);
+            } else {
+                expiresAt = new Date(fetchedAt.getTime() + this.TOKEN_TTL_MINUTES * 60 * 1000);
+                console.log(`[TaxPro] TokenExpiry not provided, using fallback TTL: ${this.TOKEN_TTL_MINUTES} minutes`);
+            }
 
             // Cache the token
             this.tokenCache.set(cacheKey, {
@@ -79,6 +107,12 @@ class TaxProClient {
                 fetchedAt,
                 expiresAt,
             });
+
+            // Store SEK only if non-empty (optional field, not used in current flow)
+            if ((res.data.Data as any).Sek && (res.data.Data as any).Sek.trim()) {
+                console.log(`[TaxPro] SEK received (length: ${(res.data.Data as any).Sek.length})`);
+                // SEK not currently used in generate/cancel flows
+            }
 
             console.log(`[TaxPro] AuthToken cached (expires: ${expiresAt.toISOString()})`);
             return res.data.Data.AuthToken;
