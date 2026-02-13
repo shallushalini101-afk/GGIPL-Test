@@ -87,7 +87,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
       ? referenceInvoice.invoiceDate.toISOString().slice(0, 10)
       : "-",
     employeeName: referenceInvoice.employee?.name || "-",
-    referenceInvoiceIrn: note.referenceInvoiceIrn || referenceInvoice.irnRecord?.irnNumber,
+    referenceInvoiceIrn: note.referenceInvoiceIrn || referenceInvoice.irnRecord?.irnNumber || undefined,
     poNumber: referenceInvoice.purchaseOrder?.poNumber || "-",
     poDate: referenceInvoice.purchaseOrder?.poDate
       ? referenceInvoice.purchaseOrder.poDate.toISOString().slice(0, 10)

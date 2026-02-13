@@ -178,8 +178,8 @@ export async function assembleCreditNotePrint(creditNoteId: string): Promise<Cre
     },
     irn: creditNote.irnRecord
       ? {
-        irnNumber: creditNote.irnRecord.irnNumber,
-        signedQr: creditNote.irnRecord.signedQr,
+        irnNumber: creditNote.irnRecord.irnNumber || '',
+        signedQr: creditNote.irnRecord.signedQr || '',
         ackNumber: creditNote.irnRecord.ackNumber || undefined,
         ackDate: creditNote.irnRecord.ackDate ? creditNote.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
       }

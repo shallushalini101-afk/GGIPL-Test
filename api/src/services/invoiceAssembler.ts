@@ -166,8 +166,8 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     },
     irn: invoice.irnRecord
       ? {
-        irnNumber: invoice.irnRecord.irnNumber,
-        signedQr: invoice.irnRecord.signedQr,
+        irnNumber: invoice.irnRecord.irnNumber || '',
+        signedQr: invoice.irnRecord.signedQr || '',
         ackNumber: invoice.irnRecord.ackNumber || undefined,
         ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
       }

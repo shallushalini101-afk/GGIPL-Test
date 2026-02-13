@@ -212,7 +212,7 @@ export async function cancelCreditNoteIrn(req: Request, res: Response) {
     return res.status(400).json({ message: "Credit note must be issued before IRN cancellation" });
   }
 
-  await irnService.cancelDocumentIRN({ documentType: "CRN", irn: note.irnRecord.irnNumber, reason: "IRN_CANCELLED" });
+  await irnService.cancelDocumentIRN({ documentType: "CRN", irn: note.irnRecord.irnNumber!, reason: "IRN_CANCELLED" });
 
   const updatedIrn = await prisma.iRNRecord.update({
     where: { id: note.irnRecord.id },

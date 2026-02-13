@@ -290,7 +290,7 @@ export async function cancelIrn(req: Request, res: Response) {
     return res.status(400).json({ message: "Invoice must be issued before IRN cancellation" });
   }
 
-  await irnService.cancelDocumentIRN({ documentType: "INV", irn: invoice.irnRecord.irnNumber, reason: "IRN_CANCELLED" });
+  await irnService.cancelDocumentIRN({ documentType: "INV", irn: invoice.irnRecord.irnNumber!, reason: "IRN_CANCELLED" });
 
   const updatedIrn = await prisma.iRNRecord.update({
     where: { invoiceId: invoice.id },
