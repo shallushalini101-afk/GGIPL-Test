@@ -40,10 +40,31 @@ export class InvoiceIrnService {
             // 4. Prepare Payload
             const payload = buildIrnPayload(invoice.companySnapshot, invoice);
 
-            // 5. Call Vendor
-            const { response, rawResponse } = await taxProClient.generateEinvoice(payload);
+            // 5. Call Vendor (CODEX E: with duplicate recovery)
+            let response, rawResponse;
+            try {
+                const result = await taxProClient.generateEinvoice(payload);
+                response = result.response;
+                rawResponse = result.rawResponse;
+            } catch (err: any) {
+                // CODEX E: Handle duplicate IRN error with Get IRN recovery
+                if (err.isDuplicateError) {
+                    console.log('[IRN Service] Duplicate IRN detected, attempting recovery...');
 
-            if (response.Status === "0") {
+                    // TaxPro Get IRN endpoint requires IRN number, which we don't have in error
+                    // Return 409 with instructions for manual recovery
+                    throw {
+                        status: 409,
+                        code: 'DUPLICATE_IRN',
+                        message: 'Duplicate IRN indicated by provider. IRN number not available in error response for automatic recovery. Please fetch IRN details from GST portal and update the system manually, or retry with a different invoice number.',
+                        details: err.response?.data?.ErrorDetails
+                    };
+                }
+                // Re-throw other errors
+                throw err;
+            }
+
+            if (response.Status === "0" || response.Status === 0) {
                 // Failed at vendor level
                 const error = response.ErrorDetails?.[0];
                 throw {
