@@ -88,6 +88,12 @@ export default function EmployeesPage() {
           <DataTable
             columns={[
               {
+                key: "srNo",
+                header: "Sr. No",
+                render: (_, idx) => <span className="text-textMuted">{idx + 1}</span>,
+                className: "w-16"
+              },
+              {
                 key: "name",
                 header: "Name",
                 sortable: true,

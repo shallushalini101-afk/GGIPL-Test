@@ -483,7 +483,7 @@ export default function PurchaseOrderDetailPage() {
                     <tbody>
                       {(po.items || []).map((item: any, index: number) => (
                         <tr key={item.id}>
-                          <td className="font-semibold">{String(index + 1).padStart(5, "0")}</td>
+                          <td className="text-xs text-textMuted font-mono">{String(index + 1).padStart(4, "0")}</td>
                           <td>
                             <div className="flex items-center gap-3">
                               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[color:var(--accent)] text-textPrimary">

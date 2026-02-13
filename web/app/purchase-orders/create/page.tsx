@@ -32,9 +32,10 @@ export default function CreatePurchaseOrderPage() {
     serviceType: "SERVICES",
     billingType: "MONTHLY_FEE",
     projectStatus: "ACTIVE",
-    projectName: "",
     poTitles: [],
+    projectName: "",
   });
+  const [employeeSearch, setEmployeeSearch] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -108,10 +109,13 @@ export default function CreatePurchaseOrderPage() {
       if (err?.status === 400 && Array.isArray(err.errors)) {
         const next: Record<string, string> = {};
         err.errors.forEach((e: any) => {
-          if (e?.field && !next[e.field]) next[e.field] = e.message;
+          if (e?.field) {
+            next[e.field] = e.message;
+          }
         });
         setFieldErrors(next);
         setMessage(null);
+        toast.push("Please fix the validation errors.", "error");
         return;
       }
       setMessage(err.message);
@@ -185,24 +189,36 @@ export default function CreatePurchaseOrderPage() {
                   </button>
                   {employeeOpen && (
                     <div className="absolute left-0 right-0 mt-2 rounded-md border border-border bg-white p-2 max-h-48 overflow-y-auto shadow-md z-20">
-                      {employees.filter((e) => e.isActive).map((e) => {
-                        const checked = (form.employeeIds || []).includes(e.id);
-                        return (
-                          <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => {
-                                const next = checked
-                                  ? (form.employeeIds || []).filter((id: string) => id !== e.id)
-                                  : [...(form.employeeIds || []), e.id];
-                                setForm({ ...form, employeeIds: next });
-                              }}
-                            />
-                            <span>{e.name}</span>
-                          </label>
-                        );
-                      })}
+                      <input
+                        className="input mb-2 text-sm h-9"
+                        placeholder="Search employees..."
+                        value={employeeSearch}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => setEmployeeSearch(e.target.value)}
+                      />
+                      {employees
+                        .filter((e) => e.isActive && e.name.toLowerCase().includes(employeeSearch.toLowerCase()))
+                        .map((e) => {
+                          const checked = (form.employeeIds || []).includes(e.id);
+                          return (
+                            <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  const next = checked
+                                    ? (form.employeeIds || []).filter((id: string) => id !== e.id)
+                                    : [...(form.employeeIds || []), e.id];
+                                  setForm({ ...form, employeeIds: next });
+                                }}
+                              />
+                              <span>{e.name}</span>
+                            </label>
+                          );
+                        })}
+                      {employees.filter((e) => e.isActive && e.name.toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
+                        <div className="text-sm text-textMuted p-2 text-center">No employees found</div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -282,6 +298,7 @@ export default function CreatePurchaseOrderPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th className="w-16">#</th>
                     <th>Service</th>
                     <th>Description</th>
                     <th>Billing Type</th>
@@ -299,9 +316,12 @@ export default function CreatePurchaseOrderPage() {
                   ) : (
                     (form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
+                        <td className="text-xs text-textMuted font-mono">
+                          {String(idx + 1).padStart(4, "0")}
+                        </td>
                         <td>
                           <select
-                            className="input"
+                            className={`input ${fieldErrors[`items.${idx}.serviceId`] ? "border-error" : ""}`}
                             value={i.serviceId || ""}
                             onChange={(e) => {
                               const service = services.find((s) => s.id === e.target.value);
@@ -310,6 +330,12 @@ export default function CreatePurchaseOrderPage() {
                                 hsnSac: service?.hsnSac || "",
                                 description: service?.name || i.description || "",
                               });
+                              // Clear error on change
+                              setFieldErrors(prev => {
+                                const next = { ...prev };
+                                delete next[`items.${idx}.serviceId`];
+                                return next;
+                              });
                             }}
                           >
                             <option value="">Select Service</option>
@@ -317,14 +343,30 @@ export default function CreatePurchaseOrderPage() {
                               <option key={s.id} value={s.id}>{s.name}</option>
                             ))}
                           </select>
+                          {fieldErrors[`items.${idx}.serviceId`] && (
+                            <div className="form-error mt-1 text-xs">{fieldErrors[`items.${idx}.serviceId`]}</div>
+                          )}
+                          {fieldErrors[`items.${idx}.hsnSac`] && (
+                            <div className="form-error mt-1 text-xs">HSN/SAC required</div>
+                          )}
                         </td>
                         <td>
                           <input
-                            className="input"
+                            className={`input ${fieldErrors[`items.${idx}.description`] ? "border-error" : ""}`}
                             placeholder="e.g., Travel support"
                             value={i.description || ""}
-                            onChange={(e) => updateItem(idx, { description: e.target.value })}
+                            onChange={(e) => {
+                              updateItem(idx, { description: e.target.value });
+                              setFieldErrors(prev => {
+                                const next = { ...prev };
+                                delete next[`items.${idx}.description`];
+                                return next;
+                              });
+                            }}
                           />
+                          {fieldErrors[`items.${idx}.description`] && (
+                            <div className="form-error mt-1 text-xs">{fieldErrors[`items.${idx}.description`]}</div>
+                          )}
                         </td>
                         <td>
                           <select
@@ -370,6 +412,17 @@ export default function CreatePurchaseOrderPage() {
                 </tbody>
               </table>
             </div>
+
+            {(form.items || []).length > 0 && (
+              <div className="flex justify-end pt-4 border-t border-border">
+                <div className="text-right space-y-1">
+                  <div className="text-sm text-textMuted uppercase tracking-wider">Grand Total</div>
+                  <div className="text-2xl font-bold text-primary">
+                    {formatCurrency((form.items || []).reduce((sum: number, i: any) => sum + Number(i.total || 0), 0))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="mt-4">

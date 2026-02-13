@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 type Column<T> = {
   key: string;
   header: ReactNode;
-  render: (row: T) => ReactNode;
+  render: (row: T, index: number) => ReactNode;
   className?: string;
   label?: string;
   sortable?: boolean;
@@ -124,7 +124,7 @@ export function DataTable<T>({ columns, data, pageSize = 25, paginate = true, st
                   const className = col.className?.includes("align-") ? col.className : `${col.className || ""} align-middle`;
                   return (
                     <td key={col.key} className={className} data-label={label}>
-                      {col.render(row)}
+                      {col.render(row, idx)}
                     </td>
                   );
                 })}
