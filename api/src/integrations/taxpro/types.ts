@@ -50,6 +50,29 @@ export interface TaxProCancelResponse {
     }>;
 }
 
+// CODEX 7: Get IRN response type (recovery endpoint)
+export interface TaxProGetIrnResponse {
+    Status: string; // "1" for success, "0" for error
+    ErrorDetails?: Array<{
+        ErrorCode: string;
+        ErrorMessage: string;
+    }>;
+    InfoDtls?: Array<{
+        InfCd: string;
+        Desc: {
+            AckNo: number;
+            AckDt: string;
+            Irn: string;
+            SignedInvoice: string;
+            SignedQRCode: string;
+            Status: string;
+            EwbNo?: string;
+            EwbDt?: string;
+            EwbValidTill?: string;
+        };
+    }>;
+}
+
 export interface TaxProError {
     status: number;
     code: string;
