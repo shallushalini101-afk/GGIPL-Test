@@ -9,7 +9,9 @@ import { Download, Save, Send, XCircle, Eye, Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { TravelItemsTable } from "../components/TravelItemsTable";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { IconButton } from "../../../components/ui/IconButton";
+import { formatDate } from "../../../lib/dateUtils";
 
 const statusBadge = (status: string) => {
   if (status === "IRN_GENERATED") return "badge badge-success";
@@ -237,6 +239,11 @@ export default function InvoiceDetailPage() {
         });
         if (invalid) {
           throw new Error("All invoice items must have description, HSN/SAC, quantity, and rate.");
+        }
+        if (hasMoreThanTwoDecimals(items)) {
+          toast.push(PRECISION_ERROR_MESSAGE, "error");
+          setSaving(false);
+          return;
         }
       }
       const invoiceNumber = String(form.invoiceNumber || "").trim().toUpperCase();
@@ -489,7 +496,7 @@ export default function InvoiceDetailPage() {
                 </div>
                 <div>
                   <div className="text-sm text-textMuted">Ack Date</div>
-                  <div className="text-base">{invoice.irnRecord.ackDate?.slice(0, 10) || "-"}</div>
+                  <div className="text-base">{formatDate(invoice.irnRecord.ackDate)}</div>
                 </div>
               </div>
             </div>

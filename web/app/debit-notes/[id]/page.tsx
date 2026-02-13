@@ -9,6 +9,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { Download, Send, XCircle, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
+import { formatDate } from "../../../lib/dateUtils";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -250,7 +251,7 @@ export default function DebitNoteDetailPage() {
                 </div>
                 <div>
                   <div className="text-sm text-textMuted">Ack Date</div>
-                  <div className="text-base">{note.ackDate?.slice(0, 10) || "-"}</div>
+                  <div className="text-base">{formatDate(note.ackDate)}</div>
                 </div>
               </div>
             </div>

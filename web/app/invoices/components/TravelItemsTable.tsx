@@ -6,6 +6,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { Save, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 
 type TravelItem = {
   id: string;
@@ -60,6 +61,10 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
       toast.push("All travel item fields are required.", "error");
       return;
     }
+    if (hasMoreThanTwoDecimals(draft.amount)) {
+      toast.push(PRECISION_ERROR_MESSAGE, "error");
+      return;
+    }
     try {
       setSavingId(item.id);
       await apiFetch(`/invoices/${invoiceId}/travel-items/${item.id}`, {
@@ -99,6 +104,10 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
     if (!canEdit) return;
     if (!newItem.category || !newItem.description || !newItem.fromDate || !newItem.toDate || !newItem.mode || !newItem.receiptNo) {
       toast.push("All travel item fields are required.", "error");
+      return;
+    }
+    if (hasMoreThanTwoDecimals(newItem.amount)) {
+      toast.push(PRECISION_ERROR_MESSAGE, "error");
       return;
     }
     try {

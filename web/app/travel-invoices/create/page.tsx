@@ -8,6 +8,7 @@ import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 
 function hasTravelService(po: any) {
   if (!po) return false;
@@ -148,6 +149,10 @@ export default function CreateTravelInvoicePage() {
       });
       if (invalidItem) {
         toast.push("Each expense item must have From/To dates and Receipt No.", "error");
+        return;
+      }
+      if (hasMoreThanTwoDecimals(form.items) || hasMoreThanTwoDecimals(form.advancePaid) || hasMoreThanTwoDecimals(bills)) {
+        toast.push(PRECISION_ERROR_MESSAGE, "error");
         return;
       }
       setSaving(true);

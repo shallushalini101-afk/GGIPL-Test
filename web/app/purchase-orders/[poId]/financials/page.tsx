@@ -8,6 +8,7 @@ import { formatCurrency } from "../../../../lib/formatCurrency";
 import { useToast } from "../../../../components/ToastProvider";
 import { FileText, Wallet, Plane, Plus, Eye, ArrowLeft, Download } from "lucide-react";
 import { IconButton } from "../../../../components/ui/IconButton";
+import { formatDate } from "../../../../lib/dateUtils";
 
 function hasTravelService(po: any) {
   if (!po) return false;
@@ -184,7 +185,7 @@ export default function PurchaseOrderFinancialsPage() {
                             {inv.invoiceNumber}
                           </button>
                         </td>
-                        <td>{inv.invoiceDate?.slice(0, 10) || "-"}</td>
+                        <td>{formatDate(inv.invoiceDate)}</td>
                         <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
                         <td>
                           <div className="table-actions">
@@ -239,7 +240,7 @@ export default function PurchaseOrderFinancialsPage() {
                     ) : (
                       advances.map((adv) => (
                         <tr key={adv.id}>
-                          <td>{adv.createdAt?.slice(0, 10) || "-"}</td>
+                          <td>{formatDate(adv.createdAt)}</td>
                           <td>{adv.employee?.name || "-"}</td>
                           <td className="amount-cell">{formatCurrency(adv.amount || 0)}</td>
                           <td>{adv.status || "-"}</td>
@@ -282,7 +283,7 @@ export default function PurchaseOrderFinancialsPage() {
                               {inv.trNumber}
                             </button>
                           </td>
-                          <td>{inv.invoiceDate?.slice(0, 10) || "-"}</td>
+                          <td>{formatDate(inv.invoiceDate)}</td>
                           <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
                           <td>
                             <div className="table-actions">

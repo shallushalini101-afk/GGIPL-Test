@@ -8,6 +8,8 @@ import { useToast } from "../../../components/ToastProvider";
 import { Download, Send, XCircle, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
+import { formatDate } from "../../../lib/dateUtils";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 
 const statusBadge = (status: string) => {
   if (status === "PAID") return "badge badge-success";
@@ -136,6 +138,10 @@ export default function TravelInvoiceDetailPage() {
   async function onSaveDraft() {
     if (!form) return;
     try {
+      if (hasMoreThanTwoDecimals(form)) {
+        toast.push(PRECISION_ERROR_MESSAGE, "error");
+        return;
+      }
       setSaving(true);
       const gstRate = getDefaultGstRate();
       const payload = {
@@ -227,7 +233,7 @@ export default function TravelInvoiceDetailPage() {
                   disabled={!!invoice.irn}
                 />
               ) : (
-                <div className="text-base">{invoice.invoiceDate?.slice(0, 10)}</div>
+                <div className="text-base">{formatDate(invoice.invoiceDate)}</div>
               )}
             </div>
             <div>

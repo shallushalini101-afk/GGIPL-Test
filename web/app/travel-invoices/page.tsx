@@ -9,6 +9,7 @@ import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
 import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatDate } from "../../lib/dateUtils";
 
 export default function TravelInvoicesPage() {
   const router = useRouter();
@@ -142,7 +143,7 @@ export default function TravelInvoicesPage() {
                     inv.employee?.name || "-"
                   ),
               },
-              { key: "date", header: "Date", render: (inv) => inv.invoiceDate?.slice(0, 10) },
+              { key: "date", header: "Date", render: (inv) => formatDate(inv.invoiceDate) },
               { key: "total", header: "Total", render: (inv) => inv.total },
               {
                 key: "status",

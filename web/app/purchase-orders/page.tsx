@@ -14,6 +14,7 @@ import { formatCurrency } from "../../lib/formatCurrency";
 import { IconButton } from "../../components/ui/IconButton";
 
 
+import { formatDate } from "../../lib/dateUtils";
 
 function getServiceIcon(service: any) {
   const name = service?.name?.toLowerCase() || "";
@@ -31,13 +32,6 @@ export default function PurchaseOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const toast = useToast();
-
-  const formatDate = (value?: string) => {
-    if (!value) return "-";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "-";
-    return date.toLocaleDateString("en-GB");
-  };
 
   async function load() {
     setLoading(true);
@@ -195,8 +189,8 @@ export default function PurchaseOrdersPage() {
                           return (
                             <div key={entry.amendmentNumber} className={`flex items-center justify-end gap-2 ${isCurrent ? "" : "opacity-60"}`}>
                               <span className={`text-[9px] font-bold px-1.5 py-[1px] rounded uppercase tracking-wide border ${entry.amendmentNumber === 0
-                                  ? "bg-gray-100 text-gray-500 border-gray-200"
-                                  : "bg-blue-50 text-blue-600 border-blue-100"
+                                ? "bg-gray-100 text-gray-500 border-gray-200"
+                                : "bg-blue-50 text-blue-600 border-blue-100"
                                 }`}>
                                 {entry.amendmentNumber === 0 ? "Original" : `Amd ${entry.amendmentNumber}`}
                               </span>

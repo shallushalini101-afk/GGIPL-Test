@@ -8,6 +8,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 
 export default function CreatePurchaseOrderPage() {
   const router = useRouter();
@@ -86,6 +87,10 @@ export default function CreatePurchaseOrderPage() {
     try {
       if (!form.employeeIds || form.employeeIds.length === 0) {
         toast.push("Please select at least one employee.", "error");
+        return;
+      }
+      if (hasMoreThanTwoDecimals(form.items) || hasMoreThanTwoDecimals(form.totalAmount)) {
+        toast.push(PRECISION_ERROR_MESSAGE, "error");
         return;
       }
       setSaving(true);

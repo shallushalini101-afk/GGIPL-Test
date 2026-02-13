@@ -8,6 +8,7 @@ import { formatCurrency } from "../../../lib/formatCurrency";
 import { useToast } from "../../../components/ToastProvider";
 import { Clock, RotateCcw, Wallet, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, CircleDollarSign, Edit2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
+import { formatDate } from "../../../lib/dateUtils";
 
 const getServiceIcon = (service?: any, fallbackText?: string) => {
   const text = `${service?.name || ""} ${service?.code || ""} ${service?.description || ""} ${fallbackText || ""}`.toLowerCase();
@@ -259,12 +260,12 @@ export default function PurchaseOrderDetailPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <div className="text-sm text-textMuted">PO Date</div>
-              <div className="text-base">{po.poDate?.slice(0, 10) || "-"}</div>
+              <div className="text-base">{formatDate(po.poDate)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Service Period</div>
               <div className="text-base">
-                {(po.validFrom?.slice(0, 10) || "-")} – {(po.validTo?.slice(0, 10) || "-")}
+                {formatDate(po.validFrom)} – {formatDate(po.validTo)}
               </div>
             </div>
             <div>
@@ -402,7 +403,7 @@ export default function PurchaseOrderDetailPage() {
                             >
                               {pe.employee?.name || "Employee"}
                             </button>
-                            <div className="text-xs text-textMuted">{(po.validFrom?.slice(0, 10) || "-")} – {(po.validTo?.slice(0, 10) || "-")}</div>
+                            <div className="text-xs text-textMuted">{formatDate(po.validFrom)} – {formatDate(po.validTo)}</div>
                           </div>
                         </div>
                       ))}
@@ -412,8 +413,8 @@ export default function PurchaseOrderDetailPage() {
                 <div>
                   <div className="text-sm font-semibold tracking-wide text-textMuted">CONTRACT TERMS</div>
                   <div className="mt-3 space-y-2 text-sm">
-                    <div><span className="text-textMuted">Start Date:</span> {po.validFrom?.slice(0, 10) || "-"}</div>
-                    <div><span className="text-textMuted">End Date:</span> {po.validTo?.slice(0, 10) || "-"}</div>
+                    <div><span className="text-textMuted">Start Date:</span> {formatDate(po.validFrom)}</div>
+                    <div><span className="text-textMuted">End Date:</span> {formatDate(po.validTo)}</div>
                     <div>
                       <span className="text-textMuted">Billing Type:</span>{" "}
                       <span className={billingBadge(po.billingType)}>{po.billingType || "-"}</span>
@@ -541,7 +542,7 @@ export default function PurchaseOrderDetailPage() {
                               {inv.invoiceNumber}
                             </button>
                           </td>
-                          <td>{inv.invoiceDate?.slice(0, 10) || "-"}</td>
+                          <td>{formatDate(inv.invoiceDate)}</td>
                           <td>{inv.status || "-"}</td>
                           <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
                         </tr>

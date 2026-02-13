@@ -7,6 +7,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
+import { formatDate } from "../../../../lib/dateUtils";
 
 export default function TravelInvoicePreviewPage() {
   const params = useParams();
@@ -164,7 +165,7 @@ export default function TravelInvoicePreviewPage() {
                 </div>
                 <div>
                   <div className="text-xs text-textMuted uppercase">Ack Date</div>
-                  <div className="text-sm">{invoice.ackDate?.slice(0, 10) || "-"}</div>
+                  <div className="text-sm">{formatDate(invoice.ackDate)}</div>
                 </div>
               </div>
             </div>

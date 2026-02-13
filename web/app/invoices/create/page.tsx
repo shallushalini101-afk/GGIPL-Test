@@ -10,6 +10,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 
 function isTravelItem(item: any) {
   const text = `${item?.service?.name || ""} ${item?.description || ""}`.toLowerCase();
@@ -257,6 +258,10 @@ function CreateInvoicePage() {
       }
       if (selectedEmployee && !selectedEmployee.isActive) {
         throw new Error("Selected employee is disabled. Activate the employee to create an invoice.");
+      }
+      if (hasMoreThanTwoDecimals(form.items)) {
+        toast.push(PRECISION_ERROR_MESSAGE, "error");
+        return;
       }
       setSaving(true);
       for (const note of creditNotes) {

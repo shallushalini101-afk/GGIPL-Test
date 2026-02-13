@@ -12,6 +12,7 @@ import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
 import { useToast } from "../../components/ToastProvider";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatDate } from "../../lib/dateUtils";
 
 const statusBadge = (status: string) => {
   if (status === "ISSUED") return "badge badge-success";
@@ -191,7 +192,7 @@ export default function CreditNotesPage() {
                 key: "creditNoteDate",
                 header: "Date",
                 sortable: true,
-                render: (note) => note.creditNoteDate?.slice(0, 10),
+                render: (note) => formatDate(note.creditNoteDate),
               },
               {
                 key: "status",

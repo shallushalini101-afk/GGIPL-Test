@@ -11,6 +11,7 @@ import { FileText, Trash2, Eye, Download, Send, Plus, Pencil } from "lucide-reac
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { IconButton } from "../../components/ui/IconButton";
+import { formatDate } from "../../lib/dateUtils";
 
 export default function InvoicesPage() {
   const router = useRouter();
@@ -146,7 +147,7 @@ export default function InvoicesPage() {
                 header: "Date",
                 sortable: true,
                 sortBy: (inv) => inv.invoiceDate,
-                render: (inv) => inv.invoiceDate?.slice(0, 10),
+                render: (inv) => formatDate(inv.invoiceDate),
               },
               {
                 key: "status",

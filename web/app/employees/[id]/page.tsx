@@ -8,6 +8,7 @@ import { useToast } from "../../../components/ToastProvider";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { Edit2, Eye } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
+import { formatDate } from "../../../lib/dateUtils";
 
 export default function EmployeeDetailPage() {
   const params = useParams();
@@ -163,7 +164,7 @@ export default function EmployeeDetailPage() {
                       <tr key={po.id}>
                         <td className="text-red-700 font-semibold">{po.poNumber}</td>
                         <td>{po.account?.companyName || "-"}</td>
-                        <td>{(po.validFrom?.slice(0, 10) || "-")} &rarr; {(po.validTo?.slice(0, 10) || "-")}</td>
+                        <td>{formatDate(po.validFrom)} &rarr; {formatDate(po.validTo)}</td>
                         <td>
                           <span className={`badge ${po.projectStatus === "CANCELLED"
                             ? "badge-danger"

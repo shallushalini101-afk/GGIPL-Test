@@ -7,6 +7,7 @@ import { apiFetch } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { useToast } from "../../../../components/ToastProvider";
 import { ArrowLeft, ChevronDown, ChevronUp, Clock } from "lucide-react";
+import { formatDate } from "../../../../lib/dateUtils";
 
 export default function PurchaseOrderHistoryPage() {
   const params = useParams();
@@ -98,7 +99,7 @@ export default function PurchaseOrderHistoryPage() {
                       <div className="flex items-center gap-4 text-left">
                         <span className={badgeClass}>{label}</span>
                         <span className="text-sm font-medium">
-                          {(entry.validFrom ? String(entry.validFrom).slice(0, 10) : "-")} → {(entry.validTo ? String(entry.validTo).slice(0, 10) : "-")}
+                          {formatDate(entry.validFrom)} → {formatDate(entry.validTo)}
                         </span>
                       </div>
                       <div className="flex items-center gap-3">
