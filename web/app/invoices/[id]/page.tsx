@@ -292,12 +292,12 @@ export default function InvoiceDetailPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="section-card space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="section-card">
+          <div className="section-header">
             <div>
               <h2 className="section-title">{invoice.invoiceNumber}</h2>
-              <div className="text-sm text-textMuted">
-                PO: {invoice.purchaseOrder?.poNumber || "-"}
+              <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">
+                Purchase Order: {invoice.purchaseOrder?.poNumber || "-"}
               </div>
             </div>
             <span className={statusBadge(invoice.status)}>{invoice.status}</span>
@@ -397,23 +397,25 @@ export default function InvoiceDetailPage() {
               onRefresh={load}
             />
           ) : (
-            <div className="mt-4">
-              <div className="form-section-title">Invoice Items</div>
-              <button className="btn-icon mt-2" onClick={addItem} disabled={!isEditable} type="button">
-                <Plus className="h-4 w-4" />
-                Add Item
-              </button>
-              <div className="mt-3 table-wrap">
+            <div className="mt-6">
+              <div className="section-header">
+                <h3 className="section-title text-sm">Invoice Items</h3>
+                <button className="btn-black h-8 px-3" onClick={addItem} disabled={!isEditable} type="button">
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Item
+                </button>
+              </div>
+              <div className="table-responsive mt-3">
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Description</th>
-                      <th>HSN/SAC</th>
-                      <th>Qty</th>
-                      <th>Unit</th>
-                      <th>Rate</th>
-                      <th className="amount-cell">Amount</th>
-                      <th />
+                      <th className="w-1/3">Description</th>
+                      <th className="w-24">HSN/SAC</th>
+                      <th className="w-20 text-right">Qty</th>
+                      <th className="w-20">Unit</th>
+                      <th className="w-28 text-right">Rate</th>
+                      <th className="text-right">Amount</th>
+                      <th className="w-10" />
                     </tr>
                   </thead>
                   <tbody>
@@ -421,7 +423,7 @@ export default function InvoiceDetailPage() {
                       <tr key={idx}>
                         <td>
                           <input
-                            className="input"
+                            className="input h-9 text-sm"
                             placeholder="e.g., Consulting services"
                             value={i.description || ""}
                             disabled={!isEditable}
@@ -430,8 +432,8 @@ export default function InvoiceDetailPage() {
                         </td>
                         <td>
                           <input
-                            className="input"
-                            placeholder="e.g., 998313"
+                            className="input h-9 text-center text-sm"
+                            placeholder="998313"
                             value={i.hsnSac || ""}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { hsnSac: e.target.value })}
@@ -439,9 +441,8 @@ export default function InvoiceDetailPage() {
                         </td>
                         <td>
                           <input
-                            className="input"
+                            className="input h-9 text-right text-sm"
                             type="number"
-                            placeholder="e.g., 2"
                             value={i.quantity || 0}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
@@ -449,8 +450,7 @@ export default function InvoiceDetailPage() {
                         </td>
                         <td>
                           <input
-                            className="input"
-                            placeholder="e.g., NOS"
+                            className="input h-9 text-sm"
                             value={i.unit || "NOS"}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { unit: e.target.value })}
@@ -458,16 +458,17 @@ export default function InvoiceDetailPage() {
                         </td>
                         <td>
                           <input
-                            className="input"
+                            className="input h-9 text-right text-sm font-medium"
                             type="number"
-                            placeholder="e.g., 5000"
                             value={i.rate || 0}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
                           />
                         </td>
-                        <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
-                        <td>
+                        <td className="text-right font-bold text-textPrimary">
+                          {formatCurrency(i.taxableAmount ?? i.amount ?? 0)}
+                        </td>
+                        <td className="text-center">
                           <IconButton
                             icon={<Trash2 className="h-4 w-4" />}
                             tooltip="Delete"
@@ -479,6 +480,15 @@ export default function InvoiceDetailPage() {
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot>
+                    <tr className="bg-gray-50/50">
+                      <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                      <td className="text-right font-bold text-red-600 border-t border-border">
+                        {formatCurrency(isTravel ? invoice.subtotal || 0 : form.subtotal || 0)}
+                      </td>
+                      <td className="border-t border-border" />
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             </div>

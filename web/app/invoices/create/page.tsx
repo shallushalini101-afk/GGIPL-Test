@@ -644,7 +644,7 @@ function CreateInvoicePage() {
           </div>
           {message && <div className="form-error mt-2">{message}</div>}
           <div className="mt-4 flex gap-3">
-            <button className="btn-icon" onClick={onCreate} disabled={saving}>
+            <button className="btn-action btn-action-create" onClick={onCreate} disabled={saving}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Invoice"}</span>
             </button>

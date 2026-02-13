@@ -26,7 +26,7 @@ const normalizePhone = (val: unknown) => {
 };
 
 const normalizePhoneArray = (val: unknown) => {
-  let phones: string[] = [];
+  let phones: string[];
   if (Array.isArray(val)) {
     phones = val.map(p => String(p).trim()).filter(p => p.length > 0);
   } else if (typeof val === "string") {

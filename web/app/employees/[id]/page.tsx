@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
+import { PageShell } from "../../../components/PageShell";
 import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
 import { formatCurrency } from "../../../lib/formatCurrency";
@@ -92,84 +93,128 @@ export default function EmployeeDetailPage() {
   if (loadError && !employee) {
     return (
       <AppShell>
-        <div className="section-card space-y-2">
-          <div className="form-error">{loadError}</div>
-          <button className="btn-ghost" type="button" onClick={() => load()}>
-            Retry
-          </button>
-        </div>
+        <PageShell title="Error">
+          <div className="section-card space-y-2">
+            <div className="form-error">{loadError}</div>
+            <button className="btn-ghost" type="button" onClick={() => load()}>
+              Retry
+            </button>
+          </div>
+        </PageShell>
       </AppShell>
     );
   }
 
   const initials = (employee.name || "E").slice(0, 1).toUpperCase();
 
+  const PageShellActions = (
+    <button
+      className="btn-edit"
+      type="button"
+      onClick={() => setShowEdit(true)}
+    >
+      <Edit2 className="h-4 w-4" />
+      <span>Edit Profile</span>
+    </button>
+  );
+
   return (
     <AppShell>
-      <div className="space-y-6">
+      <PageShell
+        title={employee.name}
+        actions={PageShellActions}
+      >
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="space-y-6">
-            <div className="section-card space-y-4">
-              <div className="flex flex-col items-center text-center">
-                <div className="h-20 w-20 rounded-full bg-[color:var(--accent)] text-textPrimary flex items-center justify-center text-2xl font-bold">
+            <div className="section-card">
+              <div className="flex flex-col items-center text-center p-2">
+                <div className="h-20 w-20 rounded-full bg-gray-900 text-white flex items-center justify-center text-2xl font-bold shadow-lg">
                   {initials}
                 </div>
-                <div className="mt-3 text-lg font-semibold">{employee.name}</div>
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="text-xs text-textMuted">Employee</div>
-                  <span className={`badge ${employee.isActive ? "badge-success" : "badge-muted"}`}>
-                    {employee.isActive ? "Active" : "Inactive"}
-                  </span>
+                <div className="mt-4">
+                  <h3 className="text-lg font-bold text-gray-900">{employee.name}</h3>
+                  <div className="flex items-center justify-center gap-2 mt-2">
+                    <span className={`badge ${employee.isActive ? "badge-success" : "badge-muted"}`}>
+                      {employee.isActive ? "Active" : "Inactive"}
+                    </span>
+                  </div>
                 </div>
               </div>
-              <button
-                className="btn-icon w-full"
-                type="button"
-                onClick={() => setShowEdit(true)}
-              >
-                <Edit2 className="h-4 w-4" />
-                <span>Edit Profile</span>
-              </button>
             </div>
 
             <div className="section-card space-y-3">
-              <div className="text-sm font-semibold">Contact Details</div>
-              <div className="text-sm"><span className="text-textMuted">Phone:</span> {employee.contact || "-"}</div>
-              <div className="text-sm"><span className="text-textMuted">Email:</span> {employee.email || "-"}</div>
-              <div className="text-sm"><span className="text-textMuted">Address:</span> {employee.address || "-"}</div>
+              <div className="text-sm font-semibold border-b border-border pb-2 mb-2">Contact Details</div>
+              <div className="grid grid-cols-1 gap-2 text-sm">
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">Phone</div>
+                  <div>{employee.contact || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">Email</div>
+                  <div>{employee.email || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">Address</div>
+                  <div className="break-words">{employee.address || "-"}</div>
+                </div>
+              </div>
             </div>
 
             <div className="section-card space-y-3">
-              <div className="text-sm font-semibold">Bank Details</div>
-              <div className="text-sm"><span className="text-textMuted">Bank:</span> {employee.bankName || "-"}</div>
-              <div className="text-sm"><span className="text-textMuted">A/C No:</span> {employee.accountNumber || "-"}</div>
-              <div className="text-sm"><span className="text-textMuted">IFSC:</span> {employee.ifscCode || "-"}</div>
-              <div className="text-sm"><span className="text-textMuted">Branch:</span> {employee.branchName || "-"}</div>
+              <div className="text-sm font-semibold border-b border-border pb-2 mb-2">Bank Details</div>
+              <div className="grid grid-cols-1 gap-2 text-sm">
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">Bank</div>
+                  <div>{employee.bankName || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">A/C No</div>
+                  <div className="font-mono text-xs sm:text-sm">{employee.accountNumber || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">IFSC</div>
+                  <div className="font-mono text-xs sm:text-sm">{employee.ifscCode || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-textMuted uppercase tracking-wide">Branch</div>
+                  <div>{employee.branchName || "-"}</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="section-card lg:col-span-2 space-y-4">
-            <div className="section-title">Assignments</div>
+          <div className="section-card lg:col-span-2">
+            <div className="section-header">
+              <h1 className="section-title">Project Assignments</h1>
+              <div className="text-xs text-textMuted uppercase tracking-widest">Active & Past Purchase Orders</div>
+            </div>
             {assignments.length === 0 ? (
-              <div className="text-sm text-textMuted">No POs assigned.</div>
+              <div className="mt-6 text-center py-12 bg-gray-50/50 rounded-lg border border-dashed border-border">
+                <div className="text-sm text-textMuted">No purchase orders assigned to this employee.</div>
+              </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-responsive mt-4">
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>PO Number</th>
-                      <th>Company</th>
-                      <th>Period</th>
-                      <th>Status</th>
-                      <th className="text-right">Action</th>
+                      <th className="w-32">PO Number</th>
+                      <th>Company / Account</th>
+                      <th className="w-48">Validity Period</th>
+                      <th className="w-24">Status</th>
+                      <th className="w-10 text-right" />
                     </tr>
                   </thead>
                   <tbody>
                     {assignments.map((po: any) => (
                       <tr key={po.id}>
-                        <td className="text-red-700 font-semibold">{po.poNumber}</td>
-                        <td>{po.account?.companyName || "-"}</td>
-                        <td>{formatDate(po.validFrom)} &rarr; {formatDate(po.validTo)}</td>
+                        <td className="font-bold text-textPrimary">{po.poNumber}</td>
+                        <td>
+                          <div className="font-medium text-textPrimary">{po.account?.companyName || "-"}</div>
+                          <div className="text-[10px] text-textMuted uppercase">{po.serviceType || "Service"}</div>
+                        </td>
+                        <td className="text-xs">
+                          {formatDate(po.validFrom)} &ndash; {formatDate(po.validTo)}
+                        </td>
                         <td>
                           <span className={`badge ${po.projectStatus === "CANCELLED"
                             ? "badge-danger"
@@ -179,15 +224,12 @@ export default function EmployeeDetailPage() {
                             }`}>{po.projectStatus || "ACTIVE"}</span>
                         </td>
                         <td className="text-right">
-                          <div className="table-actions justify-end">
-                            <IconButton
-                              icon={<Eye className="h-4 w-4" />}
-                              tooltip="View PO"
-                              onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
-                              ariaLabel="View PO"
-                              className="icon-button-eye"
-                            />
-                          </div>
+                          <IconButton
+                            icon={<Eye className="h-4 w-4" />}
+                            tooltip="View PO"
+                            onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
+                            ariaLabel="View PO"
+                          />
                         </td>
                       </tr>
                     ))}
@@ -204,13 +246,13 @@ export default function EmployeeDetailPage() {
             onClick={() => setShowEdit(false)}
           >
             <div
-              className="w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl"
+              className="w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between mb-4">
                 <div className="text-lg font-semibold">Edit Profile</div>
                 <button
-                  className="inline-flex items-center gap-2 rounded-md px-3 py-2 bg-sky-600 text-white hover:bg-sky-700 transition duration-150"
+                  className="btn-ghost"
                   type="button"
                   onClick={() => setShowEdit(false)}
                   disabled={saving}
@@ -218,7 +260,7 @@ export default function EmployeeDetailPage() {
                   Close
                 </button>
               </div>
-              <div className="mt-4 space-y-4">
+              <div className="space-y-4">
                 <div className="form-grid">
                   <div>
                     <label className="text-sm text-textMuted">Employee Name</label>
@@ -228,7 +270,7 @@ export default function EmployeeDetailPage() {
                     <label className="text-sm text-textMuted">Contact Number</label>
                     <input className="input mt-2" placeholder="e.g., 9876543210" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
                   </div>
-                  <div className="col-span-2">
+                  <div className="col-span-1 sm:col-span-2">
                     <label className="text-sm text-textMuted">Address</label>
                     <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
                   </div>
@@ -264,12 +306,12 @@ export default function EmployeeDetailPage() {
                     </select>
                   </div>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex gap-3 pt-2">
                   <button className="btn-icon" type="button" onClick={onSave} disabled={saving}>
                     {saving ? <div className="spinner" /> : null}
                     <span>{saving ? "Saving..." : "Save Profile"}</span>
                   </button>
-                  <button className="btn-black" type="button" onClick={() => setShowEdit(false)} disabled={saving}>
+                  <button className="btn-ghost" type="button" onClick={() => setShowEdit(false)} disabled={saving}>
                     Cancel
                   </button>
                 </div>
@@ -277,7 +319,7 @@ export default function EmployeeDetailPage() {
             </div>
           </div>
         )}
-      </div>
+      </PageShell>
     </AppShell>
   );
 }

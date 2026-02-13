@@ -1,9 +1,10 @@
+import path from "path";
+import fs from "fs";
 import { assembleInvoicePrint } from "./invoiceAssembler";
 import { assembleCreditNotePrint } from "./creditNoteAssembler";
 import { assembleDebitNotePrint } from "./debitNoteAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem, type DocumentPdfTotals } from "./documentPdfRenderer";
 import { amountToWords } from "../utils/amountToWords";
-import path from "node:path";
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
@@ -87,7 +88,7 @@ export async function generateInvoicePdf(invoiceId: string) {
         path.resolve(process.cwd(), "assets/gg-logo.png"),
         path.resolve(process.cwd(), "api/assets/gg-logo.png"),
         path.resolve(__dirname, "../../../assets/gg-logo.png")
-      ].find(p => require("fs").existsSync(p)) || "",
+      ].find(p => fs.existsSync(p)) || "",
     },
     documentInfoLeft: [
       { label: "GSTIN No", value: dto.company.gstin },
@@ -100,7 +101,12 @@ export async function generateInvoicePdf(invoiceId: string) {
       { label: "Division", value: dto.company.gstDivision },
       { label: "Commissionerate", value: dto.company.gstCommissionerate },
       { label: "Date", value: dto.invoiceDate },
+      { label: "PO Date", value: dto.poDate },
     ],
+    poNumber: dto.poNumber,
+    poDate: dto.poDate,
+    invoiceNumber: dto.invoiceNumber,
+    invoiceDate: dto.invoiceDate,
     buyer: {
       name: dto.account.companyName,
       address: dto.account.address || "",
@@ -176,7 +182,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
         path.resolve(process.cwd(), "assets/logo.png"),
         path.resolve(process.cwd(), "api/assets/logo.png"),
         path.resolve(__dirname, "../../../assets/logo.png")
-      ].find(p => require("fs").existsSync(p)) || "",
+      ].find(p => fs.existsSync(p)) || "",
     },
     documentInfoLeft: [
       { label: "Credit Note No", value: dto.creditNoteNumber },
@@ -221,6 +227,10 @@ export async function generateCreditNotePdf(creditNoteId: string) {
       }
       : undefined,
     notes: defaultNotes,
+    creditNoteNumber: dto.creditNoteNumber,
+    creditNoteDate: dto.creditNoteDate,
+    poNumber: dto.poNumber,
+    poDate: dto.poDate,
   };
 
   return renderDocumentPdf(doc);
@@ -316,6 +326,10 @@ export async function generateDebitNotePdf(debitNoteId: string) {
       }
       : undefined,
     notes: defaultNotes,
+    debitNoteNumber: dto.debitNoteNumber,
+    debitNoteDate: dto.debitNoteDate,
+    poNumber: dto.poNumber,
+    poDate: dto.poDate,
   };
 
   return renderDocumentPdf(doc);

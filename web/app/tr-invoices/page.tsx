@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AppShell } from "../../components/AppShell";
+import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
+import { DataTable } from "../../components/DataTable";
+import { LoadingSpinner } from "../../components/LoadingSpinner";
+import { useToast } from "../../components/ToastProvider";
+import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
+import { IconButton } from "../../components/ui/IconButton";
+import { formatDate } from "../../lib/dateUtils";
+
+export default function TravelInvoicesPage() {
+  const router = useRouter();
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const toast = useToast();
+
+  async function load() {
+    setLoading(true);
+    const data = await apiFetch<any[]>("/travel-invoices");
+    setInvoices(data);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  // Auto-refresh when page becomes visible
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    const handleFocus = () => load();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
+
+  function openPdf(id: string) {
+    const token = getToken();
+    const url = `${API_BASE_URL}/travel-invoices/${id}/pdf`;
+    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  function openDetails(id: string) {
+    router.push(`/tr-invoices/${id}`);
+  }
+
+  function openEdit(id: string) {
+    router.push(`/tr-invoices/${id}?edit=1`);
+  }
+
+  function openPreview(id: string) {
+    router.push(`/tr-invoices/${id}/preview`);
+  }
+
+  async function onDelete(id: string) {
+    if (!confirm("Delete this travel invoice?")) return;
+    try {
+      await apiFetch(`/travel-invoices/${id}`, { method: "DELETE" });
+      toast.push("Travel invoice deleted.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete travel invoice.", "error");
+    }
+  }
+
+  async function onIssueIrn(id: string) {
+    if (!confirm("Generate IRN for this travel invoice?")) return;
+    try {
+      await apiFetch(`/travel-invoices/${id}/issue`, { method: "POST" });
+      toast.push("IRN generated.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to generate IRN.", "error");
+    }
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="section-card">
+          <div className="section-header">
+            <h2 className="section-title">Travel Invoice List</h2>
+            <div className="flex items-center gap-3">
+              <button className="btn-action btn-action-create" onClick={() => { router.push("/tr-invoices/create"); }}>
+                <Plus className="h-5 w-5" />
+                <span>Create Travel Invoice</span>
+              </button>
+              {loading && <LoadingSpinner />}
+            </div>
+          </div>
+          <DataTable
+            columns={[
+              {
+                key: "tr",
+                header: "Invoices",
+                sortable: true,
+                render: (inv) => (
+                  <button
+                    className="text-primary underline"
+                    type="button"
+                    onClick={() => openDetails(inv.id)}
+                  >
+                    {inv.trNumber}
+                  </button>
+                ),
+              },
+              {
+                key: "po",
+                header: "PO Number",
+                sortable: true,
+                sortBy: (inv) => inv.purchaseOrder?.poNumber,
+                render: (inv) =>
+                  inv.purchaseOrder?.id ? (
+                    <button
+                      className="text-primary underline"
+                      type="button"
+                      onClick={() => { router.push(`/purchase-orders/${inv.purchaseOrder.id}`); }}
+                    >
+                      {inv.purchaseOrder?.poNumber || "-"}
+                    </button>
+                  ) : (
+                    inv.purchaseOrder?.poNumber || "-"
+                  ),
+              },
+              {
+                key: "employee",
+                header: "Employee",
+                sortable: true,
+                sortBy: (inv) => inv.employee?.name,
+                render: (inv) =>
+                  inv.employeeId ? (
+                    <button
+                      className="text-primary underline text-left"
+                      type="button"
+                      onClick={() => { router.push(`/employees/${inv.employeeId}`); }}
+                    >
+                      {inv.employee?.name || "-"}
+                    </button>
+                  ) : (
+                    inv.employee?.name || "-"
+                  ),
+              },
+              { key: "date", header: "Date", sortable: true, render: (inv) => formatDate(inv.invoiceDate) },
+              { key: "total", header: "Total", sortable: true, render: (inv) => inv.total },
+              {
+                key: "status",
+                header: "Status",
+                sortable: true,
+                render: (inv) => {
+                  const status = inv.status || "DRAFT";
+                  const cls =
+                    status === "PAID"
+                      ? "badge badge-success"
+                      : status === "SUBMITTED" || status === "ISSUED"
+                        ? "badge badge-warning"
+                        : status === "CANCELLED"
+                          ? "badge badge-danger"
+                          : "badge badge-muted";
+                  return <span className={cls}>{status}</span>;
+                },
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (inv) => (
+                  <div className="table-actions">
+                    <IconButton
+                      icon={<Pencil className="h-4 w-4" />}
+                      tooltip="Edit"
+                      onClick={() => openEdit(inv.id)}
+                      ariaLabel="Edit"
+                    />
+                    <IconButton
+                      icon={<Eye className="h-4 w-4" />}
+                      tooltip="Preview PDF"
+                      onClick={() => openPreview(inv.id)}
+                      ariaLabel="Preview PDF"
+                      className="icon-button-eye"
+                    />
+                    {/* <IconButton
+                      icon={<Send className="h-4 w-4" />}
+                      tooltip="Generate IRN"
+                      onClick={() => onIssueIrn(inv.id)}
+                      ariaLabel="Generate IRN"
+                      disabled={inv.status !== "DRAFT" || !!inv.irn}
+                    /> */}
+                    <IconButton
+                      icon={<Download className="h-4 w-4" />}
+                      tooltip="Download PDF"
+                      onClick={() => openPdf(inv.id)}
+                      // disabled={inv.status === "CANCELLED"} // Enabled
+                      ariaLabel="Download PDF"
+                    />
+                    <IconButton
+                      icon={<Trash2 className="h-4 w-4" />}
+                      tooltip="Delete"
+                      onClick={() => onDelete(inv.id)}
+                      ariaLabel="Delete"
+                      disabled={inv.status !== "DRAFT" || !!inv.irn}
+                    />
+                  </div>
+                ),
+              },
+            ]}
+            data={invoices}
+          />
+        </div>
+      </div>
+    </AppShell>
+  );
+}

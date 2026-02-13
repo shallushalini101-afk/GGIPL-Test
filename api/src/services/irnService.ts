@@ -1,3 +1,4 @@
+
 export type IrnPartyDTO = {
   name: string;
   address: string;
@@ -119,27 +120,27 @@ export interface IrnService {
 
 export class CISPLIrnService implements IrnService {
   async createDocumentIRN(_input: DocumentIrnInput): Promise<IrnResult> {
-    throw new Error("CISPL IRN service not configured");
+    throw new Error("Legacy CISPL Service is deprecated. Use InvoiceIrnService.");
   }
 
   async cancelDocumentIRN(_input: IrnCancelInput): Promise<void> {
-    throw new Error("CISPL IRN service not configured");
+    throw new Error("Legacy CISPL Service is deprecated. Use InvoiceIrnService.");
   }
 
   async createIRN(_payload: IrnPayloadDTO): Promise<IrnResult> {
-    return this.createDocumentIRN({ documentType: "INV", documentNumber: _payload.invoice.number, payload: _payload });
+    throw new Error("Legacy CISPL Service is deprecated.");
   }
 
   async createCreditNoteIRN(_payload: CreditNoteIrnPayloadDTO): Promise<IrnResult> {
-    return this.createDocumentIRN({ documentType: "CRN", documentNumber: _payload.creditNote.number, payload: _payload });
+    throw new Error("Legacy CISPL Service is deprecated.");
   }
 
   async createDebitNoteIRN(_payload: DebitNoteIrnPayloadDTO): Promise<IrnResult> {
-    return this.createDocumentIRN({ documentType: "DBN", documentNumber: _payload.debitNote.number, payload: _payload });
+    throw new Error("Legacy CISPL Service is deprecated.");
   }
 
   async cancelIRN(_irnNumber: string): Promise<void> {
-    return this.cancelDocumentIRN({ documentType: "INV", irn: _irnNumber });
+    throw new Error("Legacy CISPL Service is deprecated.");
   }
 }
 
@@ -173,7 +174,9 @@ export class MockIrnService implements IrnService {
 
 export function getIrnService(mode?: string): IrnService {
   const selected = (mode || "").toUpperCase();
-  if (selected === "CISPL" || selected === "PROD") {
+  if (selected === "PROD") {
+    // We want to force usage of the NEW invoiceIrnService, so we disable the legacy factory for PROD.
+    // If legacy controller is hit, it will fail, which is good for debugging.
     return new CISPLIrnService();
   }
   return new MockIrnService();

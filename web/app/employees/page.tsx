@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/AppShell";
+import { PageShell } from "../../components/PageShell";
 import { apiFetch } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
@@ -69,29 +70,35 @@ export default function EmployeesPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
-        <div className="section-card">
-          <div className="section-header">
-            <h2 className="section-title flex items-center gap-2">
-              <IdCard className="h-5 w-5" />
-              Employee List
-            </h2>
-            <div className="flex items-center gap-3">
-              <SearchInput className="max-w-sm" placeholder="Search employees..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => { router.push("/employees/create"); }}>
+      <PageShell
+        title={
+          <div className="flex items-center gap-2">
+            <IdCard className="h-6 w-6 text-primary" />
+            <span>Employee List</span>
+          </div>
+        }
+        actions={
+          <>
+            <SearchInput className="w-full sm:w-auto sm:max-w-xs" placeholder="Search Name, Email, Phone..." value={search} onChange={setSearch} />
+            <div className="flex items-center gap-2">
+              <button className="btn-action btn-action-create w-full sm:w-auto justify-center" onClick={() => { router.push("/employees/create"); }}>
                 <Plus className="h-5 w-5" />
-                <span>Create Employee</span>
+                <span className="hidden sm:inline">Create Employee</span>
+                <span className="inline sm:hidden">Create</span>
               </button>
               {loading && <LoadingSpinner />}
             </div>
-          </div>
+          </>
+        }
+      >
+        <div className="bg-white rounded-md border border-border">
           <DataTable
             columns={[
               {
                 key: "srNo",
-                header: "Sr. No",
-                render: (_, idx) => <span className="text-textMuted">{idx + 1}</span>,
-                className: "w-16"
+                header: "#",
+                render: (_, idx) => <span className="text-textMuted font-mono text-sm">{(idx + 1).toString().padStart(2, "0")}</span>,
+                className: "w-14 text-center align-middle"
               },
               {
                 key: "name",
@@ -158,7 +165,7 @@ export default function EmployeesPage() {
             })}
           />
         </div>
-      </div>
+      </PageShell>
     </AppShell>
   );
 }

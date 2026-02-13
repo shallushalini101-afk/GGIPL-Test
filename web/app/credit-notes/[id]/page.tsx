@@ -186,15 +186,14 @@ export default function CreditNoteDetailPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="section-card space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="section-card">
+          <div className="section-header">
             <div>
-              <h2 className="section-title">{note.creditNoteNumber}</h2>
-              <div className="text-sm text-textMuted">
-                {formatPoNumber(note.poNumber || "-")} (
-                {invoice?.id ? (
+              <h1 className="section-title">{note.creditNoteNumber}</h1>
+              <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">
+                Ref: {formatPoNumber(note.poNumber || "-")} | {invoice?.id ? (
                   <button
-                    className="text-primary underline"
+                    className="text-primary underline font-medium"
                     type="button"
                     onClick={() => { router.push(`/invoices/${invoice.id}`); }}
                   >
@@ -203,7 +202,6 @@ export default function CreditNoteDetailPage() {
                 ) : (
                   formatInvNumber(invoice?.invoiceNumber || note.invoiceNumber || "-")
                 )}
-                )
               </div>
             </div>
             <span className={statusBadge(note.status)}>{note.status}</span>
@@ -408,29 +406,33 @@ export default function CreditNoteDetailPage() {
           </div>
         )}
 
-        <div className="section-card space-y-4">
-          <div className="form-section-title">Adjustment History</div>
-          {(note.adjustments || []).length === 0 && (
-            <div className="text-sm text-textMuted">No adjustments applied yet.</div>
-          )}
-          {(note.adjustments || []).length > 0 && (
-            <div className="table-wrap">
+        <div className="section-card">
+          <div className="section-header">
+            <h3 className="section-title text-sm">Adjustment History</h3>
+            <div className="text-[10px] text-textMuted uppercase tracking-widest">Applied to Invoices</div>
+          </div>
+          {(note.adjustments || []).length === 0 ? (
+            <div className="mt-4 text-center py-8 bg-gray-50/50 rounded-lg border border-dashed border-border">
+              <div className="text-sm text-textMuted">No adjustments applied yet.</div>
+            </div>
+          ) : (
+            <div className="table-responsive mt-4">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Invoice</th>
-                    <th>Date</th>
-                    <th className="amount-cell">Taxable Adjusted</th>
-                    <th className="amount-cell">GST Adjusted</th>
+                    <th>Invoice Number</th>
+                    <th className="w-32">Date</th>
+                    <th className="w-40 text-right">Taxable Adjusted</th>
+                    <th className="w-40 text-right">GST Adjusted</th>
                   </tr>
                 </thead>
                 <tbody>
                   {note.adjustments.map((adj: any, idx: number) => (
                     <tr key={`${adj.invoiceId}-${idx}`}>
-                      <td>{adj.invoiceNumber}</td>
+                      <td className="font-medium text-textPrimary">{adj.invoiceNumber}</td>
                       <td>{adj.invoiceDate}</td>
-                      <td className="amount-cell">{formatCurrency(adj.appliedTaxable || 0)}</td>
-                      <td className="amount-cell">{formatCurrency(Number(adj.appliedCgst || 0) + Number(adj.appliedSgst || 0) + Number(adj.appliedIgst || 0))}</td>
+                      <td className="text-right font-medium">{formatCurrency(adj.appliedTaxable || 0)}</td>
+                      <td className="text-right font-bold text-red-600">{formatCurrency(Number(adj.appliedCgst || 0) + Number(adj.appliedSgst || 0) + Number(adj.appliedIgst || 0))}</td>
                     </tr>
                   ))}
                 </tbody>

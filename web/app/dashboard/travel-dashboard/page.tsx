@@ -24,6 +24,7 @@ type Row = {
   billsNotYetInvoiced: number;
   amendmentsNeeded: number;
   remainingBalance: number;
+  invoiceNumbers: string[];
 };
 
 export default function TravelDashboardPage() {
@@ -35,7 +36,8 @@ export default function TravelDashboardPage() {
   const exportToExcel = () => {
     const headers = [
       "PO Number",
-      "Employee",
+      "PO Date",
+      "Invoice #s",
       "Total Allowed",
       "Advance Paid",
       "Bills Submitted",
@@ -47,7 +49,8 @@ export default function TravelDashboardPage() {
     ];
     const rows = filtered.map((r) => [
       r.poNumber || "-",
-      r.employeeName || "-",
+      r.poDate ? new Date(r.poDate).toLocaleDateString("en-IN") : "-",
+      (r.invoiceNumbers || []).join(", "),
       String(r.totalAllowed ?? 0),
       String(r.advancePaid ?? 0),
       String(r.billsSubmitted ?? 0),
@@ -108,13 +111,23 @@ export default function TravelDashboardPage() {
 
   return (
     <AppShell>
-      <div className="section-card space-y-4">
+      <div className="section-card">
         <div className="section-header">
-          <h1 className="section-title">Travel Dashboard</h1>
-          <div className="flex items-center gap-2">
-            <SearchInput className="max-w-sm" placeholder="Search by PO or Employee..." value={search} onChange={(v) => { setSearch(v); }} />
+          <div>
+            <h1 className="section-title">Travel Dashboard</h1>
+            <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">
+              Consolidated Travel PO & Expense Tracking
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <SearchInput
+              className="w-64"
+              placeholder="Search Invoice #, PO #, Employee..."
+              value={search}
+              onChange={(v) => setSearch(v)}
+            />
             <select
-              className="input max-w-[140px]"
+              className="input w-36"
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
             >
@@ -123,34 +136,30 @@ export default function TravelDashboardPage() {
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
-            <button className="btn-icon" type="button" onClick={exportToExcel}>
+            <button className="btn-black" type="button" onClick={exportToExcel}>
               Export Excel
             </button>
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-white px-4 py-3 text-sm text-textMuted">
-          Travel records are auto-generated from active Travel POs.
+
+        <div className="my-4 rounded-md border border-blue-100 bg-blue-50/50 px-4 py-2.5 text-xs text-blue-700 flex items-center gap-2">
+          <div className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />
+          Records are consolidated from all PO amendments and travel invoices.
         </div>
         <DataTable
           columns={[
             { key: "po", header: "PO #", sortable: true, sortBy: (r) => r.poNumber, render: (r) => highlight(r.poNumber || "-", search) },
             {
-              key: "employee",
-              header: "Employee",
+              key: "poDate",
+              header: "PO Date",
               sortable: true,
-              sortBy: (r) => r.employeeName,
-              render: (r) =>
-                r.employeeId ? (
-                  <button
-                    className="text-primary underline text-left"
-                    type="button"
-                    onClick={() => { router.push(`/employees/${r.employeeId}`); }}
-                  >
-                    {highlight(r.employeeName || "-", search)}
-                  </button>
-                ) : (
-                  highlight(r.employeeName || "-", search)
-                ),
+              sortBy: (r) => r.poDate,
+              render: (r) => r.poDate ? new Date(r.poDate).toLocaleDateString("en-IN") : "-",
+            },
+            {
+              key: "invoices",
+              header: "Invoice #s",
+              render: (r) => (r.invoiceNumbers && r.invoiceNumbers.length > 0) ? r.invoiceNumbers.join(", ") : "-",
             },
             { key: "allowed", header: <span className="amount-cell block w-full">Total Allowed</span>, sortable: true, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
             { key: "advance", header: <span className="amount-cell block w-full">Advance Paid</span>, sortable: true, render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
@@ -163,26 +172,26 @@ export default function TravelDashboardPage() {
           ]}
           data={filtered}
         />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-lg border border-red-600 bg-red-600 px-4 py-3 text-white">
-            <div className="text-sm">Total Travel Budget</div>
-            <div className="text-xl font-semibold">{formatCurrency(summary.totalAllowed)}</div>
-            <div className="text-xs">{summary.poCount} POs</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <div className="rounded-lg border border-red-100 bg-red-50 p-4">
+            <div className="text-[10px] font-bold text-red-600 uppercase tracking-wider mb-1">Total Travel Budget</div>
+            <div className="text-2xl font-bold text-gray-900">{formatCurrency(summary.totalAllowed)}</div>
+            <div className="mt-2 text-[10px] text-red-700/60 font-medium">FOR {summary.poCount} POs</div>
           </div>
-          <div className="rounded-lg border border-emerald-500 bg-emerald-500 px-4 py-3 text-white">
-            <div className="text-sm">Invoices Raised</div>
-            <div className="text-xl font-semibold">{formatCurrency(summary.invoicesRaised)}</div>
-            <div className="text-xs">{summary.poCount} POs</div>
+          <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-4">
+            <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider mb-1">Invoices Raised</div>
+            <div className="text-2xl font-bold text-gray-900">{formatCurrency(summary.invoicesRaised)}</div>
+            <div className="mt-2 text-[10px] text-emerald-700/60 font-medium">BILLED TO ACCOUNTS</div>
           </div>
-          <div className="rounded-lg border border-amber-500 bg-amber-500 px-4 py-3 text-white">
-            <div className="text-sm">Pending Invoicing</div>
-            <div className="text-xl font-semibold">{formatCurrency(summary.pendingInvoicing)}</div>
-            <div className="text-xs">{summary.poCount} POs</div>
+          <div className="rounded-lg border border-amber-100 bg-amber-50 p-4">
+            <div className="text-[10px] font-bold text-amber-600 uppercase tracking-wider mb-1">Pending Invoicing</div>
+            <div className="text-2xl font-bold text-gray-900">{formatCurrency(summary.pendingInvoicing)}</div>
+            <div className="mt-2 text-[10px] text-amber-700/60 font-medium">BILLS NOT YET INVOICED</div>
           </div>
-          <div className="rounded-lg border border-sky-500 bg-sky-500 px-4 py-3 text-white">
-            <div className="text-sm">Balance Remaining</div>
-            <div className="text-xl font-semibold">{formatCurrency(summary.remainingBalance)}</div>
-            <div className="text-xs">Available budget</div>
+          <div className="rounded-lg border border-sky-100 bg-sky-50 p-4">
+            <div className="text-[10px] font-bold text-sky-600 uppercase tracking-wider mb-1">Remaining Balance</div>
+            <div className="text-2xl font-bold text-gray-900">{formatCurrency(summary.remainingBalance)}</div>
+            <div className="mt-2 text-[10px] text-sky-700/60 font-medium">AVAILABLE TO SPEND</div>
           </div>
         </div>
       </div>

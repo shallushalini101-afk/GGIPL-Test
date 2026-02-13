@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
+import { PageShell } from "../../../../components/PageShell";
 import { apiFetch } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { IconButton } from "../../../../components/ui/IconButton";
+import { SearchableSelect } from "../../../../components/ui/SearchableSelect";
 
 export default function EditPurchaseOrderPage() {
   const router = useRouter();
@@ -190,188 +192,177 @@ export default function EditPurchaseOrderPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
-        <div className="section-card space-y-4">
-          <div className="section-title">{isAmendmentMode ? "Create Amendment" : "Edit Purchase Order"}</div>
+      <PageShell title={isAmendmentMode ? "Create Amendment" : "Edit Purchase Order"}>
+        <div className="bg-white rounded-md border border-border p-4 sm:p-6 space-y-6">
           {metadataOnly && (
-            <div className="text-sm text-textMuted">
+            <div className="text-sm text-textMuted bg-gray-50 p-2 rounded border border-gray-100">
               Only non-financial details can be edited after submission.
             </div>
           )}
-          <div className="form-section-title">Contract Details</div>
-          <div className="form-grid">
-            <div>
-              <label className="text-sm text-textMuted">PO Number</label>
-              <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
-              {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">PO Date</label>
-              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
-              {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Project Status</label>
-              <select
-                className="input mt-2"
-                value={form.projectStatus || "ACTIVE"}
-                onChange={(e) => setForm({ ...form, projectStatus: e.target.value })}
-              >
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="COMPLETED">COMPLETED</option>
-                <option value="CANCELLED">CANCELLED</option>
-              </select>
-              {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
-            </div>
-            <div className="col-span-2">
-              <label className="text-sm text-textMuted">PO Title / Project Name (optional)</label>
-              <input
-                className="input mt-2"
-                value={form.projectName || ""}
-                placeholder="e.g., Travel Support"
-                onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
-                disabled={metadataOnly}
-              />
-              {fieldErrors.projectName && <div className="form-error mt-1">{fieldErrors.projectName}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Reporting Manager (Optional)</label>
-              <input
-                className="input mt-2"
-                value={form.reportingManager || ""}
-                placeholder="e.g., John Doe"
-                onChange={(e) => setForm({ ...form, reportingManager: e.target.value })}
-                disabled={metadataOnly}
-              />
-              {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Account</label>
-              <select className="input mt-2" disabled={metadataOnly} value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
-                <option value="">Select Account</option>
-                {accounts.filter((a) => a.isActive).map((a) => (
-                  <option key={a.id} value={a.id}>{a.companyName}</option>
-                ))}
-              </select>
-              {fieldErrors.accountId && <div className="form-error mt-1">{fieldErrors.accountId}</div>}
-            </div>
-            <div className="col-span-2">
-              <label className="text-sm text-textMuted">Employees</label>
-              <div className="mt-2 relative">
-                <button
-                  className="input flex items-center justify-between"
-                  type="button"
-                  disabled={metadataOnly}
-                  onClick={() => setEmployeeOpen((v) => !v)}
+          <div className="space-y-4">
+            <div className="form-section-title">Contract Details</div>
+            <div className="form-grid">
+              <div>
+                <label className="text-sm text-textMuted">PO Number</label>
+                <input className="input mt-2" placeholder="e.g., PO-2026-001" value={form.poNumber || ""} onChange={(e) => setForm({ ...form, poNumber: e.target.value })} />
+                {fieldErrors.poNumber && <div className="form-error mt-1">{fieldErrors.poNumber}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">PO Date</label>
+                <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Project Status</label>
+                <select
+                  className="input mt-2"
+                  value={form.projectStatus || "ACTIVE"}
+                  onChange={(e) => setForm({ ...form, projectStatus: e.target.value })}
                 >
-                  <span>
-                    {(form.employeeIds || []).length > 0
-                      ? `${(form.employeeIds || []).length} selected`
-                      : "Select employees"}
-                  </span>
-                  <span className="text-textMuted">▾</span>
-                </button>
-                {employeeOpen && !metadataOnly && (
-                  <div className="absolute left-0 right-0 mt-2 rounded-md border border-border bg-white p-2 max-h-48 overflow-y-auto shadow-md z-20">
-                    <input
-                      className="input mb-2 text-sm h-9"
-                      placeholder="Search employees..."
-                      value={employeeSearch}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setEmployeeSearch(e.target.value)}
-                    />
-                    {employees
-                      .filter((e) => (e.isActive || (form.employeeIds || []).includes(e.id)) && e.name.toLowerCase().includes(employeeSearch.toLowerCase()))
-                      .map((e) => {
-                        const checked = (form.employeeIds || []).includes(e.id);
-                        return (
-                          <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => {
-                                const next = checked
-                                  ? (form.employeeIds || []).filter((id: string) => id !== e.id)
-                                  : [...(form.employeeIds || []), e.id];
-                                setForm({ ...form, employeeIds: next });
-                              }}
-                            />
-                            <span>{e.name}</span>
-                          </label>
-                        );
-                      })}
-                    {employees.filter((e) => (e.isActive || (form.employeeIds || []).includes(e.id)) && e.name.toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
-                      <div className="text-sm text-textMuted p-2 text-center">No employees found</div>
-                    )}
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+                {fieldErrors.projectStatus && <div className="form-error mt-1">{fieldErrors.projectStatus}</div>}
+              </div>
+              <div className="col-span-1 sm:col-span-2">
+                <label className="text-sm text-textMuted">PO Title / Project Name (optional)</label>
+                <input
+                  className="input mt-2"
+                  value={form.projectName || ""}
+                  placeholder="e.g., Travel Support"
+                  onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
+                  disabled={metadataOnly}
+                />
+                {fieldErrors.projectName && <div className="form-error mt-1">{fieldErrors.projectName}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Reporting Manager (Optional)</label>
+                <input
+                  className="input mt-2"
+                  value={form.reportingManager || ""}
+                  placeholder="e.g., John Doe"
+                  onChange={(e) => setForm({ ...form, reportingManager: e.target.value })}
+                  disabled={metadataOnly}
+                />
+                {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Account</label>
+                <select className="input mt-2" disabled={metadataOnly} value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
+                  <option value="">Select Account</option>
+                  {accounts.filter((a) => a.isActive).map((a) => (
+                    <option key={a.id} value={a.id}>{a.companyName}</option>
+                  ))}
+                </select>
+                {fieldErrors.accountId && <div className="form-error mt-1">{fieldErrors.accountId}</div>}
+              </div>
+              <div className="col-span-1 sm:col-span-2">
+                <label className="text-sm text-textMuted">Employees</label>
+                <div className="mt-2 relative">
+                  <button
+                    className="input flex items-center justify-between"
+                    type="button"
+                    disabled={metadataOnly}
+                    onClick={() => setEmployeeOpen((v) => !v)}
+                  >
+                    <span>
+                      {(form.employeeIds || []).length > 0
+                        ? `${(form.employeeIds || []).length} selected`
+                        : "Select employees"}
+                    </span>
+                    <span className="text-textMuted">▾</span>
+                  </button>
+                  {employeeOpen && !metadataOnly && (
+                    <div className="absolute left-0 right-0 mt-2 rounded-md border border-border bg-white p-2 max-h-48 overflow-y-auto shadow-md z-20">
+                      <input
+                        className="input mb-2 text-sm h-9"
+                        placeholder="Search employees..."
+                        value={employeeSearch}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => setEmployeeSearch(e.target.value)}
+                      />
+                      {employees
+                        .filter((e) => (e.isActive || (form.employeeIds || []).includes(e.id)) && e.name.toLowerCase().includes(employeeSearch.toLowerCase()))
+                        .map((e) => {
+                          const checked = (form.employeeIds || []).includes(e.id);
+                          return (
+                            <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  const next = checked
+                                    ? (form.employeeIds || []).filter((id: string) => id !== e.id)
+                                    : [...(form.employeeIds || []), e.id];
+                                  setForm({ ...form, employeeIds: next });
+                                }}
+                              />
+                              <span>{e.name}</span>
+                            </label>
+                          );
+                        })}
+                      {employees.filter((e) => (e.isActive || (form.employeeIds || []).includes(e.id)) && e.name.toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
+                        <div className="text-sm text-textMuted p-2 text-center">No employees found</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {(form.employeeIds || []).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                    {(form.employeeIds || []).map((id: string) => {
+                      const emp = employees.find((e) => e.id === id);
+                      return (
+                        <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
+                          {emp?.name || "Employee"}
+                          <button
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
+                            type="button"
+                            disabled={metadataOnly}
+                            aria-label="Remove employee"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
+                              })
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
+                {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
               </div>
-              {(form.employeeIds || []).length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                  {(form.employeeIds || []).map((id: string) => {
-                    const emp = employees.find((e) => e.id === id);
-                    return (
-                      <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
-                        {emp?.name || "Employee"}
-                        <button
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
-                          type="button"
-                          disabled={metadataOnly}
-                          aria-label="Remove employee"
-                          onClick={() =>
-                            setForm({
-                              ...form,
-                              employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
-                            })
-                          }
-                        >
-                          ×
-                        </button>
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-              {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Start Date</label>
-              <input
-                className="input mt-2"
-                type="date"
-                placeholder="e.g., 2026-02-11"
-                value={form.validFrom || ""}
-                onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
-              />
-              {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">End Date</label>
-              <input className="input mt-2" type="date" placeholder="e.g., 2026-12-31" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
-              {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Total Amount (optional)</label>
-              <input
-                className="input mt-2"
-                type="number"
-                disabled={metadataOnly}
-                placeholder="e.g., 250000"
-                value={form.totalAmount ?? ""}
-                onChange={(e) => setForm({ ...form, totalAmount: Number(e.target.value) })}
-              />
-              {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
+              <div>
+                <label className="text-sm text-textMuted">Start Date</label>
+                <input
+                  className="input mt-2"
+                  type="date"
+                  placeholder="e.g., 2026-02-11"
+                  value={form.validFrom || ""}
+                  onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
+                />
+                {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">End Date</label>
+                <input className="input mt-2" type="date" placeholder="e.g., 2026-12-31" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+                {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
+              </div>
             </div>
           </div>
 
-          <div className="mt-6">
+          <div className="space-y-4">
             <div className="form-section-title">PO Items</div>
             <button className="btn mt-2" disabled={itemsLocked} onClick={addItem} type="button">
               <Plus className="h-4 w-4" />
               Add Item
             </button>
 
-            <div className="mt-3 table-wrap">
+            <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
@@ -397,16 +388,15 @@ export default function EditPurchaseOrderPage() {
                           {String(idx + 1).padStart(4, "0")}
                         </td>
                         <td>
-                          <select
-                            className={`input ${fieldErrors[`items.${idx}.serviceId`] ? "border-error" : ""}`}
-                            disabled={itemsLocked}
+                          <SearchableSelect
+                            options={services.filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.name }))}
                             value={i.serviceId || ""}
-                            onChange={(e) => {
-                              const service = services.find((s) => s.id === e.target.value);
+                            onChange={(val) => {
+                              const service = services.find((s) => s.id === val);
                               updateItem(idx, {
-                                serviceId: e.target.value,
+                                serviceId: val,
                                 hsnSac: service?.hsnSac || "",
-                                description: service?.name || i.description || "",
+                                description: i.description || service?.name || "",
                               });
                               setFieldErrors(prev => {
                                 const next = { ...prev };
@@ -415,12 +405,10 @@ export default function EditPurchaseOrderPage() {
                                 return next;
                               });
                             }}
-                          >
-                            <option value="">Select Service</option>
-                            {services.filter((s) => s.isActive).map((s) => (
-                              <option key={s.id} value={s.id}>{s.name}</option>
-                            ))}
-                          </select>
+                            placeholder="Select Service"
+                            disabled={itemsLocked}
+                            error={!!fieldErrors[`items.${idx}.serviceId`]}
+                          />
                           {fieldErrors[`items.${idx}.serviceId`] && (
                             <div className="form-error mt-1 text-xs">{fieldErrors[`items.${idx}.serviceId`]}</div>
                           )}
@@ -508,23 +496,23 @@ export default function EditPurchaseOrderPage() {
             )}
           </div>
 
-          <div className="mt-4">
+          <div className="space-y-4">
             <label className="text-sm text-textMuted">Remarks (optional)</label>
             <textarea className="input mt-2" rows={3} placeholder="e.g., Additional notes or special instructions" value={form.remarks || ""} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
             {fieldErrors.remarks && <div className="form-error mt-1">{fieldErrors.remarks}</div>}
           </div>
 
-          <div className="mt-4 flex gap-3">
-            <button className="btn-icon" onClick={onSave} disabled={saving}>
+          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border">
+            <button className={`btn-action ${isAmendmentMode ? "btn-action-create" : "btn-action-save"} w-full sm:w-auto justify-center`} onClick={onSave} disabled={saving}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Saving..." : (isAmendmentMode ? "Create Amendment" : "Update PO")}</span>
             </button>
-            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
+            <button className="btn-black w-full sm:w-auto justify-center" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>
         </div>
-      </div>
+      </PageShell>
     </AppShell>
   );
 }

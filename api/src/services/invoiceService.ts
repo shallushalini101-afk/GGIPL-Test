@@ -96,7 +96,7 @@ export async function createInvoiceWithSnapshot(input: {
       }
     }
 
-    let adjustedCreditNotes: Array<{
+    const adjustedCreditNotes: Array<{
       before: any;
       after: any;
       appliedTaxable: number;

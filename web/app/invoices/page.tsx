@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "../../components/AppShell";
+import { PageShell } from "../../components/PageShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
@@ -82,24 +83,24 @@ export default function InvoicesPage() {
     }
   }
 
+  const PageShellActions = (
+    <div className="flex items-center gap-3 w-full sm:w-auto">
+      <SearchInput className="w-full sm:max-w-xs" placeholder="Search Invoice #, PO #, Employee..." value={search} onChange={setSearch} />
+      <button className="btn-action btn-action-create flex-shrink-0" onClick={() => { router.push("/invoices/create"); }}>
+        <Plus className="h-5 w-5" />
+        <span className="hidden sm:inline">Create Invoice</span>
+      </button>
+      {loading && <LoadingSpinner />}
+    </div>
+  );
+
   return (
     <AppShell>
-      <div className="space-y-6">
+      <PageShell
+        title="Invoices"
+        actions={PageShellActions}
+      >
         <div className="section-card">
-          <div className="section-header">
-            <h2 className="section-title flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Invoice List
-            </h2>
-            <div className="flex items-center gap-3">
-              <SearchInput className="max-w-sm" placeholder="Search invoices..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => { router.push("/invoices/create"); }}>
-                <Plus className="h-5 w-5" />
-                <span>Create Invoice</span>
-              </button>
-              {loading && <LoadingSpinner />}
-            </div>
-          </div>
           <DataTable
             columns={[
               {
@@ -232,7 +233,7 @@ export default function InvoicesPage() {
             })}
           />
         </div>
-      </div>
+      </PageShell>
     </AppShell>
   );
 }

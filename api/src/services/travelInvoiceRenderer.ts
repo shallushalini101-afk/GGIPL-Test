@@ -1,5 +1,7 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
+import path from "path";
+import fs from "fs";
 import { TravelInvoicePrintDTO } from "./travelInvoiceAssembler";
 
 const rupee = (value: number) =>
@@ -18,12 +20,11 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   y += 18;
 
   // LOGO
-  const path = require("path");
   const logoPath = [
     path.join(process.cwd(), "assets", "gg-logo.png"),
     path.join(process.cwd(), "api", "assets", "gg-logo.png"),
     path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
-  ].find(p => require("fs").existsSync(p)) || "";
+  ].find(p => fs.existsSync(p)) || "";
 
   if (logoPath) {
     doc.image(logoPath, left + pageWidth / 2 - 25, y, { width: 50 });

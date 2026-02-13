@@ -10,6 +10,7 @@ export type InvoicePrintDTO = {
   total: number;
   employeeName: string;
   poNumber: string;
+  poDate: string;
   serviceType?: string;
   travelItems?: Array<{
     category: string;
@@ -104,6 +105,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     total: Number(invoice.total),
     employeeName: invoice.employee.name,
     poNumber: invoice.purchaseOrder.poNumber,
+    poDate: invoice.purchaseOrder.poDate.toISOString().slice(0, 10),
     serviceType: invoice.purchaseOrder.serviceType,
     travelItems: (invoice.travelItems || []).map((item) => ({
       category: item.category,

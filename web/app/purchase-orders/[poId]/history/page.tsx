@@ -50,17 +50,17 @@ export default function PurchaseOrderHistoryPage() {
         <div className="section-card">
           <div className="section-header">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm">
                 <Clock className="h-5 w-5" />
               </span>
               <div>
-                <div className="text-xl font-semibold text-gray-900">Amendment History</div>
-                <div className="text-sm text-textMuted">Timeline for PO: <span className="font-medium text-gray-900">{po.poNumber}</span></div>
+                <h1 className="section-title">Amendment History</h1>
+                <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">Timeline for PO: <span className="font-bold text-gray-900">{po.poNumber}</span></div>
               </div>
             </div>
             <div className="text-right">
-              <div className="text-sm text-textMuted">Vendor / Account</div>
-              <div className="text-base font-semibold text-gray-900">{po.account?.companyName || "-"}</div>
+              <div className="text-[10px] text-textMuted uppercase tracking-widest">Vendor / Account</div>
+              <div className="text-base font-bold text-gray-900">{po.account?.companyName || "-"}</div>
             </div>
           </div>
         </div>
@@ -115,26 +115,26 @@ export default function PurchaseOrderHistoryPage() {
                           <span>This {label} Amount</span>
                           <span className="font-semibold text-textPrimary">{formatCurrency(entry.totalAmount || 0)}</span>
                         </div>
-                        <div className="mt-4 table-wrap">
-                          <table className="table table-auto">
+                        <div className="mt-4 table-responsive">
+                          <table className="table">
                             <thead>
                               <tr>
                                 <th>Service Type</th>
-                                <th>Billing Type</th>
-                                <th className="amount-cell">Rate</th>
-                                <th>Qty</th>
-                                <th className="amount-cell">Total</th>
+                                <th className="w-40">Billing Type</th>
+                                <th className="w-32 text-right">Rate</th>
+                                <th className="w-20 text-right">Qty</th>
+                                <th className="w-32 text-right">Total</th>
                               </tr>
                             </thead>
                             <tbody>
                               {(entry.items || []).length === 0 ? (
                                 <tr>
-                                  <td colSpan={5} className="text-center text-sm text-textMuted">No services listed.</td>
+                                  <td colSpan={5} className="text-center py-4 text-sm text-textMuted">No services listed for this amendment.</td>
                                 </tr>
                               ) : (
                                 (entry.items || []).map((item: any, idx: number) => (
                                   <tr key={`${entry.poId}-${idx}`}>
-                                    <td>{item.serviceName}</td>
+                                    <td className="font-medium text-textPrimary">{item.serviceName}</td>
                                     <td>
                                       <span className={
                                         item.billingType === "MONTHLY_FEE"
@@ -148,9 +148,9 @@ export default function PurchaseOrderHistoryPage() {
                                         {item.billingType || "-"}
                                       </span>
                                     </td>
-                                    <td className="amount-cell">{formatCurrency(item.unitPrice || 0)}</td>
-                                    <td>{item.quantity}</td>
-                                    <td className="amount-cell">{formatCurrency(item.total || 0)}</td>
+                                    <td className="text-right font-medium">{formatCurrency(item.unitPrice || 0)}</td>
+                                    <td className="text-right">{item.quantity}</td>
+                                    <td className="text-right font-bold text-textPrimary">{formatCurrency(item.total || 0)}</td>
                                   </tr>
                                 ))
                               )}

@@ -7,6 +7,7 @@ export const breadcrumbLabelMap: Record<string, string> = {
   invoices: "Invoices",
   "credit-notes": "Credit Notes",
   "debit-notes": "Debit Notes",
+  "tr-invoices": "TR Invoices",
   "travel-invoices": "Travel Invoices",
   "audit-logs": "Audit Logs",
   accounts: "Accounts",

@@ -60,6 +60,7 @@ export async function travelDashboard(_req: Request, res: Response) {
         amendmentsNeeded: 0,
         billsPendingSubmission: 0,
         billsNotYetInvoiced: 0,
+        invoiceNumbers: new Set<string>(),
       });
     }
     return consolidatedMap.get(key);
@@ -82,6 +83,7 @@ export async function travelDashboard(_req: Request, res: Response) {
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
     entry.billsPendingSubmission += Number(inv.billsPendingSubmission || 0);
     entry.billsNotYetInvoiced += Number(inv.billsNotYetInvoiced || 0);
+    if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
 
   // 4. Aggregate from TravelAdvances (Sum actual transactions)
@@ -109,6 +111,7 @@ export async function travelDashboard(_req: Request, res: Response) {
       advancePaid: actualAdvanceTotal,
       billsPending,
       remainingBalance,
+      invoiceNumbers: Array.from(row.invoiceNumbers),
     };
   });
 

@@ -117,36 +117,34 @@ export default function PurchaseOrderFinancialsPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="section-card space-y-2">
-          <div className="flex items-center justify-between">
+        <div className="section-card">
+          <div className="section-header">
             <div>
-              <div className="section-title text-primary">Financial Dashboard</div>
-              <div className="text-sm text-textMuted">
+              <h1 className="section-title text-primary">Financial Dashboard</h1>
+              <div className="text-sm text-textMuted mt-1">
                 {po.poNumber} | {po.account?.companyName || "-"} | {(po.employees || []).map((pe: any) => pe.employee?.name).filter(Boolean).join(", ") || "-"}
               </div>
             </div>
-            <div className="table-actions">
+            <div className="flex items-center gap-3">
               <button
                 className="btn-black"
                 type="button"
                 onClick={() => { router.push(`/purchase-orders/${po.id}`); }}
               >
-                <ArrowLeft className="h-4 w-4 text-white" />
+                <ArrowLeft className="h-4 w-4" />
                 Back to PO
               </button>
               <button
-                className="inline-flex items-center gap-2 rounded-md px-3 py-2 bg-amber-400 text-black hover:bg-amber-500 transition duration-150 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-md px-4 py-2 bg-amber-400 text-black hover:bg-amber-500 transition duration-150 disabled:opacity-50 font-medium text-sm"
                 type="button"
                 onClick={() => {
-                  if (!allowAdvance) {
-                    return;
-                  }
+                  if (!allowAdvance) return;
                   setShowAdvanceModal(true);
                 }}
                 disabled={!allowAdvance}
-                title={!allowAdvance ? "Advance is available only for POs with Travel service items" : "Record Advance"}
+                title={!allowAdvance ? "Advance available only for Travel POs" : "Record Advance"}
               >
-                <Wallet className="h-4 w-4 text-black" />
+                <Wallet className="h-4 w-4" />
                 Record Advance
               </button>
             </div>
@@ -155,40 +153,40 @@ export default function PurchaseOrderFinancialsPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="section-card border-2 border-red-200">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <div className="flex items-center gap-2 text-red-700 font-semibold">
-                <FileText className="h-4 w-4" />
-                Standard Invoices (ES)
+            <div className="section-header">
+              <div className="flex items-center gap-2 font-bold text-red-700">
+                <FileText className="h-5 w-5" />
+                Standard Invoices
               </div>
-              <span className="badge badge-danger">Total: {formatCurrency(standardTotal)}</span>
+              <span className="badge badge-danger px-3 py-1 text-sm font-bold">Total: {formatCurrency(standardTotal)}</span>
             </div>
-            <div className="mt-3 table-wrap">
+            <div className="table-responsive">
               <table className="table">
                 <thead>
                   <tr>
                     <th>Invoice #</th>
                     <th>Date</th>
-                    <th className="amount-cell">Amount</th>
-                    <th>Action</th>
+                    <th className="text-right">Amount</th>
+                    <th className="text-center w-32">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {invoices.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="text-center text-textMuted">No standard invoices found.</td>
+                      <td colSpan={4} className="text-center text-textMuted py-8">No standard invoices found.</td>
                     </tr>
                   ) : (
                     invoices.map((inv) => (
                       <tr key={inv.id}>
-                        <td>
-                          <button className="text-primary underline" type="button" onClick={() => { router.push(`/invoices/${inv.id}`); }}>
+                        <td className="font-bold">
+                          <button className="text-primary hover:underline" type="button" onClick={() => { router.push(`/invoices/${inv.id}`); }}>
                             {inv.invoiceNumber}
                           </button>
                         </td>
-                        <td>{formatDate(inv.invoiceDate)}</td>
-                        <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
+                        <td className="text-textMuted">{formatDate(inv.invoiceDate)}</td>
+                        <td className="text-right font-bold text-textPrimary">{formatCurrency(inv.total || 0)}</td>
                         <td>
-                          <div className="table-actions">
+                          <div className="flex justify-center items-center gap-2">
                             <IconButton
                               icon={<Eye className="h-4 w-4" />}
                               tooltip="View Invoice"
@@ -201,7 +199,7 @@ export default function PurchaseOrderFinancialsPage() {
                               tooltip="Download PDF"
                               onClick={() => openPdf(`/invoices/${inv.id}/pdf`)}
                               ariaLabel="Download PDF"
-                              className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
+                              className="bg-gray-900 text-white border-gray-900 hover:bg-black"
                             />
                           </div>
                         </td>
@@ -215,35 +213,33 @@ export default function PurchaseOrderFinancialsPage() {
 
           <div className="space-y-6">
             <div className="section-card border-2 border-orange-200">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <div className="flex items-center gap-2 text-orange-700 font-semibold">
-                  <Wallet className="h-4 w-4" />
+              <div className="section-header">
+                <div className="flex items-center gap-2 font-bold text-orange-700">
+                  <Wallet className="h-5 w-5" />
                   Advances Given
                 </div>
-                <span className="badge badge-warning">Total: {formatCurrency(advanceTotal)}</span>
+                <span className="badge badge-warning px-3 py-1 text-sm font-bold">Total: {formatCurrency(advanceTotal)}</span>
               </div>
-              <div className="mt-3 table-wrap">
+              <div className="table-responsive">
                 <table className="table">
                   <thead>
                     <tr>
                       <th>Date</th>
                       <th>Employee</th>
-                      <th className="amount-cell">Amount</th>
-                      <th>Status</th>
+                      <th className="text-right">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
                     {advances.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="text-center text-textMuted">No advances recorded.</td>
+                        <td colSpan={3} className="text-center text-textMuted py-8">No advances recorded.</td>
                       </tr>
                     ) : (
                       advances.map((adv) => (
                         <tr key={adv.id}>
-                          <td>{formatDate(adv.createdAt)}</td>
-                          <td>{adv.employee?.name || "-"}</td>
-                          <td className="amount-cell">{formatCurrency(adv.amount || 0)}</td>
-                          <td>{adv.status || "-"}</td>
+                          <td className="text-textMuted">{formatDate(adv.createdAt)}</td>
+                          <td className="font-medium text-textPrimary">{adv.employee?.name || "-"}</td>
+                          <td className="text-right font-bold text-emerald-600">{formatCurrency(adv.amount || 0)}</td>
                         </tr>
                       ))
                     )}
@@ -253,44 +249,44 @@ export default function PurchaseOrderFinancialsPage() {
             </div>
 
             <div className="section-card border-2 border-sky-200">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <div className="flex items-center gap-2 text-sky-700 font-semibold">
-                  <Plane className="h-4 w-4" />
-                  Travel Invoices
+              <div className="section-header">
+                <div className="flex items-center gap-2 font-bold text-sky-700">
+                  <Plane className="h-5 w-5" />
+                  Travel Claims
                 </div>
-                <span className="badge badge-info">Total: {formatCurrency(travelTotal)}</span>
+                <span className="badge badge-info px-3 py-1 text-sm font-bold">Total: {formatCurrency(travelTotal)}</span>
               </div>
-              <div className="mt-3 table-wrap">
+              <div className="table-responsive">
                 <table className="table">
                   <thead>
                     <tr>
                       <th>Invoice #</th>
                       <th>Date</th>
-                      <th className="amount-cell">Amount</th>
-                      <th>Action</th>
+                      <th className="text-right">Amount</th>
+                      <th className="text-center w-32">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {travelInvoices.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="text-center text-textMuted">No travel invoices found.</td>
+                        <td colSpan={4} className="text-center text-textMuted py-8">No travel invoices found.</td>
                       </tr>
                     ) : (
                       travelInvoices.map((inv) => (
                         <tr key={inv.id}>
-                          <td>
-                            <button className="text-primary underline" type="button" onClick={() => { router.push(`/travel-invoices/${inv.id}`); }}>
+                          <td className="font-bold">
+                            <button className="text-primary hover:underline" type="button" onClick={() => { router.push(`/tr-invoices/${inv.id}`); }}>
                               {inv.trNumber}
                             </button>
                           </td>
-                          <td>{formatDate(inv.invoiceDate)}</td>
-                          <td className="amount-cell">{formatCurrency(inv.total || 0)}</td>
+                          <td className="text-textMuted">{formatDate(inv.invoiceDate)}</td>
+                          <td className="text-right font-bold text-textPrimary">{formatCurrency(inv.total || 0)}</td>
                           <td>
-                            <div className="table-actions">
+                            <div className="flex justify-center items-center gap-2">
                               <IconButton
                                 icon={<Eye className="h-4 w-4" />}
                                 tooltip="View Travel Invoice"
-                                onClick={() => { router.push(`/travel-invoices/${inv.id}/preview`); }}
+                                onClick={() => { router.push(`/tr-invoices/${inv.id}/preview`); }}
                                 ariaLabel="View Travel Invoice"
                                 className="icon-button-eye"
                               />
@@ -299,7 +295,7 @@ export default function PurchaseOrderFinancialsPage() {
                                 tooltip="Download PDF"
                                 onClick={() => openPdf(`/travel-invoices/${inv.id}/pdf`)}
                                 ariaLabel="Download PDF"
-                                className="bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900"
+                                className="bg-gray-900 text-white border-gray-900 hover:bg-black"
                               />
                             </div>
                           </td>

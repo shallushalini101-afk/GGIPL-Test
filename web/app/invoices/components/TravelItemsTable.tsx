@@ -131,19 +131,19 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
 
   return (
     <div className="mt-4">
-      <div className="form-section-title">Travel Items</div>
-      <div className="mt-3 table-wrap">
+      <div className="section-header">
+        <h3 className="section-title text-sm">Travel Expense Items</h3>
+      </div>
+      <div className="table-responsive mt-3">
         <table className="table">
           <thead>
             <tr>
-              <th>From</th>
-              <th>To</th>
-              <th>Mode</th>
-              <th>Receipt #</th>
-              <th>Category</th>
-              <th>Description</th>
-              <th className="amount-cell">Amount</th>
-              <th />
+              <th className="w-32">Period</th>
+              <th className="w-24">Mode</th>
+              <th className="w-28">Receipt</th>
+              <th>Details</th>
+              <th className="w-32 text-right">Amount</th>
+              <th className="w-24 text-center">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -152,29 +152,27 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
               return (
                 <tr key={item.id}>
                   <td>
-                    <input
-                      className="input"
-                      type="date"
-                      placeholder="e.g., 2026-02-11"
-                      value={draft.fromDate || ""}
-                      disabled={!canEdit}
-                      onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, fromDate: e.target.value } })}
-                    />
+                    <div className="space-y-1">
+                      <input
+                        className="input h-8 text-xs p-1 px-2"
+                        type="date"
+                        value={draft.fromDate || ""}
+                        disabled={!canEdit}
+                        onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, fromDate: e.target.value } })}
+                      />
+                      <input
+                        className="input h-8 text-xs p-1 px-2"
+                        type="date"
+                        value={draft.toDate || ""}
+                        disabled={!canEdit}
+                        onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, toDate: e.target.value } })}
+                      />
+                    </div>
                   </td>
                   <td>
                     <input
-                      className="input"
-                      type="date"
-                      placeholder="e.g., 2026-02-12"
-                      value={draft.toDate || ""}
-                      disabled={!canEdit}
-                      onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, toDate: e.target.value } })}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="input"
-                      placeholder="e.g., Flight"
+                      className="input h-8 text-sm"
+                      placeholder="Mode"
                       value={draft.mode || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, mode: e.target.value } })}
@@ -182,49 +180,49 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   </td>
                   <td>
                     <input
-                      className="input"
-                      placeholder="e.g., RCPT-123"
+                      className="input h-8 text-sm"
+                      placeholder="Receipt #"
                       value={draft.receiptNo || ""}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, receiptNo: e.target.value } })}
                     />
                   </td>
                   <td>
-                    <input
-                      className="input"
-                      placeholder="e.g., Travel"
-                      value={draft.category || ""}
-                      disabled={!canEdit}
-                      onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, category: e.target.value } })}
-                    />
+                    <div className="space-y-1">
+                      <input
+                        className="input h-8 text-sm font-medium"
+                        placeholder="Category"
+                        value={draft.category || ""}
+                        disabled={!canEdit}
+                        onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, category: e.target.value } })}
+                      />
+                      <input
+                        className="input h-8 text-sm"
+                        placeholder="Description"
+                        value={draft.description || ""}
+                        disabled={!canEdit}
+                        onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, description: e.target.value } })}
+                      />
+                    </div>
                   </td>
-                  <td>
+                  <td className="text-right">
                     <input
-                      className="input"
-                      placeholder="e.g., Airport transfer"
-                      value={draft.description || ""}
-                      disabled={!canEdit}
-                      onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, description: e.target.value } })}
-                    />
-                  </td>
-                  <td className="amount-cell">
-                    <input
-                      className="input"
+                      className="input h-8 text-right text-sm font-bold"
                       type="number"
-                      placeholder="e.g., 2500"
                       value={draft.amount ?? 0}
                       disabled={!canEdit}
                       onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, amount: Number(e.target.value || 0) } })}
                     />
                   </td>
                   <td>
-                    <div className="table-actions">
+                    <div className="flex justify-center items-center gap-1.5">
                       <IconButton
                         icon={<Save className="h-4 w-4" />}
                         tooltip={savingId === item.id ? "Saving..." : "Save"}
                         onClick={() => saveItem(item)}
                         disabled={!canEdit || savingId === item.id}
                         ariaLabel="Save"
+                        className="h-8 w-8 text-emerald-600 hover:bg-emerald-50"
                       />
                       <IconButton
                         icon={<Trash2 className="h-4 w-4" />}
@@ -232,6 +230,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                         onClick={() => deleteItem(item)}
                         disabled={!canEdit}
                         ariaLabel="Delete"
+                        className="h-8 w-8 text-red-600 hover:bg-red-50"
                       />
                     </div>
                   </td>
@@ -239,40 +238,44 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
               );
             })}
             {canEdit && (
-              <tr>
+              <tr className="bg-blue-50/30">
                 <td>
-                  <input className="input" type="date" placeholder="e.g., 2026-02-11" value={newItem.fromDate} onChange={(e) => setNewItem({ ...newItem, fromDate: e.target.value })} />
+                  <div className="space-y-1">
+                    <input className="input h-8 text-xs p-1 px-2 border-dashed" type="date" value={newItem.fromDate} onChange={(e) => setNewItem({ ...newItem, fromDate: e.target.value })} />
+                    <input className="input h-8 text-xs p-1 px-2 border-dashed" type="date" value={newItem.toDate} onChange={(e) => setNewItem({ ...newItem, toDate: e.target.value })} />
+                  </div>
                 </td>
                 <td>
-                  <input className="input" type="date" placeholder="e.g., 2026-02-12" value={newItem.toDate} onChange={(e) => setNewItem({ ...newItem, toDate: e.target.value })} />
+                  <input className="input h-8 text-sm border-dashed" placeholder="Mode" value={newItem.mode} onChange={(e) => setNewItem({ ...newItem, mode: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" placeholder="e.g., Flight" value={newItem.mode} onChange={(e) => setNewItem({ ...newItem, mode: e.target.value })} />
+                  <input className="input h-8 text-sm border-dashed" placeholder="Receipt #" value={newItem.receiptNo} onChange={(e) => setNewItem({ ...newItem, receiptNo: e.target.value })} />
                 </td>
                 <td>
-                  <input className="input" placeholder="e.g., RCPT-123" value={newItem.receiptNo} onChange={(e) => setNewItem({ ...newItem, receiptNo: e.target.value })} />
+                  <div className="space-y-1">
+                    <input className="input h-8 text-sm font-medium border-dashed" placeholder="Category" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
+                    <input className="input h-8 text-sm border-dashed" placeholder="Description" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
+                  </div>
                 </td>
-                <td>
-                  <input className="input" placeholder="e.g., Travel" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
+                <td className="text-right">
+                  <input className="input h-8 text-right text-sm font-bold border-dashed" type="number" value={newItem.amount} onChange={(e) => setNewItem({ ...newItem, amount: Number(e.target.value || 0) })} />
                 </td>
-                <td>
-                  <input className="input" placeholder="e.g., Airport transfer" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
-                </td>
-                <td className="amount-cell">
-                  <input className="input" type="number" placeholder="e.g., 2500" value={newItem.amount} onChange={(e) => setNewItem({ ...newItem, amount: Number(e.target.value || 0) })} />
-                </td>
-                <td>
-                  <button className="btn" type="button" onClick={addItem} disabled={adding}>
-                    {adding ? "Adding..." : "Add"}
+                <td className="text-center">
+                  <button className="btn-black h-8 px-4 w-full" type="button" onClick={addItem} disabled={adding}>
+                    {adding ? "..." : "ADD"}
                   </button>
                 </td>
               </tr>
             )}
           </tbody>
+          <tfoot>
+            <tr className="bg-gray-50/50">
+              <td colSpan={4} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+              <td className="text-right font-bold text-red-600 border-t border-border">{formatCurrency(total)}</td>
+              <td className="border-t border-border" />
+            </tr>
+          </tfoot>
         </table>
-      </div>
-      <div className="mt-2 text-right text-sm text-textMuted">
-        Total: {formatCurrency(total)}
       </div>
     </div>
   );

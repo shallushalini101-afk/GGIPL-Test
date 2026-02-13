@@ -17,11 +17,23 @@ import { hasTravelService, isTravelItem } from "../utils/travelService";
 const irnService = getIrnService(env.IRN_MODE);
 
 export async function listInvoices(req: Request, res: Response) {
-  const { dateFrom, dateTo, status, employeeId, poId } = req.query as any;
+  const { dateFrom, dateTo, status, employeeId, poId, search } = req.query as any;
   const filters: any = {};
   if (status) filters.status = status as InvoiceStatus;
   if (employeeId) filters.employeeId = employeeId;
   if (poId) filters.poId = poId;
+  if (search) {
+    const q = search.trim();
+    const searchFilter = {
+      OR: [
+        { invoiceNumber: { contains: q, mode: "insensitive" } },
+        { employee: { name: { contains: q, mode: "insensitive" } } },
+        { account: { companyName: { contains: q, mode: "insensitive" } } },
+        { purchaseOrder: { poNumber: { contains: q, mode: "insensitive" } } },
+      ],
+    };
+    filters.AND = filters.AND ? [...filters.AND, searchFilter] : [searchFilter];
+  }
   if (dateFrom || dateTo) {
     filters.invoiceDate = {};
     if (dateFrom) filters.invoiceDate.gte = new Date(dateFrom);

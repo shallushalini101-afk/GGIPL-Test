@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
+import { PageShell } from "../../../components/PageShell";
 import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
+import { SearchableSelect } from "../../../components/ui/SearchableSelect";
 
 export default function CreatePurchaseOrderPage() {
   const router = useRouter();
@@ -91,7 +93,7 @@ export default function CreatePurchaseOrderPage() {
         toast.push("Please select at least one employee.", "error");
         return;
       }
-      if (hasMoreThanTwoDecimals(form.items) || hasMoreThanTwoDecimals(form.totalAmount)) {
+      if (hasMoreThanTwoDecimals(form.items)) {
         toast.push(PRECISION_ERROR_MESSAGE, "error");
         return;
       }
@@ -136,11 +138,9 @@ export default function CreatePurchaseOrderPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
-        <div className="section-card space-y-4">
-          <div className="section-title">Create Purchase Order</div>
-
-          <div className="section-card space-y-4">
+      <PageShell title="Create Purchase Order">
+        <div className="bg-white rounded-md border border-border p-4 sm:p-6 space-y-6">
+          <div className="space-y-4">
             <div className="form-section-title">Contract Details</div>
             <div className="form-grid">
               <div>
@@ -153,7 +153,7 @@ export default function CreatePurchaseOrderPage() {
                 <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
                 {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
               </div>
-              <div className="col-span-2">
+              <div className="col-span-1 sm:col-span-2">
                 <label className="text-sm text-textMuted">PO Title / Project Name (optional)</label>
                 <input
                   className="input mt-2"
@@ -183,7 +183,7 @@ export default function CreatePurchaseOrderPage() {
                 </select>
                 {fieldErrors.accountId && <div className="form-error mt-1">{fieldErrors.accountId}</div>}
               </div>
-              <div className="col-span-2">
+              <div className="col-span-1 sm:col-span-2">
                 <label className="text-sm text-textMuted">Assign Employees</label>
                 <div className="mt-2 relative">
                   <button
@@ -284,21 +284,10 @@ export default function CreatePurchaseOrderPage() {
                 <input className="input mt-2" type="date" placeholder="e.g., 2026-12-31" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
                 {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
               </div>
-              <div>
-                <label className="text-sm text-textMuted">Total Amount (optional)</label>
-                <input
-                  className="input mt-2"
-                  type="number"
-                  placeholder="e.g., 250000"
-                  value={form.totalAmount ?? ""}
-                  onChange={(e) => setForm({ ...form, totalAmount: Number(e.target.value) })}
-                />
-                {fieldErrors.totalAmount && <div className="form-error mt-1">{fieldErrors.totalAmount}</div>}
-              </div>
             </div>
           </div>
 
-          <div className="section-card space-y-4">
+          <div className="space-y-4">
             <div className="form-section-title">Cost Breakdown & Items</div>
             <button className="btn mt-2" onClick={addItem} type="button">
               <Plus className="h-4 w-4" />
@@ -331,29 +320,25 @@ export default function CreatePurchaseOrderPage() {
                           {String(idx + 1).padStart(4, "0")}
                         </td>
                         <td>
-                          <select
-                            className={`input ${fieldErrors[`items.${idx}.serviceId`] ? "border-error" : ""}`}
+                          <SearchableSelect
+                            options={services.filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.name }))}
                             value={i.serviceId || ""}
-                            onChange={(e) => {
-                              const service = services.find((s) => s.id === e.target.value);
+                            onChange={(val) => {
+                              const service = services.find((s) => s.id === val);
                               updateItem(idx, {
-                                serviceId: e.target.value,
+                                serviceId: val,
                                 hsnSac: service?.hsnSac || "",
                                 description: service?.name || i.description || "",
                               });
-                              // Clear error on change
                               setFieldErrors(prev => {
                                 const next = { ...prev };
                                 delete next[`items.${idx}.serviceId`];
                                 return next;
                               });
                             }}
-                          >
-                            <option value="">Select Service</option>
-                            {services.filter((s) => s.isActive).map((s) => (
-                              <option key={s.id} value={s.id}>{s.name}</option>
-                            ))}
-                          </select>
+                            placeholder="Select Service"
+                            error={!!fieldErrors[`items.${idx}.serviceId`]}
+                          />
                           {fieldErrors[`items.${idx}.serviceId`] && (
                             <div className="form-error mt-1 text-xs">{fieldErrors[`items.${idx}.serviceId`]}</div>
                           )}
@@ -443,17 +428,17 @@ export default function CreatePurchaseOrderPage() {
           </div>
 
           {message && <div className="form-error mt-2">{message}</div>}
-          <div className="mt-4 flex gap-3">
-            <button className="btn-icon" onClick={onCreate} disabled={saving}>
+          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border">
+            <button className="btn-action btn-action-create w-full sm:w-auto justify-center" onClick={onCreate} disabled={saving}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Create PO"}</span>
             </button>
-            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
+            <button className="btn-black w-full sm:w-auto justify-center" type="button" onClick={() => { router.back(); }}>
               Cancel
             </button>
           </div>
         </div>
-      </div>
+      </PageShell>
     </AppShell>
   );
 }

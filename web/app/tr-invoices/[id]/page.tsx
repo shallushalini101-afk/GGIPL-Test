@@ -1,0 +1,542 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { AppShell } from "../../../components/AppShell";
+import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
+import { useToast } from "../../../components/ToastProvider";
+import { Download, Send, XCircle, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
+import { formatCurrency } from "../../../lib/formatCurrency";
+import { IconButton } from "../../../components/ui/IconButton";
+import { formatDate } from "../../../lib/dateUtils";
+import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
+
+const statusBadge = (status: string) => {
+  if (status === "PAID") return "badge badge-success";
+  if (status === "SUBMITTED" || status === "ISSUED") return "badge badge-warning";
+  if (status === "CANCELLED") return "badge badge-danger";
+  return "badge badge-muted";
+};
+
+const round2 = (val: number) => Math.round(val * 100) / 100;
+
+export default function TravelInvoiceDetailPage() {
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const id = params?.id as string;
+  const [invoice, setInvoice] = useState<any>(null);
+  const [form, setForm] = useState<any>(null);
+  const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const toast = useToast();
+
+  function getDefaultGstRate() {
+    const cgst = Number(invoiceSettings.defaultCgstRate || 0);
+    const sgst = Number(invoiceSettings.defaultSgstRate || 0);
+    const igst = Number(invoiceSettings.defaultIgstRate || 0);
+    return cgst + sgst > 0 ? cgst + sgst : igst;
+  }
+
+  async function load() {
+    setLoading(true);
+    const data = await apiFetch<any>(`/travel-invoices/${id}`);
+    const settings = await apiFetch<any>("/invoice-settings").catch(() => null);
+    if (settings) setInvoiceSettings(settings);
+    setInvoice(data);
+    setForm({
+      trNumber: data.trNumber || "",
+      poId: data.poId,
+      employeeId: data.employeeId,
+      invoiceDate: data.invoiceDate?.slice(0, 10),
+      status: data.status || "DRAFT",
+      subtotal: Number(data.subtotal || 0),
+      cgst: Number(data.cgst || 0),
+      sgst: Number(data.sgst || 0),
+      total: Number(data.total || 0),
+      advancePaid: Number(data.advancePaid || 0),
+      billsSubmitted: Number(data.billsSubmitted || 0),
+      billsPendingSubmission: Number(data.billsPendingSubmission || 0),
+      amendmentNeeded: Number(data.amendmentNeeded || 0),
+      invoicesRaised: Number(data.invoicesRaised || 0),
+      billsNotYetInvoiced: Number(data.billsNotYetInvoiced || 0),
+      poBalanceRemaining: Number(data.poBalanceRemaining || 0),
+      items: (data.items || []).map((item: any) => ({
+        category: item.category || "Flight",
+        description: item.description || "",
+        fromDate: item.fromDate?.slice(0, 10),
+        toDate: item.toDate?.slice(0, 10),
+        receiptNumber: item.receiptNumber || "",
+        quantity: Number(item.quantity || 1),
+        rate: Number(item.rate || 0),
+        gstRate: Number(item.gstRate || 0),
+        amount: Number(item.amount || 0),
+      })),
+    });
+    setDirty(false);
+    const wantsEdit = searchParams?.get("edit") === "1";
+    setEditMode(Boolean(wantsEdit));
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (id) load();
+  }, [id]);
+
+  function openPdf() {
+    const token = getToken();
+    const url = `${API_BASE_URL}/travel-invoices/${id}/pdf?ts=${Date.now()}`;
+    window.open(url + (token ? `&token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  function openPreview() {
+    router.push(`/tr-invoices/${id}/preview`);
+  }
+
+
+  function recalcTotals(nextItems: any[]) {
+    const subtotal = round2(nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0));
+    const gstRate = getDefaultGstRate();
+    const gstTotal = round2(nextItems.reduce((sum, item) => sum + (Number(item.amount || 0) * gstRate) / 100, 0));
+    const cgst = round2(gstTotal / 2);
+    const sgst = round2(gstTotal / 2);
+    const total = round2(Number(subtotal) + gstTotal);
+    return { subtotal, total, cgst, sgst };
+  }
+
+  async function onIssue() {
+    if (!confirm("Issue this travel invoice? This will generate IRN.")) return;
+    try {
+      setSaving(true);
+      const updated = await apiFetch(`/travel-invoices/${id}/issue`, { method: "POST" });
+      setInvoice(updated);
+      toast.push("Travel invoice issued.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to issue travel invoice.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onCancel() {
+    if (!confirm("Cancel IRN for this travel invoice?")) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/travel-invoices/${id}/cancel`, { method: "POST" });
+      await load();
+      toast.push("IRN cancelled.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to cancel IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveDraft() {
+    if (!form) return;
+    try {
+      if (hasMoreThanTwoDecimals(form)) {
+        toast.push(PRECISION_ERROR_MESSAGE, "error");
+        return;
+      }
+      setSaving(true);
+      const gstRate = getDefaultGstRate();
+      const payload = {
+        trNumber: form.trNumber,
+        poId: form.poId,
+        employeeId: form.employeeId,
+        invoiceDate: form.invoiceDate,
+        status: form.status,
+        subtotal: Number(form.subtotal || 0),
+        cgst: Number(form.cgst || 0),
+        sgst: Number(form.sgst || 0),
+        total: Number(form.total || 0),
+        advancePaid: Number(form.advancePaid || 0),
+        billsSubmitted: Number(form.billsSubmitted || 0),
+        billsPendingSubmission: Number(form.billsPendingSubmission || 0),
+        amendmentNeeded: Number(form.amendmentNeeded || 0),
+        invoicesRaised: Number(form.invoicesRaised || 0),
+        billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
+        poBalanceRemaining: Number(form.poBalanceRemaining || 0),
+        items: invoice.irn ? undefined : (form.items || []).map((it: any) => ({ ...it, gstRate })), // Don't send items if IRN exists
+      };
+      await apiFetch(`/travel-invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+      await load();
+      toast.push("Travel invoice updated.", "success");
+      setDirty(false);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to update travel invoice.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveStatus() {
+    if (!form) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/travel-invoices/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: form.status }),
+      });
+      await load();
+      toast.push("Status updated.", "success");
+      setDirty(false);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to update status.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !invoice || !form) {
+    return (
+      <AppShell>
+        <div className="section-card">Loading...</div>
+      </AppShell>
+    );
+  }
+
+  const canIssue = true;
+  const canCancel = Boolean(invoice.irn) && invoice.status !== "CANCELLED";
+  const canEditStatus = true;
+  const statusChanged = form?.status && form.status !== invoice.status;
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="section-card">
+          <div className="section-header">
+            <div>
+              <h1 className="section-title">{invoice.trNumber}</h1>
+              <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">
+                Linked Purchase Order: {invoice.purchaseOrder?.poNumber || "-"}
+              </div>
+            </div>
+            <span className={statusBadge(invoice.status)}>{invoice.status || "DRAFT"}</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-sm text-textMuted">Invoice Date</div>
+              {editMode ? (
+                <input
+                  className="input mt-2"
+                  type="date"
+                  placeholder="e.g., 2026-02-11"
+                  value={form.invoiceDate || ""}
+                  onChange={(e) => {
+                    setForm({ ...form, invoiceDate: e.target.value });
+                    setDirty(true);
+                  }}
+                  disabled={!!invoice.irn}
+                />
+              ) : (
+                <div className="text-base">{formatDate(invoice.invoiceDate)}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Employee</div>
+              <div className="text-base">{invoice.employee?.name || "-"}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Status</div>
+              {canEditStatus && editMode ? (
+                <select
+                  className="input mt-2"
+                  value={form.status || "DRAFT"}
+                  onChange={(e) => {
+                    setForm({ ...form, status: e.target.value });
+                    setDirty(true);
+                  }}
+                >
+                  <option value="DRAFT">DRAFT</option>
+                  <option value="SUBMITTED">SUBMITTED</option>
+                  <option value="PAID">PAID</option>
+                </select>
+              ) : (
+                <div className="text-base">{invoice.status || "DRAFT"}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Subtotal</div>
+              <div className="text-base">{formatCurrency(form.subtotal || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total</div>
+              <div className="text-base">{formatCurrency(form.total || 0)}</div>
+            </div>
+          </div>
+
+          {editMode && null}
+
+          <div className="mt-6">
+            <div className="section-header">
+              <h3 className="section-title text-sm">Expense Items</h3>
+              <button
+                className="btn-black h-8 px-3"
+                type="button"
+                disabled={!!invoice.irn}
+                onClick={() => {
+                  const nextItems = [
+                    ...(form.items || []),
+                    {
+                      category: "Flight",
+                      description: "",
+                      fromDate: "",
+                      toDate: "",
+                      receiptNumber: "",
+                      quantity: 1,
+                      rate: 0,
+                      gstRate: 0,
+                      amount: 0,
+                    },
+                  ];
+                  const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                  setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                  setDirty(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Item
+              </button>
+            </div>
+            <div className="table-responsive mt-3">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-40">Period</th>
+                    <th className="w-24">Receipt</th>
+                    <th>Expense Details</th>
+                    <th className="w-20 text-right">Qty</th>
+                    <th className="w-28 text-right">Rate</th>
+                    <th className="text-right">Amount</th>
+                    <th className="w-10" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.items || []).map((item: any, idx: number) => (
+                    <tr key={idx}>
+                      <td>
+                        <div className="space-y-1">
+                          <input
+                            className="input h-8 text-xs p-1 px-2"
+                            type="date"
+                            value={item.fromDate || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...item, fromDate: e.target.value };
+                              setForm({ ...form, items: nextItems });
+                              setDirty(true);
+                            }}
+                            disabled={!!invoice.irn}
+                          />
+                          <input
+                            className="input h-8 text-xs p-1 px-2"
+                            type="date"
+                            value={item.toDate || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...item, toDate: e.target.value };
+                              setForm({ ...form, items: nextItems });
+                              setDirty(true);
+                            }}
+                            disabled={!!invoice.irn}
+                          />
+                        </div>
+                      </td>
+                      <td>
+                        <input
+                          className="input h-8 text-sm"
+                          placeholder="RCPT#"
+                          value={item.receiptNumber || ""}
+                          onChange={(e) => {
+                            const nextItems = [...form.items];
+                            nextItems[idx] = { ...item, receiptNumber: e.target.value };
+                            setForm({ ...form, items: nextItems });
+                            setDirty(true);
+                          }}
+                          disabled={!!invoice.irn}
+                        />
+                      </td>
+                      <td>
+                        <div className="space-y-1">
+                          <select
+                            className="input h-8 text-sm font-medium"
+                            value={item.category || "Flight"}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...item, category: e.target.value };
+                              setForm({ ...form, items: nextItems });
+                              setDirty(true);
+                            }}
+                            disabled={!!invoice.irn}
+                          >
+                            <option value="Flight">Flight</option>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Cab">Cab</option>
+                            <option value="Train">Train</option>
+                          </select>
+                          <input
+                            className="input h-8 text-sm"
+                            placeholder="Description"
+                            value={item.description || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...item, description: e.target.value };
+                              setForm({ ...form, items: nextItems });
+                              setDirty(true);
+                            }}
+                            disabled={!!invoice.irn}
+                          />
+                        </div>
+                      </td>
+                      <td>
+                        <input
+                          className="input h-8 text-right text-sm"
+                          type="number"
+                          value={item.quantity || 1}
+                          onChange={(e) => {
+                            const quantity = Number(e.target.value || 0);
+                            const amount = quantity * Number(item.rate || 0);
+                            const nextItems = [...form.items];
+                            nextItems[idx] = { ...item, quantity, amount };
+                            const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                            setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                            setDirty(true);
+                          }}
+                          disabled={!!invoice.irn}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input h-8 text-right text-sm font-medium"
+                          type="number"
+                          value={item.rate || 0}
+                          onChange={(e) => {
+                            const rate = Number(e.target.value || 0);
+                            const amount = Number(item.quantity || 0) * rate;
+                            const nextItems = [...form.items];
+                            nextItems[idx] = { ...item, rate, amount };
+                            const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                            setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                            setDirty(true);
+                          }}
+                          disabled={!!invoice.irn}
+                        />
+                      </td>
+                      <td className="text-right font-bold text-textPrimary">{formatCurrency(item.amount || 0)}</td>
+                      <td className="text-center">
+                        <IconButton
+                          icon={<Trash2 className="h-4 w-4" />}
+                          tooltip="Remove"
+                          onClick={() => {
+                            const nextItems = form.items.filter((_: any, i: number) => i !== idx);
+                            const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                            setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                            setDirty(true);
+                          }}
+                          ariaLabel="Remove"
+                          disabled={!!invoice.irn}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-gray-50/50">
+                    <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                    <td className="text-right font-bold text-red-600 border-t border-border">{formatCurrency(form.total || 0)}</td>
+                    <td className="border-t border-border" />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          {invoice.irn && (
+            <div className="section-card bg-bgSubtle">
+              <div className="text-sm text-textMuted">IRN Details</div>
+              <div className="grid grid-cols-2 gap-4 mt-2">
+                <div>
+                  <div className="text-sm text-textMuted">IRN</div>
+                  <div className="text-base break-all">{invoice.irn}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-textMuted">Signed QR</div>
+                  <div className="text-base break-all">{invoice.signedQr || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-textMuted">Ack No</div>
+                  <div className="text-base">{invoice.ackNo || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-textMuted">Ack Date</div>
+                  <div className="text-base">{invoice.ackDate?.slice(0, 10) || "-"}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="table-actions">
+            {/* <IconButton
+              icon={<Pencil className="h-4 w-4" />}
+              tooltip={editMode ? "Exit Edit" : "Edit"}
+              onClick={() => setEditMode((v) => !v)}
+              ariaLabel="Edit"
+            // disabled={!!invoice.irn} // Re-enabled to allow status edit
+            /> */}
+            <IconButton
+              icon={<Eye className="h-4 w-4" />}
+              tooltip="Preview PDF"
+              onClick={openPreview}
+              // disabled={invoice.status === "CANCELLED"}
+              ariaLabel="Preview PDF"
+              className="icon-button-eye"
+            />
+            <IconButton
+              icon={<Download className="h-4 w-4" />}
+              tooltip="Download PDF"
+              onClick={openPdf}
+              // disabled={invoice.status === "CANCELLED"}
+              ariaLabel="Download PDF"
+            />
+            {editMode && (
+              <button className="btn-success" type="button" onClick={onSaveDraft} disabled={saving || !dirty}>
+                <Save className="h-4 w-4" />
+              </button>
+            )}
+            {statusChanged && !editMode && (
+              <IconButton
+                icon={<Save className="h-4 w-4" />}
+                tooltip="Save Status"
+                onClick={onSaveStatus}
+                disabled={saving}
+                ariaLabel="Save Status"
+              />
+            )}
+            {/* <IconButton
+              icon={<Send className="h-4 w-4" />}
+              tooltip={canIssue ? "Generate IRN" : "Cannot generate IRN"}
+              onClick={onIssue}
+              disabled={saving || !canIssue || !!invoice.irn}
+              ariaLabel="Generate IRN"
+            /> */}
+            {/* {canCancel && (
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                disabled={saving}
+                ariaLabel="Cancel IRN"
+              />
+            )} */}
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

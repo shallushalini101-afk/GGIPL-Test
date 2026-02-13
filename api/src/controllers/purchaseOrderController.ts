@@ -8,12 +8,23 @@ import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapp
 import { approvePurchaseOrder, createTravelPOAmendment, ensureNoOverlappingTravelPo } from "../services/purchaseOrderService";
 
 export async function listPurchaseOrders(req: Request, res: Response) {
-  const { dateFrom, dateTo, status, employeeId, accountId } = req.query as any;
+  const { dateFrom, dateTo, status, employeeId, accountId, search } = req.query as any;
   const filters: any = {};
   if (status) filters.status = status as POStatus;
   if (accountId) filters.accountId = accountId;
   if (employeeId) {
     filters.employees = { some: { employeeId } };
+  }
+  if (search) {
+    const q = search.trim();
+    const searchFilter = {
+      OR: [
+        { poNumber: { contains: q, mode: "insensitive" } },
+        { account: { companyName: { contains: q, mode: "insensitive" } } },
+        { employees: { some: { employee: { name: { contains: q, mode: "insensitive" } } } } },
+      ],
+    };
+    filters.AND = filters.AND ? [...filters.AND, searchFilter] : [searchFilter];
   }
   if (dateFrom || dateTo) {
     filters.poDate = {};

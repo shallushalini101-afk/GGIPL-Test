@@ -1,0 +1,216 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AppShell } from "../../../../components/AppShell";
+import { apiFetch } from "../../../../lib/api";
+import { extractFieldErrors } from "../../../../lib/validationErrors";
+import { useToast } from "../../../../components/ToastProvider";
+import { INDIA_STATES } from "../../../../lib/indiaStates";
+import { Plus } from "lucide-react";
+
+export default function CreateAccountPage() {
+  const router = useRouter();
+  const [form, setForm] = useState<any>({ isActive: true, state: "Karnataka", stateCode: "29" });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+
+  async function onSave() {
+    setFieldErrors({});
+    const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+    const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[A-Z0-9]{1}Z[A-Z0-9]{1}$/;
+    const phoneRegex = /^(\+91[- ]?)?[6-9][0-9]{9}$/;
+    const nameRegex = /^[A-Za-z][A-Za-z .'-]*$/;
+    const nextErrors: Record<string, string> = {};
+    if (!form.companyName || String(form.companyName).trim().length === 0) {
+      nextErrors.companyName = "Company Name is required.";
+    }
+    if (!form.pan || String(form.pan).trim().length === 0) {
+      nextErrors.pan = "PAN is required.";
+    } else if (!panRegex.test(form.pan)) {
+      nextErrors.pan = "Invalid PAN format.";
+    }
+    if (!form.gstNumber || String(form.gstNumber).trim().length === 0) {
+      nextErrors.gstNumber = "GST Number is required.";
+    } else if (!gstRegex.test(form.gstNumber)) {
+      nextErrors.gstNumber = "Invalid GSTIN format.";
+    }
+    if (!form.phoneNumber || String(form.phoneNumber).trim().length === 0) {
+      nextErrors.phoneNumber = "Phone Number is required.";
+    } else if (!phoneRegex.test(form.phoneNumber)) {
+      nextErrors.phoneNumber = "Phone must be a valid Indian number.";
+    }
+    if (form.contactPerson && !nameRegex.test(form.contactPerson)) {
+      nextErrors.contactPerson = "Contact Person name is invalid.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      toast.push(Object.values(nextErrors)[0], "error");
+      return;
+    }
+    try {
+      setSaving(true);
+      const payload = {
+        ...form,
+        email: form.email && form.email.trim().length > 0 ? form.email : undefined,
+        phoneNumber: form.phoneNumber && form.phoneNumber.trim().length > 0 ? [form.phoneNumber.trim()] : [],
+        contactPerson: form.contactPerson && form.contactPerson.trim().length > 0 ? form.contactPerson : undefined,
+      };
+      await apiFetch("/accounts", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      toast.push("Account added successfully", "success");
+      router.push("/settings/accounts");
+    } catch (err: any) {
+      const fe = extractFieldErrors(err);
+      if (fe) {
+        setFieldErrors(fe);
+        const messages: string[] = [];
+        if (fe.pan) messages.push("PAN already exists. Use a different PAN.");
+        if (fe.gstNumber) messages.push("GSTIN already exists. Use a different GSTIN.");
+        toast.push(messages.join(" ") || err.message || "Duplicate PAN/GSTIN.", "error");
+        return;
+      }
+      toast.push(err.message || "Failed to save account.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="section-card space-y-4">
+          <div className="section-title">Create Account</div>
+
+          <div className="form-section-title-muted">Company Information</div>
+          <div className="form-grid">
+            <div>
+              <label className="text-sm text-textMuted">Company Name</label>
+              <input className="input mt-2" placeholder="e.g., GGIPL Pvt Ltd" value={form.companyName || ""} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+              {fieldErrors.companyName && <div className="form-error mt-1">{fieldErrors.companyName}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">PAN</label>
+              <input className="input mt-2" placeholder="e.g., ABCDE1234F" value={form.pan || ""} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} />
+              {fieldErrors.pan && <div className="form-error mt-1">{fieldErrors.pan}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">GST Number</label>
+              <input className="input mt-2" placeholder="e.g., 29ABCDE1234F1Z5" value={form.gstNumber || ""} onChange={(e) => setForm({ ...form, gstNumber: e.target.value.toUpperCase() })} />
+              {fieldErrors.gstNumber && <div className="form-error mt-1">{fieldErrors.gstNumber}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Status</label>
+              <select
+                className="input mt-2"
+                value={String(form.isActive ?? true)}
+                onChange={(e) => setForm({ ...form, isActive: e.target.value === "true" })}
+              >
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-section-title-muted">Contact Information</div>
+          <div className="form-grid">
+            <div>
+              <label className="text-sm text-textMuted">Email (optional)</label>
+              <input className="input mt-2" placeholder="e.g., accounts@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Phone Number</label>
+              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phoneNumber || ""} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
+              {fieldErrors.phoneNumber && <div className="form-error mt-1">{fieldErrors.phoneNumber}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Contact Person (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Rohit Mehta" value={form.contactPerson || ""} onChange={(e) => setForm({ ...form, contactPerson: e.target.value })} />
+              {fieldErrors.contactPerson && <div className="form-error mt-1">{fieldErrors.contactPerson}</div>}
+            </div>
+          </div>
+
+          <div className="form-section-title-muted">Address Details</div>
+          <div className="form-grid">
+            <div className="col-span-2">
+              <label className="text-sm text-textMuted">Address (optional)</label>
+              <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+              {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">City (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Bengaluru" value={form.city || ""} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+              {fieldErrors.city && <div className="form-error mt-1">{fieldErrors.city}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">State (optional)</label>
+              <select
+                className="input mt-2"
+                value={form.state || "Karnataka"}
+                onChange={(e) => {
+                  const state = e.target.value;
+                  const code = INDIA_STATES.find((s) => s.name === state)?.code || "";
+                  setForm({ ...form, state, stateCode: code });
+                }}
+              >
+                {INDIA_STATES.map((s) => (
+                  <option key={s.code} value={s.name}>{s.name}</option>
+                ))}
+              </select>
+              {fieldErrors.state && <div className="form-error mt-1">{fieldErrors.state}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">State Code (optional)</label>
+              <input className="input mt-2" value={form.stateCode || ""} readOnly />
+              {fieldErrors.stateCode && <div className="form-error mt-1">{fieldErrors.stateCode}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Pincode (optional)</label>
+              <input className="input mt-2" placeholder="e.g., 560001" value={form.pincode || ""} onChange={(e) => setForm({ ...form, pincode: e.target.value })} />
+              {fieldErrors.pincode && <div className="form-error mt-1">{fieldErrors.pincode}</div>}
+            </div>
+          </div>
+
+          <div className="form-section-title-muted">GST Jurisdiction Details</div>
+          <div className="form-grid">
+            <div>
+              <label className="text-sm text-textMuted">GST Jurisdiction (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Bengaluru North" value={form.gstJurisdiction || ""} onChange={(e) => setForm({ ...form, gstJurisdiction: e.target.value })} />
+              {fieldErrors.gstJurisdiction && <div className="form-error mt-1">{fieldErrors.gstJurisdiction}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">GST Range (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Range A" value={form.gstRange || ""} onChange={(e) => setForm({ ...form, gstRange: e.target.value })} />
+              {fieldErrors.gstRange && <div className="form-error mt-1">{fieldErrors.gstRange}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">GST Division (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Division 1" value={form.gstDivision || ""} onChange={(e) => setForm({ ...form, gstDivision: e.target.value })} />
+              {fieldErrors.gstDivision && <div className="form-error mt-1">{fieldErrors.gstDivision}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">GST Commissionerate (optional)</label>
+              <input className="input mt-2" placeholder="e.g., Bengaluru" value={form.gstCommissionerate || ""} onChange={(e) => setForm({ ...form, gstCommissionerate: e.target.value })} />
+              {fieldErrors.gstCommissionerate && <div className="form-error mt-1">{fieldErrors.gstCommissionerate}</div>}
+            </div>
+          </div>
+
+          <div className="mt-4 flex gap-3">
+            <button className="btn-action btn-action-create" onClick={onSave} disabled={saving}>
+              {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
+              <span>{saving ? "Saving..." : "Create Account"}</span>
+            </button>
+            <button className="btn-black" type="button" onClick={() => { router.back(); }}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+

@@ -84,6 +84,14 @@ export type DocumentPdfDTO = {
   irn?: DocumentPdfIRN;
   notes?: string[];
   extraTables?: DocumentPdfExtraTable[];
+  poNumber?: string;
+  poDate?: string;
+  invoiceNumber?: string;
+  invoiceDate?: string;
+  creditNoteNumber?: string;
+  creditNoteDate?: string;
+  debitNoteNumber?: string;
+  debitNoteDate?: string;
 };
 
 const rupee = (value: number) =>
@@ -92,14 +100,8 @@ const rupee = (value: number) =>
 const text = (val: string | number | string[] | null | undefined, fallback = "-") =>
   String(val ?? "").trim() || fallback;
 
-const EMBEDDED_LOGO_BASE64 =
-  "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";
-
 async function loadLogoSource(logoUrl?: string): Promise<Buffer | string | null> {
-  const fs = require("fs");
-  const path = require("path");
 
-  // Define potential fallback paths
   const potentialPaths = [
     path.resolve(process.cwd(), "assets/gg-logo.png"),
     path.resolve(process.cwd(), "api/assets/gg-logo.png"),
@@ -107,7 +109,6 @@ async function loadLogoSource(logoUrl?: string): Promise<Buffer | string | null>
     path.resolve(__dirname, "../../../assets/gg-logo.png"),
   ];
 
-  // If a URL is provided, try to resolve it first
   if (logoUrl) {
     if (logoUrl.startsWith("http://") || logoUrl.startsWith("https://")) {
       try {
@@ -120,292 +121,384 @@ async function loadLogoSource(logoUrl?: string): Promise<Buffer | string | null>
         console.error("Failed to fetch logo from URL:", logoUrl, e);
       }
     } else if (!logoUrl.startsWith("data:")) {
-      // Treating as file path
       const resolved = path.isAbsolute(logoUrl) ? logoUrl : path.resolve(logoUrl);
       if (fs.existsSync(resolved)) return resolved;
-      // checks if the path exists relative to process.cwd
       const resolvedRelative = path.resolve(process.cwd(), logoUrl);
       if (fs.existsSync(resolvedRelative)) return resolvedRelative;
     }
   }
 
-  // Fallback: Check all potential paths
   for (const p of potentialPaths) {
-    if (fs.existsSync(p)) {
-      return p;
-    }
+    if (fs.existsSync(p)) return p;
   }
-
-  console.error("Logo not found in any checked path:", potentialPaths);
   return null;
 }
 
 export async function renderDocumentPdf(dto: DocumentPdfDTO) {
-  const doc = new PDFDocument({ size: "A4", margin: 30 });
+  const doc = new PDFDocument({ size: "A4", margin: 20 });
   const chunks: Buffer[] = [];
   doc.on("data", (c) => chunks.push(c));
 
   const logoSource = await loadLogoSource(dto.company.logoUrl);
-  const brandColor = "#D40000";
-  const copyLabels =
-    dto.copyLabels && dto.copyLabels.length > 0
-      ? dto.copyLabels
-      : dto.copyLabel
-        ? [dto.copyLabel]
-        : [undefined];
+  const copyLabels = dto.copyLabels && dto.copyLabels.length > 0 ? dto.copyLabels : dto.copyLabel ? [dto.copyLabel] : ["ORIGINAL"];
 
-  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const left = doc.page.margins.left;
+  const MARGIN = 20;
+  const PAGE_WIDTH = 595.28;
+  const PAGE_HEIGHT = 841.89;
+  const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-  const lineGap = 4;
-  const advance = (textValue: string, fontSize = 9, width = pageWidth) => {
-    doc.fontSize(fontSize);
-    return doc.heightOfString(textValue, { width }) + lineGap;
-  };
+  const drawBorder = (y: number, height: number) => doc.rect(MARGIN, y, CONTENT_WIDTH, height).stroke();
+  const drawHLine = (y: number) => doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
+  const drawVLine = (x: number, y: number, height: number) => doc.moveTo(x, y).lineTo(x, y + height).stroke();
 
-  const renderPage = async (copyLabel?: string) => {
-    let y = doc.page.margins.top;
-    doc.lineWidth(1).rect(left, y, pageWidth, 30).stroke();
-    doc.fontSize(12).font("Helvetica-Bold").text(dto.title, left, y + 8, { width: pageWidth, align: "center" });
-    if (copyLabel) {
-      doc.fontSize(8).font("Helvetica").text(copyLabel, left, y + 10, { width: pageWidth - 5, align: "right" });
-    }
-    y += 38;
+  const renderPage = async (copyLabel: string) => {
+    let y = MARGIN;
 
-    if (dto.subtitle) {
-      doc.fontSize(9).font("Helvetica-Bold").text(dto.subtitle, left, y, { width: pageWidth, align: "center" });
-      y += advance(dto.subtitle, 9);
-    }
+    // --- Header Section ---
+    doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
+    doc.fontSize(10).font("Helvetica-Bold").text(dto.title, MARGIN, y + 5, { width: CONTENT_WIDTH, align: "center" });
+    doc.fontSize(9).text(`${copyLabel} COPY`, MARGIN + CONTENT_WIDTH - 100, y + 6, { width: 95, align: "right" });
+    y += 20;
 
-    const companyName = "GG Instruments Pvt Ltd";
-    doc.fontSize(18).font("Helvetica-Bold");
+    doc.rect(MARGIN, y, CONTENT_WIDTH, 15).stroke();
+    doc.fontSize(8).font("Helvetica").text(dto.subtitle || "", MARGIN, y + 4, { width: CONTENT_WIDTH, align: "center" });
+    y += 15;
+
+    // --- Company Info Section ---
+    const companyBoxHeight = 70;
+    doc.rect(MARGIN, y, CONTENT_WIDTH, companyBoxHeight).stroke();
+
+    // Logo
     if (logoSource) {
-      // Render Logo Centered and Larger, skip text
-      doc.image(logoSource, left + pageWidth / 2 - 100, y + 15, { width: 200 });
-      y += 50; // Reduced spacing so text below isn't pushed down too much
-    } else {
-      // Fallback to Text if no logo
-      doc.fillColor(brandColor).text(companyName, left, y, { align: "center", width: pageWidth });
-      y += doc.heightOfString(companyName);
+      doc.image(logoSource, MARGIN + 10, y + 10, { width: 50 });
     }
-    y += 5; // Spacing after logo/header
 
-    const companyLine = `${text(dto.company.address)}${dto.company.city ? ", " + dto.company.city : ""}${dto.company.pincode ? " - " + dto.company.pincode : ""}.`;
-    doc.fontSize(9).font("Helvetica").text(companyLine, left, y, { width: pageWidth, align: "center" });
-    y += advance(companyLine, 9);
-    const contactLine = `Phone: ${text(dto.company.phone)}. Email: ${text(dto.company.email)}.`;
-    doc.text(contactLine, left, y, { width: pageWidth, align: "center" });
-    y += advance(contactLine, 9);
+    // Company Name (Red, Large, Center)
+    doc.fillColor("#D40000").fontSize(16).font("Helvetica-Bold")
+      .text("GG Instruments Pvt Ltd", MARGIN, y + 10, { width: CONTENT_WIDTH, align: "center" });
 
-    const sectionTitle = dto.sectionTitle || "Document details";
-    doc.lineWidth(1).rect(left, y, pageWidth, 20).stroke();
-    doc.fontSize(9).font("Helvetica-Bold").text(sectionTitle, left, y + 5, { width: pageWidth, align: "center" });
-    y += 25;
+    // Address (Black, Small, Center)
+    doc.fillColor("black").fontSize(9).font("Helvetica")
+      .text(`${dto.company.address}, ${dto.company.city}, ${dto.company.state} - ${dto.company.pincode}.`, MARGIN, y + 35, { width: CONTENT_WIDTH, align: "center" })
+      .text(`Phone No : ${text(dto.company.phone)}  E-mail : ${text(dto.company.email)}`, MARGIN, y + 48, { width: CONTENT_WIDTH, align: "center" });
+
+    y += companyBoxHeight;
+
+    // --- IRN Section ---
+    doc.rect(MARGIN, y, CONTENT_WIDTH, 15).stroke(); // Header
+    doc.fontSize(9).font("Helvetica-Bold").text("e-Service Invoice details", MARGIN, y + 3, { width: CONTENT_WIDTH, align: "center" });
+    y += 15;
+
+    const irnBoxHeight = 55;
+    doc.rect(MARGIN, y, CONTENT_WIDTH, irnBoxHeight).stroke();
 
     if (dto.irn) {
-      const irnBoxHeight = 84;
-      doc.rect(left, y, pageWidth, irnBoxHeight).stroke();
-      const irnTextStart = y + 20;
-      doc.fontSize(9).font("Helvetica")
-        .text(`Ack No : ${text(dto.irn.ackNumber)}`, left + 8, irnTextStart)
-        .text(`Ack Date : ${text(dto.irn.ackDate)}`, left + 8, irnTextStart + 16)
-        .text(`IRN No : ${text(dto.irn.irnNumber)}`, left + 8, irnTextStart + 32, { width: pageWidth - 120 });
+      doc.fontSize(9).font("Helvetica-Bold");
+      const irnX = MARGIN + 10;
+      doc.text("Ack No :", irnX, y + 8).font("Helvetica").text(text(dto.irn.ackNumber), irnX + 50, y + 8);
+      doc.font("Helvetica-Bold").text("Ack Date :", irnX, y + 22).font("Helvetica").text(text(dto.irn.ackDate), irnX + 50, y + 22);
+      doc.font("Helvetica-Bold").text("IRN No :", irnX, y + 36).font("Helvetica").text(text(dto.irn.irnNumber), irnX + 50, y + 36, { width: 350 });
+
+      // QR Code
       const qrValue = dto.irn.signedQr || dto.irn.irnNumber;
       if (qrValue) {
         const qrDataUrl = await QRCode.toDataURL(qrValue);
         const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
         const qrBuffer = Buffer.from(base64, "base64");
-        doc.image(qrBuffer, left + pageWidth - 80, y + 8, { width: 68, height: 68 });
+        doc.image(qrBuffer, MARGIN + CONTENT_WIDTH - 60, y + 2, { width: 50, height: 50 });
       }
-      y += irnBoxHeight + 6;
     }
+    y += irnBoxHeight;
 
-    const infoLines = Math.max(dto.documentInfoLeft.length, dto.documentInfoRight.length);
-    const infoBoxHeight = Math.max(60, infoLines * 16 + 12);
-    doc.rect(left, y, pageWidth, infoBoxHeight).stroke();
-    const mid = left + pageWidth / 2;
-    doc.fontSize(9).font("Helvetica");
-    dto.documentInfoLeft.forEach((row, idx) => {
-      doc.text(`${row.label} : ${text(row.value)}`, left + 8, y + 8 + idx * 16);
+    // --- Invoice Details Grid ---
+    // 3 Columns: 
+    // Col 1: GSTIN, Invoice No, PO No, DC No
+    // Col 2: PAN No, Date, PO Date, DC Date
+    // Col 3: Range, Division, Commissionerate, Vehicle, E Way
+    const gridHeight = 75;
+    const col1Width = 180;
+    const col2Width = 180;
+    const col3Width = CONTENT_WIDTH - col1Width - col2Width; // ~175
+
+    doc.rect(MARGIN, y, CONTENT_WIDTH, gridHeight).stroke();
+    drawVLine(MARGIN + col1Width, y, gridHeight);
+    drawVLine(MARGIN + col1Width + col2Width, y, gridHeight);
+
+    const rowH = 15;
+    doc.fontSize(8);
+
+    // Col 1
+    let cy = y + 4;
+    const docNoItem = dto.documentInfoLeft.find(i => /Invoice No|Credit Note No|Debit Note No/i.test(i.label))
+      || dto.documentInfoLeft.find(i => i.label.includes("No"));
+    const docNoLabel = docNoItem ? docNoItem.label : "Invoice No";
+    const docNoValue = docNoItem ? docNoItem.value : (dto.invoiceNumber || "-");
+
+    const poNoItem = dto.documentInfoLeft.find(i => /P\.?O\.? (No|Number)/i.test(i.label)) || dto.documentInfoLeft.find(i => i.label.includes("PO"));
+    const poNoLabel = "P.O. No.";
+    const poNoValue = poNoItem ? poNoItem.value : (dto.poNumber || "-");
+
+    const dcNoLabel = "D.C. No.";
+    const dcNoValue = "-"; // Placeholder
+
+    doc.font("Helvetica-Bold").text("GSTIN No", MARGIN + 5, cy).font("Helvetica").text(`: ${text(dto.company.gstin)}`, MARGIN + 60, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text(docNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(docNoValue)}`, MARGIN + 60, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text(poNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(poNoValue)}`, MARGIN + 60, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text(dcNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(dcNoValue)}`, MARGIN + 60, cy);
+
+    // Col 2
+    cy = y + 4;
+    const c2x = MARGIN + col1Width + 5;
+
+    // Date Logic: Look for "Date" in Right (Invoice) or Left (Credit Note)
+    const dateItem = dto.documentInfoRight.find(i => i.label === "Date")
+      || dto.documentInfoLeft.find(i => i.label === "Date");
+    const dateValue = dateItem ? dateItem.value : (dto.invoiceDate || "-");
+
+    const poDateItem = dto.documentInfoRight.find(i => /PO Date/i.test(i.label));
+    const poDateValue = poDateItem ? poDateItem.value : (dto.poDate || "-");
+
+    doc.font("Helvetica-Bold").text("PAN No", c2x, cy).font("Helvetica").text(`: ${text(dto.company.pan)}`, c2x + 50, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Date", c2x, cy).font("Helvetica").text(`: ${text(dateValue)}`, c2x + 50, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("P.O. Date", c2x, cy).font("Helvetica").text(`: ${text(poDateValue)}`, c2x + 50, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("D.C. Date", c2x, cy).font("Helvetica").text(`: -`, c2x + 50, cy); // D.C. Date placeholder
+
+    // Col 3
+    cy = y + 4;
+    const c3x = MARGIN + col1Width + col2Width + 5;
+    doc.font("Helvetica-Bold").text("Range", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstRange)}`, c3x + 80, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Division", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstDivision)}`, c3x + 80, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Commissionerate", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstCommissionerate)}`, c3x + 80, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Vehicle No", c3x, cy).font("Helvetica").text(`: -`, c3x + 80, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("E Way Bill No", c3x, cy).font("Helvetica").text(`: -`, c3x + 80, cy);
+
+    y += gridHeight;
+
+    // --- Buyer / Consignee ---
+    // Header Row
+    doc.rect(MARGIN, y, CONTENT_WIDTH, 15).stroke();
+    drawVLine(MARGIN + CONTENT_WIDTH / 2, y, 15);
+    doc.fontSize(8).font("Helvetica-Bold"); // Change to regular if needed matches image
+    doc.text("Details of Buyer(Bill To)", MARGIN, y + 4, { width: CONTENT_WIDTH / 2, align: "center" });
+    doc.text("Details of Consignee (Ship to)", MARGIN + CONTENT_WIDTH / 2, y + 4, { width: CONTENT_WIDTH / 2, align: "center" });
+    y += 15;
+
+    const buyerBoxHeight = 90;
+    doc.rect(MARGIN, y, CONTENT_WIDTH, buyerBoxHeight).stroke();
+    drawVLine(MARGIN + CONTENT_WIDTH / 2, y, buyerBoxHeight);
+
+    const renderParty = (party: DocumentPdfParty | undefined, bx: number, by: number, w: number) => {
+      if (!party) return;
+      let py = by + 4;
+      doc.font("Helvetica-Bold").text("Name", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.name), bx + 55, py, { width: w - 60 }); py += 12;
+      doc.font("Helvetica-Bold").text("Address", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(`${text(party.address)}${party.city ? ", " + party.city : ""}`, bx + 55, py, { width: w - 60 }); py += 24;
+      doc.font("Helvetica-Bold").text("State", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.state), bx + 55, py);
+      doc.font("Helvetica-Bold").text("State Code:", bx + 150, py).font("Helvetica").text(text(party.stateCode), bx + 200, py); py += 12;
+      doc.font("Helvetica-Bold").text("GSTIN No", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.gstin), bx + 55, py);
+    };
+
+    renderParty(dto.buyer, MARGIN, y, CONTENT_WIDTH / 2);
+    renderParty(dto.consignee || dto.buyer, MARGIN + CONTENT_WIDTH / 2, y, CONTENT_WIDTH / 2);
+    y += buyerBoxHeight;
+
+    // --- Items Table ---
+    // Cols: Sl No (25), Desc (130), HSN (40), Qty (25), Unit (30), Price (50), Taxable (60), CGST(%, Amt) (60), SGST (60), IGST (60), Total (60)
+    // Adjust widths to fit 555
+    // Sl: 20
+    // Desc: 110
+    // HSN: 45
+    // Qty: 25
+    // Unit: 30
+    // Price: 45
+    // Taxable: 55
+    // CGST: 55 (split 20, 35)
+    // SGST: 55 (split 20, 35)
+    // IGST: 55 (split 20, 35)
+    // Total: 60
+
+    const cw = [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60];
+    const headers = ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", "CGST", "SGST", "IGST", "Total"];
+    const subHeaders = ["", "", "", "", "", "", "", "%   Amt (Rs.)", "%   Amt (Rs.)", "%   Amt (Rs.)", ""];
+
+    const tableHeaderHeight = 30;
+    doc.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight).stroke();
+
+    // Draw vertical lines for columns
+    let cx = MARGIN;
+    cw.forEach((w, i) => {
+      if (i > 0) drawVLine(cx, y, tableHeaderHeight);
+
+      // Header Text
+      doc.fontSize(7).font("Helvetica-Bold");
+      if (["CGST", "SGST", "IGST"].includes(headers[i])) {
+        // Split header
+        doc.text(headers[i], cx, y + 2, { width: w, align: "center" });
+        drawHLine(y + 15);
+        // Sub header split line
+        // drawVLine(cx + 20, y + 15, 15); // Split % and Amt
+        doc.text("%   Amt (Rs.)", cx, y + 17, { width: w, align: "center" });
+      } else {
+        doc.text(headers[i], cx, y + 10, { width: w, align: "center" });
+      }
+      cx += w;
     });
-    dto.documentInfoRight.forEach((row, idx) => {
-      doc.text(`${row.label} : ${text(row.value)}`, mid, y + 8 + idx * 16, { width: pageWidth / 2 - 12 });
-    });
-    y += infoBoxHeight;
+    y += tableHeaderHeight;
 
-    if (dto.buyer) {
-      const buyerBoxHeight = 112;
-      const consignee = dto.consignee || dto.buyer;
-      doc.rect(left, y, pageWidth / 2, buyerBoxHeight).stroke();
-      doc.rect(left + pageWidth / 2, y, pageWidth / 2, buyerBoxHeight).stroke();
-      doc.fontSize(9).font("Helvetica-Bold").text("Details of Buyer (Bill To)", left + 8, y + 6);
-      doc.fontSize(9).font("Helvetica-Bold").text("Details of Consignee (Ship to)", left + pageWidth / 2 + 8, y + 6);
-      doc.font("Helvetica")
-        .text(`Name : ${text(dto.buyer.name)}`, left + 8, y + 22)
-        .text(`Address : ${text(dto.buyer.address)}, ${text(dto.buyer.city)} - ${text(dto.buyer.pincode)}`, left + 8, y + 38, { width: pageWidth / 2 - 16 })
-        .text(`State : ${text(dto.buyer.state)}`, left + 8, y + 68)
-        .text(`State Code : ${text(dto.buyer.stateCode)}`, left + 8, y + 82)
-        .text(`GSTIN No : ${text(dto.buyer.gstin)}`, left + 8, y + 96);
+    // Items
+    const items = dto.items.length > 0 ? dto.items : [{ description: "-", hsnSac: "-", quantity: 0, unit: "-", rate: 0, taxableAmount: 0, cgstRate: 0, sgstRate: 0, igstRate: 0 }];
 
-      doc.font("Helvetica")
-        .text(`Name : ${text(consignee.name)}`, left + pageWidth / 2 + 8, y + 22)
-        .text(`Address : ${text(consignee.address)}, ${text(consignee.city)} - ${text(consignee.pincode)}`, left + pageWidth / 2 + 8, y + 38, { width: pageWidth / 2 - 16 })
-        .text(`State : ${text(consignee.state)}`, left + pageWidth / 2 + 8, y + 68)
-        .text(`State Code : ${text(consignee.stateCode)}`, left + pageWidth / 2 + 8, y + 82)
-        .text(`GSTIN No : ${text(consignee.gstin)}`, left + pageWidth / 2 + 8, y + 96);
-      y += buyerBoxHeight + 10;
-    }
-
-    const colWidths = [20, 140, 50, 25, 30, 45, 55, 30, 35, 30, 35, 40];
-    const headers = [
-      "Sl No",
-      "Item Description",
-      "HSN/SAC",
-      "Qty",
-      "Unit",
-      "Price",
-      "Taxable Value",
-      "CGST %",
-      "CGST Amt",
-      "SGST %",
-      "SGST Amt",
-      "Total",
-    ];
-    const baseRowHeight = 24;
-    let x = left;
-    doc.rect(left, y, pageWidth, baseRowHeight).stroke();
-    doc.fontSize(8).font("Helvetica-Bold");
-    headers.forEach((h, i) => {
-      doc.text(h, x + 2, y + 6, { width: colWidths[i] - 4, align: "center" });
-      x += colWidths[i];
-    });
-    y += baseRowHeight;
-
-    const items = dto.items.length > 0 ? dto.items : [
-      { description: "-", hsnSac: "-", quantity: 0, unit: "-", rate: 0, taxableAmount: 0, cgstRate: 0, sgstRate: 0, igstRate: 0 },
-    ];
-
-    doc.font("Helvetica").fontSize(8);
     items.forEach((item, idx) => {
-      x = left;
-      const descWidth = colWidths[1] - 4;
-      const descHeight = doc.heightOfString(String(item.description || "-"), { width: descWidth });
-      const rowHeight = Math.max(baseRowHeight, descHeight + 12);
-      doc.rect(left, y, pageWidth, rowHeight).stroke();
-      const taxable = Number(item.taxableAmount || 0);
-      const cgstAmt = Number(item.cgstAmount ?? taxable * (Number(item.cgstRate || 0) / 100));
-      const sgstAmt = Number(item.sgstAmount ?? taxable * (Number(item.sgstRate || 0) / 100));
-      const igstAmt = Number(item.igstAmount ?? taxable * (Number(item.igstRate || 0) / 100));
-      const total = Number(item.totalAmount ?? (taxable + cgstAmt + sgstAmt + igstAmt));
+      const descHeight = doc.heightOfString(item.description, { width: cw[1] - 4 });
+      const rowHeight = Math.max(20, descHeight + 10);
 
-      const row = [
-        String(idx + 1),
-        item.description,
-        item.hsnSac,
-        String(item.quantity),
-        item.unit,
-        rupee(Number(item.rate || 0)),
-        rupee(taxable),
-        String(item.cgstRate || 0),
-        rupee(cgstAmt),
-        String(item.sgstRate || 0),
-        rupee(sgstAmt),
-        rupee(total),
-      ];
+      // Check for page break
+      if (y + rowHeight > PAGE_HEIGHT - 100) {
+        doc.addPage();
+        y = MARGIN;
+        // Redraw Header? Maybe too complex for now, assume single page or simple break
+      }
 
-      row.forEach((val, i) => {
-        doc.text(val, x + 2, y + 6, { width: colWidths[i] - 4, align: i === 1 ? "left" : "center" });
-        x += colWidths[i];
+      doc.rect(MARGIN, y, CONTENT_WIDTH, rowHeight).stroke();
+      cx = MARGIN;
+
+      // Vertical Lines
+      cw.forEach((w, i) => {
+        if (i > 0) drawVLine(cx, y, rowHeight);
+        cx += w;
+      });
+
+      // Values
+      cx = MARGIN;
+      const getVal = (i: number) => {
+        switch (i) {
+          case 0: return String(idx + 1);
+          case 1: return item.description;
+          case 2: return item.hsnSac;
+          case 3: return String(item.quantity);
+          case 4: return item.unit;
+          case 5: return rupee(item.rate);
+          case 6: return rupee(item.taxableAmount);
+          case 7: return `${item.cgstRate || 0}   ${rupee(item.cgstAmount ?? (item.taxableAmount * (item.cgstRate / 100)))}`;
+          case 8: return `${item.sgstRate || 0}   ${rupee(item.sgstAmount ?? (item.taxableAmount * (item.sgstRate / 100)))}`;
+          case 9: return `${item.igstRate || 0}   ${rupee(item.igstAmount ?? (item.taxableAmount * (item.igstRate / 100)))}`;
+          case 10: return rupee(item.totalAmount ?? 0);
+          default: return "";
+        }
+      }
+
+      doc.fontSize(7).font("Helvetica");
+      cw.forEach((w, i) => {
+        const val = getVal(i);
+        const align = i === 1 ? "left" : "center";
+        // Special handling for tax columns to align % and Amt? Just center for now as text
+        doc.text(val, cx + 2, y + 6, { width: w - 4, align: (align as any) });
+        cx += w;
       });
       y += rowHeight;
     });
 
-    const amountBlockHeight = dto.amountInWords ? 22 : 0;
-    const totalsHeight = Math.max(50, dto.totals.length * 16 + 12) + amountBlockHeight + (dto.amountInWords ? 6 : 0);
-    doc.rect(left, y, pageWidth, totalsHeight).stroke();
-    doc.fontSize(9).font("Helvetica");
-    dto.totals.forEach((line, idx) => {
-      const lineY = y + 8 + idx * 16;
-      if (line.bold) {
-        doc.font("Helvetica-Bold");
-      } else {
-        doc.font("Helvetica");
+    // --- Footer / Totals ---
+    // Totals Row
+    const totalRowHeight = 20;
+    doc.rect(MARGIN, y, CONTENT_WIDTH, totalRowHeight).stroke();
+    // Reconstruct vertical lines for totals (skip desc/qty/etc, just align with values)
+    cx = MARGIN;
+    cw.forEach((w, i) => {
+      if (i > 0) drawVLine(cx, y, totalRowHeight);
+      if (i === 1) { // Total Label under Description
+        doc.font("Helvetica-Bold").text("Total", cx + 2, y + 6, { width: w - 4, align: "right" });
       }
-      doc.text(line.label, left + pageWidth - 180, lineY);
-      doc.text(rupee(line.amount), left + pageWidth - 70, lineY, { align: "right", width: 60 });
+      if (i === 3) { // Total Qty
+        const totQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+        doc.font("Helvetica-Bold").text(String(totQty), cx + 2, y + 6, { width: w - 4, align: "center" });
+      }
+      if (i === 6) { // Taxable Total
+        const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
+        doc.font("Helvetica-Bold").text(rupee(totTaxable), cx + 2, y + 6, { width: w - 4, align: "center" });
+      }
+      if (i === 7) { // CGST Total
+        const tot = items.reduce((sum, it) => sum + Number(it.cgstAmount ?? (it.taxableAmount * (it.cgstRate / 100))), 0);
+        doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
+      }
+      if (i === 8) { // SGST Total
+        const tot = items.reduce((sum, it) => sum + Number(it.sgstAmount ?? (it.taxableAmount * (it.sgstRate / 100))), 0);
+        doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
+      }
+      if (i === 9) { // IGST Total
+        const tot = items.reduce((sum, it) => sum + Number(it.igstAmount ?? (it.taxableAmount * (it.igstRate / 100))), 0);
+        doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
+      }
+      if (i === 10) { // Grand Total
+        const tot = items.reduce((sum, it) => sum + Number(it.totalAmount || 0), 0);
+        doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
+      }
+
+      cx += w;
     });
-    if (dto.amountInWords) {
-      const amountBlockY = y + totalsHeight - amountBlockHeight - 6;
-      doc.rect(left + 6, amountBlockY, pageWidth - 12, amountBlockHeight).stroke();
-      doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 12, amountBlockY + 6);
-      doc.font("Helvetica").text(dto.amountInWords, left + 120, amountBlockY + 6, { width: pageWidth - 132 });
-    }
-    y += totalsHeight + 12;
+    y += totalRowHeight;
 
-    if (dto.notes && dto.notes.length > 0) {
-      doc.fontSize(8).font("Helvetica");
-      doc.text("Terms & Conditions:", left, y);
-      dto.notes.forEach((note, idx) => {
-        doc.text(`${idx + 1}. ${note}`, left, y + 12 + idx * 12);
-      });
-      y += 12 + dto.notes.length * 12 + 14;
-    }
+    // Tax Summary Box (Right Aligned)
+    const summaryBoxWidth = cw[7] + cw[8] + cw[9] + cw[10]; // last 4 cols
+    const summaryX = MARGIN + CONTENT_WIDTH - summaryBoxWidth;
 
-    if (dto.preparedBy || dto.checkedBy) {
-      const preparedBy = dto.preparedBy || "-";
-      const checkedBy = dto.checkedBy || "-";
-      const boxHeight = 80;
-      const gap = 10;
-      const boxWidth = (pageWidth - gap) / 2;
-      doc.rect(left, y, boxWidth, boxHeight).stroke();
-      doc.rect(left + boxWidth + gap, y, boxWidth, boxHeight).stroke();
-      doc.fontSize(9).font("Helvetica-Bold").text("Prepared By", left + 8, y + 8);
-      doc.font("Helvetica").text(preparedBy, left + 8, y + 26, { width: boxWidth - 16 });
-      doc.font("Helvetica-Bold").text("Checked By", left + boxWidth + gap + 8, y + 8);
-      doc.font("Helvetica").text(checkedBy, left + boxWidth + gap + 8, y + 26, { width: boxWidth - 16 });
-      y += boxHeight + 16;
-    }
+    const summaryHeight = 60; // 3 rows: Taxable, CGST/SGST, SubTotal
+    doc.rect(summaryX, y, summaryBoxWidth, summaryHeight).stroke();
 
-    if (dto.extraTables && dto.extraTables.length > 0) {
-      const rowHeight = baseRowHeight;
-      doc.addPage();
-      y = doc.page.margins.top;
-      dto.extraTables.forEach((table) => {
-        if (table.title) {
-          doc.fontSize(9).font("Helvetica-Bold").text(table.title, left, y, { width: pageWidth, align: "center" });
-          y += 14;
-        }
-        const widths = table.columnWidths || Array.from({ length: table.columns.length }, () => Math.floor(pageWidth / table.columns.length));
-        const aligns = table.columnAligns || Array.from({ length: table.columns.length }, (_, i) => i === 1 ? "left" : "center");
+    // Draw row lines inside summary box
+    drawHLine(y + 20);
+    drawHLine(y + 40);
 
-        x = left;
-        doc.rect(left, y, pageWidth, rowHeight).stroke();
-        doc.fontSize(8).font("Helvetica-Bold");
-        table.columns.forEach((h, i) => {
-          doc.text(h, x + 2, y + 6, {
-            width: widths[i] - 4,
-            align: (aligns[i] as any) || "center",
-          });
-          x += widths[i];
-        });
-        y += rowHeight;
+    // Labels
+    const labelW = cw[7] + cw[8] + cw[9];
+    const valW = cw[10];
 
-        doc.font("Helvetica").fontSize(8);
-        table.rows.forEach((rowVals) => {
-          x = left;
-          doc.rect(left, y, pageWidth, rowHeight).stroke();
-          rowVals.forEach((val, i) => {
-            doc.text(val, x + 2, y + 6, {
-              width: widths[i] - 4,
-              align: (aligns[i] as any) || (i === 1 ? "left" : "center"),
-            });
-            x += widths[i];
-          });
-          y += rowHeight;
-        });
-        y += 10;
-      });
-    }
+    doc.font("Helvetica").text("Taxable Value", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
+    const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
+    doc.font("Helvetica-Bold").text(rupee(totTaxable), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
+
+    doc.font("Helvetica").text("CGST + SGST + IGST Total", summaryX + 5, y + 26, { width: labelW - 10, align: "right" });
+    const totTax = items.reduce((sum, it) => sum + (it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0), 0); // Simplified
+    doc.font("Helvetica-Bold").text(rupee(totTax), summaryX + labelW, y + 26, { width: valW - 4, align: "center" });
+
+    doc.font("Helvetica").text("Sub Total", summaryX + 5, y + 46, { width: labelW - 10, align: "right" });
+    const grandTot = items.reduce((sum, it) => sum + Number(it.totalAmount || 0), 0);
+    doc.font("Helvetica-Bold").text(rupee(grandTot), summaryX + labelW, y + 46, { width: valW - 4, align: "center" });
+
+    // Amount in Words (Left)
+    const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
+    doc.rect(MARGIN, y, wordsWidth, 40).stroke(); // Height for words
+    doc.text("Tax Payable (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + 15, { width: wordsWidth - 10 });
+
+    y += summaryHeight; // Move past summary box
+
+    // Invoice Total Row
+    doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
+    doc.text("Invoice Value (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + 6, { width: wordsWidth - 10 });
+
+    doc.font("Helvetica-Bold").text("Invoice Total", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
+    doc.text(rupee(grandTot), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
+    y += 20;
+
+    // Bottom Footer (Terms & Signatures)
+    const footerHeight = 100;
+    doc.rect(MARGIN, y, CONTENT_WIDTH, footerHeight).stroke();
+
+    // Terms (Left)
+    doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", MARGIN + 5, y + 5);
+    doc.font("Helvetica");
+    const notes = dto.notes || ["1. All disputes subject to Bangalore Jurisdiction only.", "2. No Claim for damage of goods...", "3. Interest @24%..."];
+    notes.forEach((note, i) => {
+      doc.text(note, MARGIN + 5, y + 18 + (i * 12));
+    });
+
+    // Signatures (Right)
+    const sigX = MARGIN + CONTENT_WIDTH / 2;
+    doc.font("Helvetica").text("Prepared by", sigX + 20, y + 30);
+    doc.text("Checked by", sigX + 100, y + 30);
+
+    doc.text("For GG Instruments Pvt Ltd", sigX, y + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+    doc.font("Helvetica").text("Authorised Signatory", sigX, y + 80, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+
   };
 
   for (let idx = 0; idx < copyLabels.length; idx += 1) {
