@@ -26,6 +26,7 @@ async function main() {
         companyName: "GGIPL",
         legalName: "GGIPL Private Limited",
         address: "Line 1\nLine 2",
+        city: "Mumbai",
         state: "Maharashtra",
         country: "India",
         pincode: "400001",
@@ -33,7 +34,6 @@ async function main() {
         email: "finance@ggipl.local",
         pan: "ABCDE1234F",
         gstin: "27ABCDE1234F1Z5",
-        invoiceFooterNotes: "Thank you for your business.",
         logoUrl: null
       }
     });
@@ -50,8 +50,11 @@ async function main() {
         defaultSgstRate: 9,
         defaultIgstRate: 18,
         taxCalculationMode: "TAX_EXCLUSIVE",
-        invoiceCity: "Mumbai",
-        invoiceStateCode: "27",
+        address: "Line 1\nLine 2",
+        city: "Mumbai",
+        state: "Maharashtra",
+        pincode: "400001",
+        country: "India",
         invoicePhone: ["+91-0000000000"],
         invoiceEmail: "billing@ggipl.local",
       },

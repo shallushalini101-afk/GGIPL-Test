@@ -60,19 +60,21 @@ export default function LoginPage() {
     <AuthShell title="Login">
       <form onSubmit={onSubmit} className="auth-form">
         <label className="auth-label" htmlFor="email">Email Address</label>
-        <input
-          id="email"
-          className="auth-input"
-          placeholder="e.g., priya@company.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+        <div className="relative">
+          <input
+            id="email"
+            className="auth-input"
+            placeholder="e.g., priya@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
 
         <label className="auth-label" htmlFor="password">Password</label>
         <div className="relative">
           <input
             id="password"
-            className="auth-input auth-input--warn pr-10"
+            className="auth-input pr-10"
             placeholder="e.g., at least 6 characters"
             type={showPassword ? "text" : "password"}
             value={password}
@@ -88,7 +90,6 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <div className="auth-label" />
         <label className="auth-checkbox">
           <input
             type="checkbox"
@@ -99,13 +100,9 @@ export default function LoginPage() {
         </label>
 
         {error && (
-          <>
-            <div className="auth-label" />
-            <div className="text-sm text-red-600">{error}</div>
-          </>
+          <div className="col-start-2 text-sm text-red-600">{error}</div>
         )}
 
-        <div className="auth-label" />
         <div className="auth-actions">
           <button
             className="auth-button"
@@ -114,7 +111,7 @@ export default function LoginPage() {
           >
             {saving ? "Signing in..." : "Login"}
           </button>
-          <button className="auth-link-inline" type="button">Forgot Your Password?</button>
+          <button className="auth-link-inline" type="button">Forgot Password?</button>
         </div>
       </form>
     </AuthShell>

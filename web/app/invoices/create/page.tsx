@@ -11,6 +11,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
+import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
 
 function isTravelItem(item: any) {
   const text = `${item?.service?.name || ""} ${item?.description || ""}`.toLowerCase();
@@ -334,6 +335,29 @@ function CreateInvoicePage() {
   const netPayable = Math.max(0, Number((Number(form.subtotal || 0) + finalGst).toFixed(2)));
   const hasCreditAdjustments = creditNotes.some((note) => creditNoteSelections[note.id]?.selected && Number(creditNoteSelections[note.id]?.applyTaxable || 0) > 0);
 
+  const poOptions: AutocompleteOption[] = pos.map((p) => {
+    const isSuperseded = Boolean(p.supersededByPoId);
+    const isFullyInvoiced = Number(p.remainingAmount || 0) <= 0;
+    const suffixParts = [];
+    if (isSuperseded) suffixParts.push("Superseded");
+    if (isFullyInvoiced) suffixParts.push("Fully Invoiced");
+    const suffix = suffixParts.length > 0 ? ` (${suffixParts.join(", ")})` : "";
+
+    return {
+      id: p.id,
+      label: `${poLabel(p)}${suffix}`,
+      subLabel: `Remaining: ${formatCurrency(p.remainingAmount || 0)}`
+    };
+  });
+
+  const employeeOptions: AutocompleteOption[] = employees
+    .filter((e) => e.isActive)
+    .map((e) => ({
+      id: e.id,
+      label: e.name,
+      subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
+    }));
+
   if (loading) {
     return (
       <AppShell>
@@ -351,32 +375,26 @@ function CreateInvoicePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Purchase Order</label>
-              <select className="input mt-2" value={form.poId || ""} onChange={(e) => onPoChange(e.target.value)}>
-                <option value="">Select PO</option>
-                {pos.map((p) => {
-                  const isSuperseded = Boolean(p.supersededByPoId);
-                  const isFullyInvoiced = Number(p.remainingAmount || 0) <= 0;
-                  const suffixParts = [];
-                  if (isSuperseded) suffixParts.push("Superseded");
-                  if (isFullyInvoiced) suffixParts.push("Fully Invoiced");
-                  const suffix = suffixParts.length > 0 ? ` (${suffixParts.join(", ")})` : "";
-                  return (
-                    <option key={p.id} value={p.id} disabled={isFullyInvoiced}>
-                      {poLabel(p)}{suffix}
-                    </option>
-                  );
-                })}
-              </select>
+              <div className="mt-2">
+                <Autocomplete
+                  options={poOptions}
+                  value={form.poId || ""}
+                  onChange={(val) => onPoChange(val)}
+                  placeholder="Search and select PO..."
+                />
+              </div>
               {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Employee</label>
-              <select className="input mt-2" value={form.employeeId || ""} onChange={(e) => setForm({ ...form, employeeId: e.target.value })}>
-                <option value="">Select Employee</option>
-                {employees.filter((e) => e.isActive).map((e) => (
-                  <option key={e.id} value={e.id}>{e.name}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <Autocomplete
+                  options={employeeOptions}
+                  value={form.employeeId || ""}
+                  onChange={(val) => setForm({ ...form, employeeId: val })}
+                  placeholder="Search and select employee..."
+                />
+              </div>
               {fieldErrors.employeeId && <div className="form-error mt-1">{fieldErrors.employeeId}</div>}
               {selectedEmployee && !selectedEmployee.isActive && (
                 <div className="form-error mt-1">This employee is disabled. Activate to create an invoice.</div>

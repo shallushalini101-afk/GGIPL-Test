@@ -322,12 +322,52 @@ button:active,
 }
 
 /* AUTH & LEGACY COMPATIBILITY */
+.auth-header {
+  @apply w-full h-16 px-6 bg-white border-b border-border flex items-center justify-between z-40;
+}
+
+.auth-nav {
+  @apply flex items-center gap-6;
+}
+
+.auth-link {
+  @apply text-sm font-semibold text-textMuted hover:text-primary transition-colors;
+}
+
+.auth-link-active {
+  @apply text-primary;
+}
+
+.auth-brand {
+  @apply flex items-center gap-3;
+}
+
 .auth-main {
-  @apply px-6 py-10;
+  @apply flex-1 flex items-center justify-center bg-background px-4 py-12;
 }
 
 .auth-card {
-  @apply max-w-3xl mx-auto border border-border rounded-md bg-white;
+  @apply w-full max-w-[500px] bg-white border border-border rounded-lg shadow-sm overflow-hidden;
+}
+
+.auth-card-title {
+  @apply px-8 py-6 text-xl font-bold text-textPrimary border-b border-gray-50 bg-gray-50/50;
+}
+
+.auth-card-body {
+  @apply p-8;
+}
+
+.auth-form {
+  @apply grid grid-cols-[140px_1fr] gap-x-6 gap-y-5 items-center;
+}
+
+.auth-label {
+  @apply text-sm font-semibold text-textMuted text-right;
+}
+
+.auth-input {
+  /* Inherits from regular input */
 }
 
 .auth-actions {

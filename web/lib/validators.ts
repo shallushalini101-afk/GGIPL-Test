@@ -141,7 +141,6 @@ export const companySettingsSchema = z.object({
   email: emailField,
   pan: panField,
   gstin: gstinField,
-  invoiceFooterNotes: safeTextField(500).optional().or(z.literal("")),
 });
 
 const STATE_CODE_REGEX = /^[0-9]{2}$/;
@@ -154,8 +153,11 @@ export const invoiceSettingsSchema = z.object({
   defaultSgstRate: z.number().nonnegative(),
   defaultIgstRate: z.number().nonnegative(),
   taxCalculationMode: z.enum(["TAX_EXCLUSIVE", "TAX_INCLUSIVE"]),
-  invoiceCity: safeTextField(100),
-  invoiceStateCode: z.string().regex(STATE_CODE_REGEX, "State code must be 2 digits"),
   invoicePhone: phoneField,
   invoiceEmail: emailField,
+  address: safeTextField(500),
+  city: safeTextField(100),
+  state: safeTextField(100),
+  pincode: pincodeField,
+  country: z.literal("India"),
 });

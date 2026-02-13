@@ -178,9 +178,14 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       .text("GG Instruments Pvt Ltd", MARGIN, y + 10, { width: CONTENT_WIDTH, align: "center" });
 
     // Address (Black, Small, Center)
-    doc.fillColor("black").fontSize(9).font("Helvetica")
-      .text(`${dto.company.address}, ${dto.company.city}, ${dto.company.state} - ${dto.company.pincode}.`, MARGIN, y + 35, { width: CONTENT_WIDTH, align: "center" })
-      .text(`Phone No : ${text(dto.company.phone)}  E-mail : ${text(dto.company.email)}`, MARGIN, y + 48, { width: CONTENT_WIDTH, align: "center" });
+    doc.fillColor("black").fontSize(9).font("Helvetica");
+    const addr = `${dto.company.address}, ${dto.company.city}, ${dto.company.state} - ${dto.company.pincode}.`;
+    const addrH = doc.heightOfString(addr, { width: CONTENT_WIDTH - 20 });
+
+    doc.text(addr, MARGIN + 10, y + 35, { width: CONTENT_WIDTH - 20, align: "center" });
+
+    const contact = `Phone No : ${text(dto.company.phone)}  E-mail : ${text(dto.company.email)}`;
+    doc.text(contact, MARGIN, y + 35 + addrH + 2, { width: CONTENT_WIDTH, align: "center" });
 
     y += companyBoxHeight;
 
@@ -291,9 +296,16 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       if (!party) return;
       let py = by + 4;
       doc.font("Helvetica-Bold").text("Name", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.name), bx + 55, py, { width: w - 60 }); py += 12;
-      doc.font("Helvetica-Bold").text("Address", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(`${text(party.address)}${party.city ? ", " + party.city : ""}`, bx + 55, py, { width: w - 60 }); py += 24;
+
+      const addrFull = `${text(party.address)}${party.city ? ", " + party.city : ""}`;
+      const addrH = doc.heightOfString(addrFull, { width: w - 60 });
+      doc.font("Helvetica-Bold").text("Address", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(addrFull, bx + 55, py, { width: w - 60 });
+      py += Math.max(24, addrH + 2);
+
       doc.font("Helvetica-Bold").text("State", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.state), bx + 55, py);
-      doc.font("Helvetica-Bold").text("State Code:", bx + 150, py).font("Helvetica").text(text(party.stateCode), bx + 200, py); py += 12;
+      doc.font("Helvetica-Bold").text("State Code", bx + 130, py).text(":", bx + 185, py).font("Helvetica").text(text(party.stateCode), bx + 195, py);
+      py += 12;
+
       doc.font("Helvetica-Bold").text("GSTIN No", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.gstin), bx + 55, py);
     };
 
@@ -333,9 +345,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       if (["CGST", "SGST", "IGST"].includes(headers[i])) {
         // Split header
         doc.text(headers[i], cx, y + 2, { width: w, align: "center" });
-        drawHLine(y + 15);
-        // Sub header split line
-        // drawVLine(cx + 20, y + 15, 15); // Split % and Amt
+        // Localized divider for sub-header
+        doc.moveTo(cx, y + 15).lineTo(cx + w, y + 15).stroke();
         doc.text("%   Amt (Rs.)", cx, y + 17, { width: w, align: "center" });
       } else {
         doc.text(headers[i], cx, y + 10, { width: w, align: "center" });
@@ -444,9 +455,9 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const summaryHeight = 60; // 3 rows: Taxable, CGST/SGST, SubTotal
     doc.rect(summaryX, y, summaryBoxWidth, summaryHeight).stroke();
 
-    // Draw row lines inside summary box
-    drawHLine(y + 20);
-    drawHLine(y + 40);
+    // Draw row lines inside summary box only
+    doc.moveTo(summaryX, y + 20).lineTo(summaryX + summaryBoxWidth, y + 20).stroke();
+    doc.moveTo(summaryX, y + 40).lineTo(summaryX + summaryBoxWidth, y + 40).stroke();
 
     // Labels
     const labelW = cw[7] + cw[8] + cw[9];

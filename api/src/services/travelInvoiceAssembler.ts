@@ -85,7 +85,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     company: {
       companyName: company?.companyName || "GG Instruments Pvt Ltd",
       address: company?.address || "No. 41, 1st Main, Industrial Town, Rajajinagar",
-      city: invoiceSettings?.invoiceCity || "Bengaluru",
+      city: invoiceSettings?.city || "Bengaluru",
       state: company?.state || "Karnataka",
       pincode: company?.pincode || "560010",
       gstin: company?.gstin || "29AABCG1017F1ZZ",

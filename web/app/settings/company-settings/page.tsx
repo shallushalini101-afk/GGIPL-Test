@@ -195,10 +195,6 @@ export default function CompanySettingsPage() {
                 <input className="input mt-2" placeholder="e.g., 29ABCDE1234F1Z5" value={form.gstin || ""} onChange={(e) => updateField("gstin", e.target.value)} />
                 {fieldErrors.gstin && <div className="form-error mt-1">{fieldErrors.gstin}</div>}
               </div>
-              <div className="col-span-1 sm:col-span-2">
-                <label className="text-sm text-textMuted">Invoice Footer Notes (optional)</label>
-                <textarea className="input mt-2" placeholder="e.g., This is a system-generated invoice." value={form.invoiceFooterNotes || ""} onChange={(e) => updateField("invoiceFooterNotes", e.target.value)} />
-              </div>
             </div>
             {message && <div className="form-error">{message}</div>}
             <button className="btn-action btn-action-save" onClick={onSave} disabled={saving}>
@@ -269,16 +265,6 @@ export default function CompanySettingsPage() {
                 </label>
               </div>
               <div>
-                <label className="text-sm text-textMuted">Invoice City</label>
-                <input className="input mt-2" placeholder="e.g., Bengaluru" value={invoiceForm.invoiceCity || ""} onChange={(e) => updateInvoiceField("invoiceCity", e.target.value)} disabled={!canEditInvoiceSettings} />
-                {invoiceFieldErrors.invoiceCity && <div className="form-error mt-1">{invoiceFieldErrors.invoiceCity}</div>}
-              </div>
-              <div>
-                <label className="text-sm text-textMuted">Invoice State Code</label>
-                <input className="input mt-2" placeholder="e.g., 29" value={invoiceForm.invoiceStateCode || ""} onChange={(e) => updateInvoiceField("invoiceStateCode", e.target.value)} disabled={!canEditInvoiceSettings} />
-                {invoiceFieldErrors.invoiceStateCode && <div className="form-error mt-1">{invoiceFieldErrors.invoiceStateCode}</div>}
-              </div>
-              <div>
                 <label className="text-sm text-textMuted">Invoice Phone</label>
                 <input className="input mt-2" placeholder="e.g., 9876543210" value={invoiceForm.invoicePhone || ""} onChange={(e) => updateInvoiceField("invoicePhone", e.target.value)} disabled={!canEditInvoiceSettings} />
                 {invoiceFieldErrors.invoicePhone && <div className="form-error mt-1">{invoiceFieldErrors.invoicePhone}</div>}
@@ -287,6 +273,39 @@ export default function CompanySettingsPage() {
                 <label className="text-sm text-textMuted">Invoice Email</label>
                 <input className="input mt-2" placeholder="e.g., billing@company.com" value={invoiceForm.invoiceEmail || ""} onChange={(e) => updateInvoiceField("invoiceEmail", e.target.value)} disabled={!canEditInvoiceSettings} />
                 {invoiceFieldErrors.invoiceEmail && <div className="form-error mt-1">{invoiceFieldErrors.invoiceEmail}</div>}
+              </div>
+              <div className="col-span-1 sm:col-span-2">
+                <label className="text-sm text-textMuted">Invoice Address</label>
+                <textarea className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={invoiceForm.address || ""} onChange={(e) => updateInvoiceField("address", e.target.value)} disabled={!canEditInvoiceSettings} />
+                {invoiceFieldErrors.address && <div className="form-error mt-1">{invoiceFieldErrors.address}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Invoice City</label>
+                <input className="input mt-2" placeholder="e.g., Bengaluru" value={invoiceForm.city || ""} onChange={(e) => updateInvoiceField("city", e.target.value)} disabled={!canEditInvoiceSettings} />
+                {invoiceFieldErrors.city && <div className="form-error mt-1">{invoiceFieldErrors.city}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Invoice State</label>
+                <select
+                  className="input mt-2"
+                  value={invoiceForm.state || "Karnataka"}
+                  onChange={(e) => updateInvoiceField("state", e.target.value)}
+                  disabled={!canEditInvoiceSettings}
+                >
+                  {INDIA_STATES.map((s) => (
+                    <option key={s.code} value={s.name}>{s.name}</option>
+                  ))}
+                </select>
+                {invoiceFieldErrors.state && <div className="form-error mt-1">{invoiceFieldErrors.state}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Invoice Pincode</label>
+                <input className="input mt-2" placeholder="e.g., 560001" value={invoiceForm.pincode || ""} onChange={(e) => updateInvoiceField("pincode", e.target.value)} disabled={!canEditInvoiceSettings} />
+                {invoiceFieldErrors.pincode && <div className="form-error mt-1">{invoiceFieldErrors.pincode}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Invoice Country</label>
+                <input className="input mt-2" value="India" disabled />
               </div>
             </div>
             {invoiceMessage && <div className="form-error">{invoiceMessage}</div>}

@@ -12,6 +12,7 @@ import { TravelItemsTable } from "../components/TravelItemsTable";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
+import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
 
 const statusBadge = (status: string) => {
   if (status === "IRN_GENERATED") return "badge badge-success";
@@ -277,6 +278,14 @@ export default function InvoiceDetailPage() {
     }
   }
 
+  const employeeOptions: AutocompleteOption[] = employees
+    .filter((e) => e.isActive || e.id === form.employeeId)
+    .map((e) => ({
+      id: e.id,
+      label: e.name,
+      subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
+    }));
+
   if (loading || !invoice || !form) {
     return (
       <AppShell>
@@ -333,20 +342,18 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Employee</label>
-              <select
-                className="input mt-2"
-                value={form.employeeId || ""}
-                disabled={!isEditable}
-                onChange={(e) => {
-                  setForm({ ...form, employeeId: e.target.value });
-                  setDirty(true);
-                }}
-              >
-                <option value="">Select Employee</option>
-                {employees.filter((e) => e.isActive || e.id === form.employeeId).map((e) => (
-                  <option key={e.id} value={e.id}>{e.name}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <Autocomplete
+                  options={employeeOptions}
+                  value={form.employeeId || ""}
+                  disabled={!isEditable}
+                  onChange={(val) => {
+                    setForm({ ...form, employeeId: val });
+                    setDirty(true);
+                  }}
+                  placeholder="Search and select employee..."
+                />
+              </div>
             </div>
             <div>
               <label className="text-sm text-textMuted">Tax Type</label>
