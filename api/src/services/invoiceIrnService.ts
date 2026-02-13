@@ -3,6 +3,8 @@ import { prisma } from "../config/prisma";
 import { taxProClient } from "../integrations/taxpro/taxproClient";
 import { buildIrnPayload } from "./irnPayloadBuilder"; // Helper to be verified
 import { IrnStatus, Prisma } from "@prisma/client";
+import { mapTaxProError, createTaxProErrorDetails } from "../integrations/taxpro/errorMapper";
+import { createErrorResponse } from "../utils/apiResponse";
 
 // GSTIN validation regex (15 chars: 2 state + 10 PAN + 1 entity + 1 Z + 1 checksum)
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
@@ -47,30 +49,44 @@ export class InvoiceIrnService {
                 response = result.response;
                 rawResponse = result.rawResponse;
             } catch (err: any) {
-                // CODEX E: Handle duplicate IRN error with Get IRN recovery
+                // CODEX E + CODEX 2: Handle duplicate IRN error with standardized format
                 if (err.isDuplicateError) {
                     console.log('[IRN Service] Duplicate IRN detected, attempting recovery...');
 
                     // TaxPro Get IRN endpoint requires IRN number, which we don't have in error
-                    // Return 409 with instructions for manual recovery
+                    // Use error mapper for consistent messaging
+                    const mapped = mapTaxProError(err.response?.data);
+                    const details = createTaxProErrorDetails(err.response?.data, { invoiceId });
+
                     throw {
                         status: 409,
-                        code: 'DUPLICATE_IRN',
-                        message: 'Duplicate IRN indicated by provider. IRN number not available in error response for automatic recovery. Please fetch IRN details from GST portal and update the system manually, or retry with a different invoice number.',
-                        details: err.response?.data?.ErrorDetails
+                        ...createErrorResponse(mapped.code, mapped.message, details)
                     };
                 }
+
+                // CODEX 2: Map other TaxPro errors
+                if (err.response?.data?.ErrorDetails) {
+                    const mapped = mapTaxProError(err.response.data);
+                    const details = createTaxProErrorDetails(err.response.data, { invoiceId });
+
+                    throw {
+                        status: err.response?.status === 401 ? 401 : 400,
+                        ...createErrorResponse(mapped.code, mapped.message, details)
+                    };
+                }
+
                 // Re-throw other errors
                 throw err;
             }
 
             if (response.Status === "0" || response.Status === 0) {
-                // Failed at vendor level
-                const error = response.ErrorDetails?.[0];
+                // CODEX 2: Failed at vendor level - map error
+                const mapped = mapTaxProError(response);
+                const details = createTaxProErrorDetails(response, { invoiceId });
+
                 throw {
                     status: 400,
-                    message: `IRN Generation Failed: ${error?.ErrorMessage} (Code: ${error?.ErrorCode})`,
-                    details: response.ErrorDetails
+                    ...createErrorResponse(mapped.code, mapped.message, details)
                 };
             }
 

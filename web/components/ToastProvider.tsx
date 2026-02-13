@@ -1,59 +1,38 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
-
-type Toast = {
-  id: string;
-  message: string;
-  type: "success" | "error";
-};
-
-type ToastContextValue = {
-  push: (message: string, type: Toast["type"]) => void;
-};
-
-const ToastContext = createContext<ToastContextValue | null>(null);
+// CODEX 5: Using Sonner for global toast system
+import { Toaster, toast } from 'sonner';
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-
-  const push = useCallback((message: string, type: Toast["type"]) => {
-    const id = `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 2800);
-  }, []);
-
-  useState(() => {
-    if (typeof window !== "undefined") {
-      (window as any).pushToast = push;
-    }
-  });
-
-  const value = useMemo(() => ({ push }), [push]);
-
   return (
-    <ToastContext.Provider value={value}>
+    <>
       {children}
-      <div className="toast">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`toast-item ${toast.type === "success" ? "toast-item-success" : "toast-item-error"}`}
-          >
-            {toast.message}
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
+      <Toaster
+        position="top-right"
+        richColors
+        closeButton
+        duration={5000}
+        toastOptions={{
+          style: {
+            background: 'var(--card-bg)',
+            color: 'var(--text)',
+            border: '1px solid var(--border)',
+          },
+        }}
+      />
+    </>
   );
 }
 
+// Backward compatibility: Keep useToast hook for existing code
 export function useToast() {
-  const ctx = useContext(ToastContext);
-  if (!ctx) {
-    throw new Error("useToast must be used within ToastProvider");
-  }
-  return ctx;
+  return {
+    push: (message: string, type: 'success' | 'error') => {
+      if (type === 'success') {
+        toast.success(message);
+      } else {
+        toast.error(message);
+      }
+    }
+  };
 }
