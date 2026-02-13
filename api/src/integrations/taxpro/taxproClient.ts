@@ -66,9 +66,9 @@ class TaxProClient {
     }
 
     /**
-     * FIX 1: Parse TokenExpiry from TaxPro auth response.
+     * CHANGE 1: Parse TokenExpiry from TaxPro auth response.
      * Format: "YYYY-MM-DD HH:mm:ss" (no timezone)
-     * Treat as IST wall-clock time, convert to UTC by subtracting 5h30m exactly once.
+     * TokenExpiry is IST wall-clock without TZ; we interpret as IST and convert to UTC by subtracting 5h30m once.
      * Example: "2026-02-14 02:42:47" IST => "2026-02-13T21:12:47.000Z" UTC
      */
     private parseTokenExpiry(tokenExpiry: string): Date {
@@ -77,13 +77,13 @@ class TaxProClient {
         const [year, month, day] = datePart.split('-').map(Number);
         const [hour, minute, second] = timePart.split(':').map(Number);
 
-        // Create IST time as if it were UTC (wall-clock interpretation)
-        const istAsUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+        // CHANGE 1: Create date treating IST wall-clock as if it were UTC (not actually UTC!)
+        const istWallClockInterpretedAsUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
 
         // Subtract IST offset (5h 30m = 19800000 ms) exactly once to get actual UTC
-        const utcDate = new Date(istAsUtc.getTime() - (5.5 * 60 * 60 * 1000));
+        const actualUtc = new Date(istWallClockInterpretedAsUtc.getTime() - (5.5 * 60 * 60 * 1000));
 
-        return utcDate;
+        return actualUtc;
     }
 
     private async getAuthToken(forceRefresh = false): Promise<string> {
@@ -164,25 +164,36 @@ class TaxProClient {
     }
 
     /**
-     * CODEX 3 + FIX 5: Auto-retry on 401/token invalid with duplicate detection
+     * CHANGE 2 & 3: Auto-retry on token-invalid with enhanced detection
      */
     private async callWithTokenRetry<T>(fn: () => Promise<T>, detectDuplicate = false): Promise<T> {
         try {
             return await fn();
         } catch (err: any) {
-            // CODEX 3: If token invalid/expired, refresh and retry once
-            if (err.response?.status === 401 || err.code === 'TOKEN_INVALID') {
-                // FIX 5: For generate, check if error indicates duplicate/processed
-                if (detectDuplicate && err.response?.data) {
-                    const errorData = err.response.data;
+            const errorData = err.response?.data;
+
+            // CHANGE 3: Enhanced token-invalid detection (check ErrorDetails content)
+            const isTokenInvalid =
+                err.response?.status === 401 ||
+                err.code === 'TOKEN_INVALID' ||
+                this.isTokenExpiredError(errorData);
+
+            if (isTokenInvalid) {
+                // CHANGE 2: Tightened duplicate detection (no Status='0' check)
+                if (detectDuplicate && errorData) {
                     const errorMsg = errorData.ErrorDetails?.[0]?.ErrorMessage || '';
-                    const isDuplicate = errorMsg.toLowerCase().includes('duplicate') ||
-                        errorMsg.toLowerCase().includes('already') ||
-                        errorData.Status === '0'; // Some providers return Status=0 for duplicates
+                    const errorCode = errorData.ErrorDetails?.[0]?.ErrorCode || '';
+
+                    // Only treat as duplicate based on specific error messages/codes
+                    const isDuplicate =
+                        errorMsg.toLowerCase().includes('duplicate') ||
+                        errorMsg.toLowerCase().includes('already generated') ||
+                        errorMsg.toLowerCase().includes('irn already') ||
+                        errorCode === 'DUPLICATE_IRN'; // Known duplicate error code
 
                     if (isDuplicate) {
                         console.log('[TaxPro] Duplicate/processed error detected, NOT retrying generate');
-                        throw { ...err, isDuplicateError: true }; // Flag for service layer to call Get IRN
+                        throw { ...err, isDuplicateError: true }; // Flag for Get IRN recovery
                     }
                 }
 
@@ -192,6 +203,19 @@ class TaxProClient {
             }
             throw err;
         }
+    }
+
+    /**
+     * CHANGE 3: Check if error indicates token expired/invalid in ErrorDetails
+     */
+    private isTokenExpiredError(errorData: any): boolean {
+        if (!errorData?.ErrorDetails) return false;
+
+        const errorMsg = (errorData.ErrorDetails[0]?.ErrorMessage || '').toLowerCase();
+        return errorMsg.includes('token expired') ||
+            errorMsg.includes('invalid token') ||
+            errorMsg.includes('token invalid') ||
+            errorMsg.includes('authentication failed');
     }
 
     /**
