@@ -2,7 +2,16 @@
 import { prisma } from "../config/prisma";
 import { taxProClient } from "../integrations/taxpro/taxproClient";
 import { buildIrnPayload } from "./irnPayloadBuilder"; // Helper to be verified
-import { IrnStatus } from "@prisma/client";
+import { IrnStatus, Prisma } from "@prisma/client";
+
+// GSTIN validation regex (15 chars: 2 state + 10 PAN + 1 entity + 1 Z + 1 checksum)
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+function validateGSTIN(gstin: string | null | undefined, label: string): void {
+    if (!gstin || gstin.length !== 15 || !GSTIN_REGEX.test(gstin)) {
+        throw { status: 400, message: `Invalid ${label} GSTIN: ${gstin || 'missing'}` };
+    }
+}
 
 export class InvoiceIrnService {
 
@@ -23,18 +32,20 @@ export class InvoiceIrnService {
             }
             if (!invoice.companySnapshot) throw { status: 400, message: "Snapshot missing. Cannot submit." };
 
-            // 3. Prepare Payload
-            // We need to ensure buildIrnPayload is compatible. For now, assuming it returns standard schema.
-            // In a real scenario, we might need a dedicated mapper for TaxPro's specific JSON structure if it differs from standard e-inv schema.
+            // 3. GSTIN Validation (COMMAND 7)
+            validateGSTIN(invoice.companySnapshot.gstin, "Seller");
+            // For B2B, validate buyer GSTIN if present (assuming account has GSTIN)
+            // TODO: Fetch account GSTIN if needed for B2B validation
+
+            // 4. Prepare Payload
             const payload = buildIrnPayload(invoice.companySnapshot, invoice);
 
-            // 4. Call Vendor
+            // 5. Call Vendor
             const { response, rawResponse } = await taxProClient.generateEinvoice(payload);
 
             if (response.Status === "0") {
                 // Failed at vendor level
                 const error = response.ErrorDetails?.[0];
-                // Log failure details to DB? (Optional: could create a failed IRNRecord or just throw)
                 throw {
                     status: 400,
                     message: `IRN Generation Failed: ${error?.ErrorMessage} (Code: ${error?.ErrorCode})`,
@@ -42,23 +53,42 @@ export class InvoiceIrnService {
                 };
             }
 
-            // 5. Success - Update DB
+            // 6. Success - Update DB (COMMAND 8: DB-level duplicate protection)
             const info = response.InfoDtls?.[0]?.Desc;
             if (!info) throw { status: 502, message: "Vendor success but missing InfoDtls" };
 
-            const irnRecord = await tx.iRNRecord.create({
-                data: {
-                    invoiceId: invoice.id,
-                    irnNumber: info.Irn,
-                    ackNumber: String(info.AckNo),
-                    ackDate: new Date(info.AckDt),
-                    signedQr: info.SignedQRCode,
-                    status: "ACTIVE",
-                    genRequestJson: payload as any,
-                    genResponseJson: rawResponse as any,
-                    generatedAt: new Date(),
-                },
-            });
+            // COMMAND 9: Extract and persist signedInvoice
+            const signedInvoice = info.SignedInvoice || null;
+
+            try {
+                await tx.iRNRecord.create({
+                    data: {
+                        invoiceId: invoice.id,
+                        irnNumber: info.Irn,
+                        ackNumber: String(info.AckNo),
+                        ackDate: new Date(info.AckDt),
+                        signedQr: info.SignedQRCode,
+                        signedInvoice: signedInvoice,
+                        status: "ACTIVE",
+                        genRequestJson: payload as any,
+                        genResponseJson: rawResponse as any,
+                        generatedAt: new Date(),
+                    },
+                });
+            } catch (err: any) {
+                // COMMAND 8: Handle unique constraint violation on irnNumber
+                if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+                    // Duplicate IRN detected - fetch existing record
+                    const existing = await tx.iRNRecord.findFirst({
+                        where: { irnNumber: info.Irn },
+                        include: { invoice: true },
+                    });
+                    if (existing) {
+                        return existing.invoice || invoice;
+                    }
+                }
+                throw err;
+            }
 
             const updatedInvoice = await tx.invoice.update({
                 where: { id: invoiceId },
@@ -75,6 +105,15 @@ export class InvoiceIrnService {
     }
 
     async cancelInvoiceIrn(invoiceId: string, reasonCode: string, remark: string, userId?: string) {
+        // COMMAND 6: Validate reason code and remark
+        const normalizedReasonCode = String(reasonCode).trim();
+        if (!["1", "2", "3", "4"].includes(normalizedReasonCode)) {
+            throw { status: 400, message: `Invalid reason code: ${reasonCode}. Must be 1, 2, 3, or 4.` };
+        }
+        if (!remark || remark.trim().length < 3 || remark.trim().length > 100) {
+            throw { status: 400, message: "Remark must be between 3 and 100 characters." };
+        }
+
         return await prisma.$transaction(async (tx) => {
             const invoice = await tx.invoice.findUnique({
                 where: { id: invoiceId },
@@ -86,11 +125,29 @@ export class InvoiceIrnService {
                 throw { status: 400, message: "Active IRN not found for cancellation" };
             }
 
+            // COMMAND 5: Enforce 24-hour cancellation window
+            const ackDate = invoice.irnRecord.ackDate || invoice.irnRecord.generatedAt || invoice.irnRecord.createdAt;
+            if (!ackDate) {
+                throw { status: 500, message: "Cannot determine IRN generation time" };
+            }
+            const hoursSinceGeneration = (Date.now() - ackDate.getTime()) / (1000 * 60 * 60);
+            if (hoursSinceGeneration > 24) {
+                throw {
+                    status: 422,
+                    message: `IRN can only be cancelled within 24 hours. Generated ${Math.floor(hoursSinceGeneration)} hours ago.`,
+                };
+            }
+
+            // TODO: COMMAND 5 - EWB Guard (if EWB tracking is implemented)
+            // if (invoice.ewbStatus === 'ACTIVE') {
+            //     throw { status: 422, message: "Cannot cancel IRN: Active E-Way Bill exists" };
+            // }
+
             // Call Vendor
             const { response, rawResponse } = await taxProClient.cancelEinvoice(
-                invoice.irnRecord.irnNumber,
-                reasonCode,
-                remark
+                invoice.irnRecord.irnNumber!,
+                normalizedReasonCode,
+                remark.trim()
             );
 
             if (response.Status === "0") {
@@ -107,7 +164,7 @@ export class InvoiceIrnService {
                 where: { id: invoice.irnRecord.id },
                 data: {
                     status: "CANCELLED",
-                    cancelRequestJson: { reasonCode, remark },
+                    cancelRequestJson: { reasonCode: normalizedReasonCode, remark: remark.trim() },
                     cancelResponseJson: rawResponse as any,
                     cancelledAt: new Date(),
                 },
@@ -120,7 +177,7 @@ export class InvoiceIrnService {
                     irnStatus: "CANCELLED",
                     immutableAt: new Date(),
                     immutableReason: "IRN Cancelled",
-                    cancellationReason: remark,
+                    cancellationReason: remark.trim(),
                 },
             });
 

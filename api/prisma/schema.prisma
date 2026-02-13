@@ -355,10 +355,11 @@ model IRNRecord {
   id                 String      @id @default(uuid())
   invoiceId          String?     @unique
   creditNoteId       String?     @unique
-  irnNumber          String
+  irnNumber          String?
   ackNumber          String?
   ackDate            DateTime?
-  signedQr           String
+  signedQr           String?
+  signedInvoice      String?     @db.Text
   status             IrnStatus   @default(ACTIVE)
   genRequestJson     Json?
   genResponseJson    Json?
@@ -372,6 +373,9 @@ model IRNRecord {
   updatedAt          DateTime    @updatedAt
   creditNote         CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
   invoice            Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([irnNumber])
+  @@index([irnNumber])
 }
 
 model InvoiceCompanySnapshot {
