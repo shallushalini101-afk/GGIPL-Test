@@ -16,11 +16,16 @@ export async function getEmployee(req: Request, res: Response) {
 }
 
 export async function createEmployee(req: Request, res: Response) {
-  const data = req.body as any;
+  const data = nullifyEmpty(req.body);
+
+  // Manual duplicate checks for better error messages
+  const duplicates = await checkDuplicates(data);
+  if (Object.keys(duplicates).length > 0) {
+    return res.status(400).json({ errors: duplicates });
+  }
+
   const employee = await prisma.employee.create({
-    data: {
-      ...data,
-    },
+    data,
   });
 
   await logAudit({
@@ -39,12 +44,17 @@ export async function updateEmployee(req: Request, res: Response) {
   const existing = await prisma.employee.findUnique({ where: { id } });
   if (!existing) return res.status(404).json({ message: "Employee not found" });
 
-  const data = req.body as any;
+  const data = nullifyEmpty(req.body);
+
+  // Manual duplicate checks for better error messages
+  const duplicates = await checkDuplicates(data, id);
+  if (Object.keys(duplicates).length > 0) {
+    return res.status(400).json({ errors: duplicates });
+  }
+
   const employee = await prisma.employee.update({
     where: { id },
-    data: {
-      ...data,
-    },
+    data,
   });
 
   await logAudit({
@@ -120,4 +130,56 @@ export async function deleteEmployeePermanent(req: Request, res: Response) {
   });
 
   return res.json({ message: "Employee deleted permanently" });
+}
+function nullifyEmpty(data: any) {
+  const result = { ...data };
+  const optionalFields = ["email", "address", "aadharNumber", "panNumber", "pfAccountNumber", "uanNumber", "esiNumber"];
+  for (const field of optionalFields) {
+    if (result[field] === "") {
+      result[field] = null;
+    }
+  }
+  return result;
+}
+
+async function checkDuplicates(data: any, excludeId?: string) {
+  const errors: Record<string, string> = {};
+
+  if (data.email) {
+    const existingEmail = await prisma.employee.findFirst({
+      where: {
+        email: data.email,
+        id: excludeId ? { not: excludeId } : undefined,
+      },
+    });
+    if (existingEmail) {
+      errors.email = "Email is already in use by another employee";
+    }
+  }
+
+  if (data.accountNumber) {
+    const existingAccount = await prisma.employee.findFirst({
+      where: {
+        accountNumber: data.accountNumber,
+        id: excludeId ? { not: excludeId } : undefined,
+      },
+    });
+    if (existingAccount) {
+      errors.accountNumber = "Account number is already in use by another employee";
+    }
+  }
+
+  if (data.contact && Array.isArray(data.contact) && data.contact.length > 0) {
+    const existingContact = await prisma.employee.findFirst({
+      where: {
+        contact: { hasSome: data.contact },
+        id: excludeId ? { not: excludeId } : undefined,
+      },
+    });
+    if (existingContact) {
+      errors.contact = "One or more contact numbers are already in use by another employee";
+    }
+  }
+
+  return errors;
 }

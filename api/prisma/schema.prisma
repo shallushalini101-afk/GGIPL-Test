@@ -130,11 +130,11 @@ model Employee {
   name         String
   contact      String[]
   address      String?
-  email        String?
-  bankName     String?
-  ifscCode     String?
-  accountNumber String?
-  branchName   String?
+  email        String?  @unique
+  bankName     String
+  ifscCode     String
+  accountNumber String  @unique
+  branchName   String
   aadharNumber String?
   panNumber    String?
   pfAccountNumber String?

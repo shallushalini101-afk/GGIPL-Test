@@ -9,6 +9,7 @@ const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const AADHAAR_REGEX = /^[0-9]{12}$/;
 const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+const UAN_REGEX = /^[0-9]{12}$/;
 
 const disallowConsecutiveSpaces = (value: string) => !/\s{2,}/.test(value);
 const disallowHtml = (value: string) => !/[<>]/.test(value);
@@ -76,17 +77,17 @@ export const userSchema = z.object({
 
 export const employeeSchema = z.object({
   name: nameField,
-  contact: phoneField,
+  contact: phoneField.optional().or(z.literal("")),
   address: safeTextField(500).optional().or(z.literal("")),
   email: emailField.optional().or(z.literal("")),
-  bankName: nameField.optional().or(z.literal("")),
-  ifscCode: ifscField.optional().or(z.literal("")),
-  accountNumber: bankAccountField.optional().or(z.literal("")),
-  branchName: nameField.optional().or(z.literal("")),
+  bankName: nameField,
+  ifscCode: ifscField,
+  accountNumber: bankAccountField,
+  branchName: nameField,
   aadharNumber: aadhaarField.optional().or(z.literal("")),
   panNumber: panField.optional().or(z.literal("")),
   pfAccountNumber: z.string().optional().or(z.literal("")),
-  uanNumber: z.string().length(12).optional().or(z.literal("")),
+  uanNumber: z.string().regex(UAN_REGEX, "UAN must be 12 digits").optional().or(z.literal("")),
   esiNumber: z.string().optional().or(z.literal("")),
   isActive: z.boolean().optional(),
 });

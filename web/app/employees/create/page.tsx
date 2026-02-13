@@ -38,7 +38,10 @@ export default function CreateEmployeePage() {
     }
     try {
       setSaving(true);
-      const payload = { ...parsed.data, contact: [parsed.data.contact.trim()] };
+      const payload = {
+        ...parsed.data,
+        contact: parsed.data.contact ? [parsed.data.contact.trim()] : []
+      };
       await apiFetch("/employees", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Employee created successfully.", "success");
       router.push("/employees");
@@ -70,7 +73,7 @@ export default function CreateEmployeePage() {
               {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Contact Number</label>
+              <label className="text-sm text-textMuted">Contact Number (optional)</label>
               <input className="input mt-2" placeholder="e.g., 9876543210" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
               {fieldErrors.contact && <div className="form-error mt-1">{fieldErrors.contact}</div>}
             </div>
@@ -89,22 +92,22 @@ export default function CreateEmployeePage() {
           <div className="form-section-title">Bank Details</div>
           <div className="form-grid">
             <div>
-              <label className="text-sm text-textMuted">Bank Name (optional)</label>
+              <label className="text-sm text-textMuted">Bank Name</label>
               <input className="input mt-2" placeholder="e.g., HDFC Bank" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
               {fieldErrors.bankName && <div className="form-error mt-1">{fieldErrors.bankName}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">IFSC Code (optional)</label>
+              <label className="text-sm text-textMuted">IFSC Code</label>
               <input className="input mt-2" placeholder="e.g., HDFC0001234" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
               {fieldErrors.ifscCode && <div className="form-error mt-1">{fieldErrors.ifscCode}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Account Number (optional)</label>
+              <label className="text-sm text-textMuted">Account Number</label>
               <input className="input mt-2" placeholder="e.g., 12345678901" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
               {fieldErrors.accountNumber && <div className="form-error mt-1">{fieldErrors.accountNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted">Branch Name (optional)</label>
+              <label className="text-sm text-textMuted">Branch Name</label>
               <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
               {fieldErrors.branchName && <div className="form-error mt-1">{fieldErrors.branchName}</div>}
             </div>
