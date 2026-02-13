@@ -17,6 +17,7 @@ import {
   updateInvoiceTravelItem,
   submitInvoice,
 } from "../controllers/invoiceController";
+import { cancelInvoiceIrn, submitInvoiceIrn } from "../controllers/invoiceIrnController";
 import { asyncHandler } from "../utils/asyncHandler";
 
 const router = Router();
@@ -37,5 +38,7 @@ router.post("/:id/cancel", asyncHandler(cancelIrn));
 router.get("/:id/regenerate-pdf", asyncHandler(regenerateInvoicePdf));
 router.get("/:id/pdf", asyncHandler(downloadInvoicePdf));
 router.delete("/:id", asyncHandler(deleteInvoice));
+router.post("/:id/submit-irn", asyncHandler(submitInvoiceIrn));
+router.post("/:id/cancel-irn", asyncHandler(cancelInvoiceIrn));
 
 export default router;

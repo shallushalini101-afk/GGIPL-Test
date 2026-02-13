@@ -71,6 +71,7 @@ export default function EditPurchaseOrderPage() {
       status: data.status,
       serviceType: data.serviceType || "SERVICES",
       billingType: data.billingType || "ONE_TIME",
+      reportingManager: data.reportingManager || "",
 
       remarks: data.remarks || "",
       isActive: data.isActive,
@@ -232,6 +233,17 @@ export default function EditPurchaseOrderPage() {
                 disabled={metadataOnly}
               />
               {fieldErrors.projectName && <div className="form-error mt-1">{fieldErrors.projectName}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Reporting Manager (Optional)</label>
+              <input
+                className="input mt-2"
+                value={form.reportingManager || ""}
+                placeholder="e.g., John Doe"
+                onChange={(e) => setForm({ ...form, reportingManager: e.target.value })}
+                disabled={metadataOnly}
+              />
+              {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Account</label>

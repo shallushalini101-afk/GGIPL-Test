@@ -97,6 +97,13 @@ export default function PurchaseOrdersPage() {
               columns={[
 
                 {
+                  key: "slNo",
+                  label: "Sl No",
+                  header: "Sl No",
+                  render: (_, idx) => <span className="text-gray-500 font-mono text-sm">{(idx + 1).toString().padStart(2, "0")}</span>,
+                  className: "w-12 text-center align-middle",
+                },
+                {
                   key: "poNumber",
                   label: "PO Number",
                   sortable: true,

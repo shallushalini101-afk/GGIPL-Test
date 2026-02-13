@@ -34,6 +34,7 @@ export default function CreatePurchaseOrderPage() {
     projectStatus: "ACTIVE",
     poTitles: [],
     projectName: "",
+    reportingManager: "",
   });
   const [employeeSearch, setEmployeeSearch] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -161,6 +162,16 @@ export default function CreatePurchaseOrderPage() {
                   onChange={(e) => setForm({ ...form, projectName: e.target.value, poTitles: e.target.value ? [e.target.value] : [] })}
                 />
                 {fieldErrors.projectName && <div className="form-error mt-1">{fieldErrors.projectName}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Reporting Manager (Optional)</label>
+                <input
+                  className="input mt-2"
+                  value={form.reportingManager || ""}
+                  placeholder="e.g., John Doe"
+                  onChange={(e) => setForm({ ...form, reportingManager: e.target.value })}
+                />
+                {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Client Account</label>

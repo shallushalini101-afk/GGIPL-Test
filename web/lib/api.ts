@@ -64,7 +64,12 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
       message = "Invalid email or password";
     } else if (raw.message && typeof raw.message === "string") {
       // If backend provides a message, clean it and use it
-      message = cleanErrorMessage(raw.message);
+      if (raw.details && Array.isArray(raw.details) && raw.details.length > 0) {
+        const first = raw.details[0];
+        message = `${first.ErrorMessage} (Code: ${first.ErrorCode})`;
+      } else {
+        message = cleanErrorMessage(raw.message);
+      }
     } else if (res.status === 400) {
       message = "Invalid input. Please check your data and try again.";
     } else if (res.status === 403) {

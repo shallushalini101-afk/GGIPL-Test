@@ -46,6 +46,7 @@ const purchaseOrderBaseSchema = z.object({
     .refine(decimalTwoPlaces, "Max 2 decimal places")
     .optional(),
   isActive: z.boolean().optional(),
+  reportingManager: safeTextField(200).optional(),
   remarks: safeTextField(1000).optional(),
   items: z.array(poItemSchema).min(1, "At least one PO item is required"),
 });
@@ -72,6 +73,7 @@ export const purchaseOrderSchema = purchaseOrderBaseSchema.extend({
 const purchaseOrderUpdateBase = purchaseOrderBaseSchema.partial().extend({
   items: z.array(poItemSchema).min(1).optional(),
   employeeIds: z.array(z.string().uuid()).min(1).optional(),
+  reportingManager: safeTextField(200).optional(),
 });
 
 export const purchaseOrderUpdateSchema = purchaseOrderUpdateBase.superRefine((val, ctx) => {

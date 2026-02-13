@@ -321,6 +321,7 @@ export async function createPurchaseOrder(req: Request, res: Response) {
       serviceType: data.serviceType ?? "SERVICES",
       billingType: data.billingType ?? "ONE_TIME",
       reimbursementLimit: data.reimbursementLimit ?? null,
+      reportingManager: data.reportingManager ?? null,
       isActive: data.isActive ?? true,
       items: { create: data.items },
       employees: { create: data.employeeIds.map((id: string) => ({ employeeId: id })) },
@@ -429,6 +430,7 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
       serviceType: data.serviceType ?? existing.serviceType,
       billingType: data.billingType ?? existing.billingType,
       reimbursementLimit: data.reimbursementLimit ?? existing.reimbursementLimit,
+      reportingManager: data.reportingManager ?? existing.reportingManager,
       isActive: data.isActive ?? existing.isActive,
       items: data.items ? { deleteMany: {}, create: data.items } : undefined,
       employees: data.employeeIds
@@ -479,29 +481,29 @@ export async function deletePurchaseOrder(req: Request, res: Response) {
   return res.json({ message: "Purchase order deleted" });
 }
 
-  export async function createPurchaseOrderAmendment(req: Request, res: Response) {
-    const { id } = req.params;
-    const data = req.body as any;
-    try {
-      const amended = await createTravelPOAmendment({
-        originalPoId: id,
-        amendmentStartDate: data.amendmentStartDate,
-        newApprovedAmount: data.newApprovedAmount ?? data.totalAmount,
-        reason: data.reason,
-        poNumber: data.poNumber,
-        projectName: data.projectName,
-        poTitles: data.poTitles,
-        projectStatus: data.projectStatus,
-        accountId: data.accountId,
-        poDate: data.poDate,
-        validTo: data.validTo,
-        serviceType: data.serviceType,
-        billingType: data.billingType,
-        reimbursementLimit: data.reimbursementLimit,
-        isActive: data.isActive,
-        items: data.items,
-        employeeIds: data.employeeIds,
-      });
+export async function createPurchaseOrderAmendment(req: Request, res: Response) {
+  const { id } = req.params;
+  const data = req.body as any;
+  try {
+    const amended = await createTravelPOAmendment({
+      originalPoId: id,
+      amendmentStartDate: data.amendmentStartDate,
+      newApprovedAmount: data.newApprovedAmount ?? data.totalAmount,
+      reason: data.reason,
+      poNumber: data.poNumber,
+      projectName: data.projectName,
+      poTitles: data.poTitles,
+      projectStatus: data.projectStatus,
+      accountId: data.accountId,
+      poDate: data.poDate,
+      validTo: data.validTo,
+      serviceType: data.serviceType,
+      billingType: data.billingType,
+      reimbursementLimit: data.reimbursementLimit,
+      isActive: data.isActive,
+      items: data.items,
+      employeeIds: data.employeeIds,
+    });
 
     await logAudit({
       entityType: "PurchaseOrder",

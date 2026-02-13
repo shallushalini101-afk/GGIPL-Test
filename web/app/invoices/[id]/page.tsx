@@ -173,12 +173,18 @@ export default function InvoiceDetailPage() {
   }
 
   async function onCancel() {
-    if (!confirm("Cancel IRN for this invoice?")) return;
+    const reason = prompt("Enter cancellation reason:");
+    if (!reason) return;
+
+    if (!confirm("Are you sure you want to cancel this IRN? This action cannot be undone.")) return;
     try {
       setSaving(true);
-      await apiFetch(`/invoices/${id}/cancel`, { method: "POST" });
+      await apiFetch(`/invoices/${id}/cancel-irn`, {
+        method: "POST",
+        body: JSON.stringify({ reasonCode: "1", remark: reason })
+      });
       await load();
-      toast.push("IRN cancelled.", "success");
+      toast.push("IRN cancelled successfully.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
@@ -214,9 +220,9 @@ export default function InvoiceDetailPage() {
     }
     try {
       setSaving(true);
-      const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
-      setInvoice(updated);
-      toast.push("IRN submitted.", "success");
+      const updated = await apiFetch(`/invoices/${id}/submit-irn`, { method: "POST" });
+      await load(); // Reload to get IRN record
+      toast.push("IRN generated successfully.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to submit IRN.", "error");
     } finally {
@@ -536,14 +542,14 @@ export default function InvoiceDetailPage() {
                 className="bg-green-500 text-white border-green-500 hover:bg-green-600 hover:border-green-600"
               />
             )}
-            {/* <IconButton
+            <IconButton
               icon={<Send className="h-4 w-4" />}
               tooltip={isDraft ? "Submit IRN" : "Only draft invoices can be submitted"}
               onClick={onSubmitIrn}
               disabled={saving || !isDraft}
               ariaLabel="Submit IRN"
-            /> */}
-            {/* {canCancel && (
+            />
+            {canCancel && (
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip="Cancel IRN"
@@ -551,7 +557,7 @@ export default function InvoiceDetailPage() {
                 disabled={saving}
                 ariaLabel="Cancel IRN"
               />
-            )} */}
+            )}
           </div>
         </div>
       </div>
