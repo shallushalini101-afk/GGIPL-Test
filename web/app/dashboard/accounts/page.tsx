@@ -97,10 +97,10 @@ export default function AccountsPage() {
         </div>
         <DataTable
           columns={[
-            { key: "name", header: "Company", render: (a) => highlight(a.companyName, search) },
-            { key: "pan", header: "PAN", render: (a) => highlight(a.pan, search) },
-            { key: "gst", header: "GSTIN", render: (a) => highlight(a.gstNumber, search) },
-            { key: "status", header: "Status", render: (a) => (a.isActive ? "Active" : "Inactive") },
+            { key: "name", header: "Company", sortable: true, sortBy: (a) => a.companyName, render: (a) => highlight(a.companyName, search) },
+            { key: "pan", header: "PAN", sortable: true, render: (a) => highlight(a.pan, search) },
+            { key: "gst", header: "GSTIN", sortable: true, sortBy: (a) => a.gstNumber, render: (a) => highlight(a.gstNumber, search) },
+            { key: "status", header: "Status", sortable: true, render: (a) => (a.isActive ? "Active" : "Inactive") },
             {
               key: "actions",
               header: "Actions",

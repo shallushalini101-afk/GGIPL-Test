@@ -101,6 +101,7 @@ export default function TravelInvoicesPage() {
               {
                 key: "tr",
                 header: "Invoices",
+                sortable: true,
                 render: (inv) => (
                   <button
                     className="text-primary underline"
@@ -114,6 +115,8 @@ export default function TravelInvoicesPage() {
               {
                 key: "po",
                 header: "PO Number",
+                sortable: true,
+                sortBy: (inv) => inv.purchaseOrder?.poNumber,
                 render: (inv) =>
                   inv.purchaseOrder?.id ? (
                     <button
@@ -130,6 +133,8 @@ export default function TravelInvoicesPage() {
               {
                 key: "employee",
                 header: "Employee",
+                sortable: true,
+                sortBy: (inv) => inv.employee?.name,
                 render: (inv) =>
                   inv.employeeId ? (
                     <button
@@ -143,11 +148,12 @@ export default function TravelInvoicesPage() {
                     inv.employee?.name || "-"
                   ),
               },
-              { key: "date", header: "Date", render: (inv) => formatDate(inv.invoiceDate) },
-              { key: "total", header: "Total", render: (inv) => inv.total },
+              { key: "date", header: "Date", sortable: true, render: (inv) => formatDate(inv.invoiceDate) },
+              { key: "total", header: "Total", sortable: true, render: (inv) => inv.total },
               {
                 key: "status",
                 header: "Status",
+                sortable: true,
                 render: (inv) => {
                   const status = inv.status || "DRAFT";
                   const cls =

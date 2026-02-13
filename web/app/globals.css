@@ -434,6 +434,14 @@ a[role="button"]:active,
   @apply bg-black text-white border border-black;
 }
 
+.badge-original {
+  @apply bg-black text-white border border-black px-1.5 py-[1px] rounded uppercase text-[9px] font-bold tracking-wide;
+}
+
+.badge-amendment {
+  @apply bg-orange-500 text-white border border-orange-600 px-1.5 py-[1px] rounded uppercase text-[9px] font-bold tracking-wide;
+}
+
 .badge-monthly {
   @apply bg-red-600 text-white border border-red-700;
 }

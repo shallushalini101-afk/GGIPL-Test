@@ -115,7 +115,12 @@ export default function EmployeeDetailPage() {
                   {initials}
                 </div>
                 <div className="mt-3 text-lg font-semibold">{employee.name}</div>
-                <div className="text-xs text-textMuted">Employee</div>
+                <div className="flex items-center gap-2 mt-1">
+                  <div className="text-xs text-textMuted">Employee</div>
+                  <span className={`badge ${employee.isActive ? "badge-success" : "badge-muted"}`}>
+                    {employee.isActive ? "Active" : "Inactive"}
+                  </span>
+                </div>
               </div>
               <button
                 className="btn-icon w-full"
@@ -246,6 +251,17 @@ export default function EmployeeDetailPage() {
                   <div>
                     <label className="text-sm text-textMuted">Branch Name</label>
                     <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-sm text-textMuted">Status</label>
+                    <select
+                      className="input mt-2"
+                      value={String(form.isActive ?? true)}
+                      onChange={(e) => setForm({ ...form, isActive: e.target.value === "true" })}
+                    >
+                      <option value="true">Active</option>
+                      <option value="false">Inactive</option>
+                    </select>
                   </div>
                 </div>
                 <div className="flex gap-3">

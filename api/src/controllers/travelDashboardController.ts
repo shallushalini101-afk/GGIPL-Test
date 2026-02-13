@@ -7,20 +7,37 @@ export async function travelDashboard(_req: Request, res: Response) {
     prisma.travelRecord.findMany({ include: { employee: true, purchaseOrder: true } }),
     prisma.travelInvoice.findMany({ include: { employee: true, purchaseOrder: true } }),
     prisma.travelAdvance.findMany({ include: { employee: true, purchaseOrder: true } }),
-    prisma.purchaseOrder.findMany({ select: { id: true, accountId: true, poNumber: true, poDate: true } }),
+    prisma.purchaseOrder.findMany({ select: { id: true, accountId: true, poNumber: true, poDate: true, parentPoId: true } }),
   ]);
 
-  const poInfoMap = new Map<string, { accountId: string; poNumber: string; poDate: Date }>();
-  allPos.forEach((p) => {
-    poInfoMap.set(p.id, { accountId: p.accountId, poNumber: p.poNumber, poDate: p.poDate });
-  });
+  // Create lookup maps
+  const poMap = new Map<string, any>();
+  allPos.forEach((p) => poMap.set(p.id, p));
 
   const normalizePo = (num: string) => (num || "").trim().toUpperCase();
 
+  // Recursive root PO resolution
+  const rootPoIdCache = new Map<string, string>();
+  const getRootPoId = (poId: string): string => {
+    if (rootPoIdCache.has(poId)) return rootPoIdCache.get(poId)!;
+    const po = poMap.get(poId);
+    if (!po?.parentPoId) {
+      rootPoIdCache.set(poId, poId);
+      return poId;
+    }
+    const rootId = getRootPoId(po.parentPoId);
+    rootPoIdCache.set(poId, rootId);
+    return rootId;
+  };
+
   const getLogicalKey = (poId: string, employeeId: string) => {
-    const info = poInfoMap.get(poId);
-    if (!info) return `${poId}:${employeeId}`;
-    return `${info.accountId}:${normalizePo(info.poNumber)}:${employeeId}`;
+    const rootId = getRootPoId(poId);
+    const rootPo = poMap.get(rootId);
+    if (!rootPo) {
+      // Fallback if PO info missing
+      return `ERR:${poId}:${employeeId}`;
+    }
+    return `${rootId}:${employeeId}`;
   };
 
   const consolidatedMap = new Map<string, any>();
@@ -28,10 +45,12 @@ export async function travelDashboard(_req: Request, res: Response) {
   const ensureEntry = (poId: string, employeeId: string, poNumber: string, poDate: Date | null, employeeName: string) => {
     const key = getLogicalKey(poId, employeeId);
     if (!consolidatedMap.has(key)) {
+      const rootId = getRootPoId(poId);
+      const rootPo = poMap.get(rootId) || { poNumber, poDate };
       consolidatedMap.set(key, {
-        poId,
-        poNumber: normalizePo(poNumber),
-        poDate: poDate?.toISOString().slice(0, 10) || null,
+        poId: rootId,
+        poNumber: normalizePo(rootPo.poNumber),
+        poDate: rootPo.poDate?.toISOString().slice(0, 10) || null,
         employeeId,
         employeeName,
         totalAllowed: 0,
@@ -49,29 +68,23 @@ export async function travelDashboard(_req: Request, res: Response) {
   // 2. Aggregate from TravelRecords (Budgets and base stats)
   for (const rec of records) {
     const entry = ensureEntry(rec.poId, rec.employeeId, rec.purchaseOrder.poNumber, rec.purchaseOrder.poDate, rec.employee.name);
+    // Cumulative fields should use Math.max across amendments
     entry.totalAllowed = Math.max(entry.totalAllowed, Number(rec.totalAllowedAmount || 0));
-    entry.advancePaid += Number(rec.advancePaid || 0);
-    entry.billsSubmitted += Number(rec.totalBillsSubmitted || 0);
-    entry.invoicesRaised += Number(rec.totalInvoiced || 0);
+    entry.advancePaid = Math.max(entry.advancePaid, Number(rec.advancePaid || 0));
+    entry.billsSubmitted = Math.max(entry.billsSubmitted, Number(rec.totalBillsSubmitted || 0));
+    entry.invoicesRaised = Math.max(entry.invoicesRaised, Number(rec.totalInvoiced || 0));
   }
 
   // 3. Aggregate from TravelInvoices (Actuals and status flags)
   for (const inv of invoices) {
     const entry = ensureEntry(inv.poId, inv.employeeId, inv.purchaseOrder.poNumber, inv.purchaseOrder.poDate, inv.employee.name);
+    // Flags and pending items are typically additive or latest state based on logic
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
     entry.billsPendingSubmission += Number(inv.billsPendingSubmission || 0);
     entry.billsNotYetInvoiced += Number(inv.billsNotYetInvoiced || 0);
-    // Note: billsSubmitted and invoicesRaised are usually tracked in TravelRecord, 
-    // but if we want per-invoice totals, we'd need to sum them here if they aren't in Record.
-    // However, the current model keeps these as calculated fields in records.
   }
 
-  // 4. Aggregate from TravelAdvances
-  for (const adv of advances) {
-    ensureEntry(adv.poId, adv.employeeId, adv.purchaseOrder.poNumber, adv.purchaseOrder.poDate, adv.employee.name);
-  }
-
-  // Recalculate advancePaid specifically from the advances source to be most accurate
+  // 4. Aggregate from TravelAdvances (Sum actual transactions)
   const advancesSummary = new Map<string, number>();
   for (const adv of advances) {
     const key = getLogicalKey(adv.poId, adv.employeeId);
@@ -80,18 +93,20 @@ export async function travelDashboard(_req: Request, res: Response) {
 
   const rows = Array.from(consolidatedMap.values()).map((row) => {
     const key = getLogicalKey(row.poId, row.employeeId);
-    const advancePaid = advancesSummary.get(key) ?? row.advancePaid;
+
+    // Explicit advances take precedence over record-level field if present
+    const actualAdvanceTotal = advancesSummary.get(key) ?? row.advancePaid;
 
     const totalAllowed = row.totalAllowed;
     const billsSubmitted = row.billsSubmitted;
     const invoicesRaised = row.invoicesRaised;
 
     const billsPending = Math.max(0, totalAllowed - billsSubmitted);
-    const remainingBalance = Math.max(0, totalAllowed - advancePaid - invoicesRaised);
+    const remainingBalance = Math.max(0, totalAllowed - actualAdvanceTotal - invoicesRaised);
 
     return {
       ...row,
-      advancePaid,
+      advancePaid: actualAdvanceTotal,
       billsPending,
       remainingBalance,
     };

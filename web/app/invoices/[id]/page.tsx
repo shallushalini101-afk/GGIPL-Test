@@ -337,7 +337,7 @@ export default function InvoiceDetailPage() {
                 }}
               >
                 <option value="">Select Employee</option>
-                {employees.map((e) => (
+                {employees.filter((e) => e.isActive || e.id === form.employeeId).map((e) => (
                   <option key={e.id} value={e.id}>{e.name}</option>
                 ))}
               </select>

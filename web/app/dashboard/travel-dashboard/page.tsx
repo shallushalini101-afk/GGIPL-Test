@@ -133,10 +133,12 @@ export default function TravelDashboardPage() {
         </div>
         <DataTable
           columns={[
-            { key: "po", header: "PO #", render: (r) => highlight(r.poNumber || "-", search) },
+            { key: "po", header: "PO #", sortable: true, sortBy: (r) => r.poNumber, render: (r) => highlight(r.poNumber || "-", search) },
             {
               key: "employee",
               header: "Employee",
+              sortable: true,
+              sortBy: (r) => r.employeeName,
               render: (r) =>
                 r.employeeId ? (
                   <button
@@ -150,14 +152,14 @@ export default function TravelDashboardPage() {
                   highlight(r.employeeName || "-", search)
                 ),
             },
-            { key: "allowed", header: <span className="amount-cell block w-full">Total Allowed</span>, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
-            { key: "advance", header: <span className="amount-cell block w-full">Advance Paid</span>, render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
-            { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
-            { key: "pendingSubmission", header: <span className="amount-cell block w-full">Bills Pending Submission</span>, render: (r) => formatCurrency(r.billsPendingSubmission), className: "amount-cell" },
-            { key: "notInvoiced", header: <span className="amount-cell block w-full">Bills Not Yet Invoiced</span>, render: (r) => formatCurrency(r.billsNotYetInvoiced), className: "amount-cell" },
-            { key: "raised", header: <span className="amount-cell block w-full">Invoices Raised</span>, render: (r) => formatCurrency(r.invoicesRaised), className: "amount-cell" },
-            { key: "amendments", header: <span className="amount-cell block w-full">Amendments Needed</span>, render: (r) => formatCurrency(r.amendmentsNeeded), className: "amount-cell" },
-            { key: "balance", header: <span className="amount-cell block w-full">Remaining Balance</span>, render: (r) => formatCurrency(r.remainingBalance), className: "amount-cell" },
+            { key: "allowed", header: <span className="amount-cell block w-full">Total Allowed</span>, sortable: true, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
+            { key: "advance", header: <span className="amount-cell block w-full">Advance Paid</span>, sortable: true, render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
+            { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, sortable: true, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
+            { key: "pendingSubmission", header: <span className="amount-cell block w-full">Bills Pending Submission</span>, sortable: true, render: (r) => formatCurrency(r.billsPendingSubmission), className: "amount-cell" },
+            { key: "notInvoiced", header: <span className="amount-cell block w-full">Bills Not Yet Invoiced</span>, sortable: true, render: (r) => formatCurrency(r.billsNotYetInvoiced), className: "amount-cell" },
+            { key: "raised", header: <span className="amount-cell block w-full">Invoices Raised</span>, sortable: true, render: (r) => formatCurrency(r.invoicesRaised), className: "amount-cell" },
+            { key: "amendments", header: <span className="amount-cell block w-full">Amendments Needed</span>, sortable: true, render: (r) => formatCurrency(r.amendmentsNeeded), className: "amount-cell" },
+            { key: "balance", header: <span className="amount-cell block w-full">Remaining Balance</span>, sortable: true, render: (r) => formatCurrency(r.remainingBalance), className: "amount-cell" },
           ]}
           data={filtered}
         />

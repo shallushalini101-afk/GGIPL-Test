@@ -107,11 +107,11 @@ export default function ServicesPage() {
                 );
               },
             },
-            { key: "name", header: "Name", render: (s) => highlight(s.name, search) },
+            { key: "name", header: "Name", sortable: true, render: (s) => highlight(s.name, search) },
             { key: "description", header: "Description", render: (s) => highlight(s.description || "-", search) },
-            { key: "hsn", header: "HSN/SAC", render: (s) => highlight(s.hsnSac, search) },
-            { key: "gst", header: "GST %", render: (s) => s.defaultGst },
-            { key: "status", header: "Status", render: (s) => (s.isActive ? "Active" : "Inactive") },
+            { key: "hsn", header: "HSN/SAC", sortable: true, sortBy: (s) => s.hsnSac, render: (s) => highlight(s.hsnSac, search) },
+            { key: "gst", header: "GST %", sortable: true, render: (s) => s.defaultGst },
+            { key: "status", header: "Status", sortable: true, render: (s) => (s.isActive ? "Active" : "Inactive") },
             {
               key: "actions",
               header: "Actions",

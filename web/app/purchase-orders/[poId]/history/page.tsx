@@ -97,7 +97,9 @@ export default function PurchaseOrderHistoryPage() {
                       onClick={() => setOpenId(isOpen ? null : entry.poId)}
                     >
                       <div className="flex items-center gap-4 text-left">
-                        <span className={badgeClass}>{label}</span>
+                        <span className={entry.amendmentNumber === 0 ? "badge-original" : "badge-amendment"}>
+                          {label}
+                        </span>
                         <span className="text-sm font-medium">
                           {formatDate(entry.validFrom)} → {formatDate(entry.validTo)}
                         </span>

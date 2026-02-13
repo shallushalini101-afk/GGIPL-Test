@@ -257,7 +257,7 @@ export default function EditPurchaseOrderPage() {
                 </button>
                 {employeeOpen && !metadataOnly && (
                   <div className="absolute left-0 right-0 mt-2 rounded-md border border-border bg-white p-2 max-h-48 overflow-y-auto shadow-md z-20">
-                    {employees.filter((e) => e.isActive).map((e) => {
+                    {employees.filter((e) => e.isActive || (form.employeeIds || []).includes(e.id)).map((e) => {
                       const checked = (form.employeeIds || []).includes(e.id);
                       return (
                         <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded">

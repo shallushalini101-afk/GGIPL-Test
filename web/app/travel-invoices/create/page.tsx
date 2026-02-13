@@ -212,7 +212,7 @@ export default function CreateTravelInvoicePage() {
               <label className="text-sm text-textMuted">Employee</label>
               <select className="input mt-2" value={form.employeeId || ""} onChange={(e) => setForm({ ...form, employeeId: e.target.value })}>
                 <option value="">Select Employee</option>
-                {employees.map((e) => (
+                {employees.filter((e) => e.isActive).map((e) => (
                   <option key={e.id} value={e.id}>{e.name}</option>
                 ))}
               </select>

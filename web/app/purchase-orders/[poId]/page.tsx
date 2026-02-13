@@ -162,9 +162,11 @@ export default function PurchaseOrderDetailPage() {
                   {po.projectStatus || "ACTIVE"}
                 </span>
                 {po.amendmentNumber && Number(po.amendmentNumber) > 0 ? (
-                  <span className="badge badge-warning">Amendment {po.amendmentNumber}</span>
+                  <span className="badge-amendment">Amendment {po.amendmentNumber}</span>
                 ) : (
-                  po.isAmended && <span className="badge badge-warning">Amended</span>
+                  po.status === "ORIGINAL" ? (
+                    <span className="badge-original">Original</span>
+                  ) : po.isAmended && <span className="badge-amendment">Amended</span>
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -313,7 +315,7 @@ export default function PurchaseOrderDetailPage() {
                     onChange={(e) => setAdvanceEmployeeId(e.target.value)}
                   >
                     <option value="">Select Employee</option>
-                    {(po.employees || []).map((pe: any) => (
+                    {(po.employees || []).filter((pe: any) => pe.employee?.isActive).map((pe: any) => (
                       <option key={pe.employeeId} value={pe.employeeId}>{pe.employee?.name || "Employee"}</option>
                     ))}
                   </select>

@@ -188,10 +188,7 @@ export default function PurchaseOrdersPage() {
                           const isCurrent = idx === 0;
                           return (
                             <div key={entry.amendmentNumber} className={`flex items-center justify-end gap-2 ${isCurrent ? "" : "opacity-60"}`}>
-                              <span className={`text-[9px] font-bold px-1.5 py-[1px] rounded uppercase tracking-wide border ${entry.amendmentNumber === 0
-                                ? "bg-gray-100 text-gray-500 border-gray-200"
-                                : "bg-blue-50 text-blue-600 border-blue-100"
-                                }`}>
+                              <span className={entry.amendmentNumber === 0 ? "badge-original" : "badge-amendment"}>
                                 {entry.amendmentNumber === 0 ? "Original" : `Amd ${entry.amendmentNumber}`}
                               </span>
                               <div className={`font-bold text-gray-900 ${isCurrent ? "text-sm" : "text-xs"}`}>
@@ -202,7 +199,7 @@ export default function PurchaseOrdersPage() {
                         })
                       ) : (
                         <div className="flex items-center justify-end gap-2">
-                          <span className="text-[10px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded uppercase tracking-wide border border-gray-200">
+                          <span className={po.status === "ORIGINAL" ? "badge-original" : "badge-amendment"}>
                             {po.status === "ORIGINAL" ? "Original" : `Amd ${po.amendmentNumber}`}
                           </span>
                           <div className="text-sm font-bold text-gray-900">
