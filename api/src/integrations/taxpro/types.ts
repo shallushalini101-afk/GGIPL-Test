@@ -11,8 +11,9 @@ export interface TaxProAuthResponse {
     };
 }
 
+// FIX 4: Status can be number or string depending on endpoint
 export interface TaxProGenerateResponse {
-    Status: string; // "1" for success, "0" for error
+    Status: number | string; // 1 or "1" for success, 0 or "0" for error
     ErrorDetails?: Array<{
         ErrorCode: string;
         ErrorMessage: string;
@@ -35,8 +36,9 @@ export interface TaxProGenerateResponse {
     Data?: any; // Sometimes data is here depending on API version
 }
 
+// FIX 4: Status can be number or string depending on endpoint
 export interface TaxProCancelResponse {
-    Status: string;
+    Status: number | string;
     ErrorDetails?: Array<{
         ErrorCode: string;
         ErrorMessage: string;
@@ -50,9 +52,9 @@ export interface TaxProCancelResponse {
     }>;
 }
 
-// CODEX 7: Get IRN response type (recovery endpoint)
+// CODEX 7 + FIX 4: Get IRN response type (recovery endpoint)
 export interface TaxProGetIrnResponse {
-    Status: string; // "1" for success, "0" for error
+    Status: number | string; // 1 or "1" for success, 0 or "0" for error
     ErrorDetails?: Array<{
         ErrorCode: string;
         ErrorMessage: string;

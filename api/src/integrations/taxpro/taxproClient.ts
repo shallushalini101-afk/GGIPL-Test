@@ -22,7 +22,7 @@ class TaxProClient {
             baseURL: "https://einvapi.charteredinfo.com/eivital/dec/v1.04",
             timeout: taxproConfig.timeoutMs,
             headers: {
-                "Content-Type": "application/json",
+                // FIX 2: No Content-Type on GET (only for POSTs)
                 // CODEX 2: AUTH headers exactly as per Postman
                 aspid: taxproConfig.aspId,
                 password: taxproConfig.password,
@@ -45,9 +45,10 @@ class TaxProClient {
             },
         });
 
-        // CODEX 1: EWB endpoint (HTTPS enforced)
+        // FIX 6: EWB endpoint with configurable protocol (default HTTPS)
+        const ewbProtocol = process.env.TAXPRO_EWB_PROTOCOL || 'https';
         this.ewbClient = axios.create({
-            baseURL: "https://einvapi.charteredinfo.com/eiewb/dec/v1.03",
+            baseURL: `${ewbProtocol}://einvapi.charteredinfo.com/eiewb/dec/v1.03`,
             timeout: taxproConfig.timeoutMs,
             headers: {
                 "Content-Type": "application/json",
@@ -65,20 +66,22 @@ class TaxProClient {
     }
 
     /**
-     * CODEX 3: Parse TokenExpiry from TaxPro auth response.
+     * FIX 1: Parse TokenExpiry from TaxPro auth response.
      * Format: "YYYY-MM-DD HH:mm:ss" (no timezone)
-     * Assumption: IST (Asia/Kolkata) since TaxPro/NIC ecosystem operates in IST
+     * Treat as IST wall-clock time, convert to UTC by subtracting 5h30m exactly once.
+     * Example: "2026-02-14 02:42:47" IST => "2026-02-13T21:12:47.000Z" UTC
      */
     private parseTokenExpiry(tokenExpiry: string): Date {
-        // Parse "2023-10-27 15:47:50" as IST
+        // Parse "2026-02-14 02:42:47" as IST wall-clock
         const [datePart, timePart] = tokenExpiry.split(' ');
         const [year, month, day] = datePart.split('-').map(Number);
         const [hour, minute, second] = timePart.split(':').map(Number);
 
-        // Create date in IST (UTC+5:30)
-        const istDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-        // Subtract IST offset (5h 30m = 19800000 ms) to get UTC
-        const utcDate = new Date(istDate.getTime() - (5.5 * 60 * 60 * 1000));
+        // Create IST time as if it were UTC (wall-clock interpretation)
+        const istAsUtc = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+
+        // Subtract IST offset (5h 30m = 19800000 ms) exactly once to get actual UTC
+        const utcDate = new Date(istAsUtc.getTime() - (5.5 * 60 * 60 * 1000));
 
         return utcDate;
     }
@@ -161,14 +164,28 @@ class TaxProClient {
     }
 
     /**
-     * CODEX 3: Auto-retry on 401/token invalid
+     * CODEX 3 + FIX 5: Auto-retry on 401/token invalid with duplicate detection
      */
-    private async callWithTokenRetry<T>(fn: () => Promise<T>): Promise<T> {
+    private async callWithTokenRetry<T>(fn: () => Promise<T>, detectDuplicate = false): Promise<T> {
         try {
             return await fn();
         } catch (err: any) {
             // CODEX 3: If token invalid/expired, refresh and retry once
             if (err.response?.status === 401 || err.code === 'TOKEN_INVALID') {
+                // FIX 5: For generate, check if error indicates duplicate/processed
+                if (detectDuplicate && err.response?.data) {
+                    const errorData = err.response.data;
+                    const errorMsg = errorData.ErrorDetails?.[0]?.ErrorMessage || '';
+                    const isDuplicate = errorMsg.toLowerCase().includes('duplicate') ||
+                        errorMsg.toLowerCase().includes('already') ||
+                        errorData.Status === '0'; // Some providers return Status=0 for duplicates
+
+                    if (isDuplicate) {
+                        console.log('[TaxPro] Duplicate/processed error detected, NOT retrying generate');
+                        throw { ...err, isDuplicateError: true }; // Flag for service layer to call Get IRN
+                    }
+                }
+
                 console.log('[TaxPro] Token error detected, refreshing and retrying once...');
                 await this.getAuthToken(true); // Force refresh
                 return await fn(); // Retry once
@@ -182,7 +199,7 @@ class TaxProClient {
      * POST https://einvapi.charteredinfo.com/eicore/dec/v1.03/Invoice?QrCodeSize=250
      */
     async generateEinvoice(payload: any): Promise<{ response: TaxProGenerateResponse; rawResponse: any }> {
-        // CODEX 10: NO auto-retry for generate (idempotency safety)
+        // CODEX 10 + FIX 5: NO network retry, but token retry with duplicate detection
         return this.callWithTokenRetry(async () => {
             const token = await this.getAuthToken();
             try {
@@ -212,8 +229,9 @@ class TaxProClient {
 
     /**
      * CODEX 4: Cancel E-Invoice
-     * POST https://einvapi.charteredinfo.com/eicore/dec/v1.03/Invoice/Cancel?QrCodeSize=250
+     * POST https://einvapi.charteredinfo.com/eicore/dec/v1.03/Invoice/Cancel
      * Payload: { Irn, CnlRsn, CnlRem }
+     * FIX 3: QrCodeSize removed by default (gate behind env if needed)
      */
     async cancelEinvoice(irnNumber: string, reasonCode: string, remark: string): Promise<{ response: TaxProCancelResponse; rawResponse: any }> {
         // CODEX 10: Retry allowed for cancel
@@ -221,8 +239,11 @@ class TaxProClient {
             return this.retryOnNetworkError(async () => {
                 const token = await this.getAuthToken();
                 try {
-                    // CODEX 6: QrCodeSize=250
-                    const url = `/Invoice/Cancel?QrCodeSize=${taxproConfig.qrCodeSize}`;
+                    // FIX 3: QrCodeSize optional on Cancel (only if env flag set)
+                    const qrCodeParam = process.env.TAXPRO_CANCEL_QRCODE_SIZE
+                        ? `?QrCodeSize=${process.env.TAXPRO_CANCEL_QRCODE_SIZE}`
+                        : '';
+                    const url = `/Invoice/Cancel${qrCodeParam}`;
                     const startTime = Date.now();
 
                     // CODEX 4: Exact cancel payload format from Postman
