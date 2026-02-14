@@ -5,6 +5,8 @@ import { assembleCreditNotePrint } from "./creditNoteAssembler";
 import { assembleDebitNotePrint } from "./debitNoteAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem, type DocumentPdfTotals } from "./documentPdfRenderer";
 import { amountToWords } from "../utils/amountToWords";
+import { getStateName } from "../utils/indiaStates";
+
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
@@ -75,7 +77,7 @@ export async function generateInvoicePdf(invoiceId: string) {
       address: dto.company.address,
       city: dto.company.invoiceCity,
       pincode: dto.company.pincode,
-      state: dto.company.state,
+      state: getStateName(dto.company.state),
       stateCode: dto.company.invoiceStateCode,
       gstin: dto.company.gstin,
       pan: dto.company.pan,
@@ -111,7 +113,7 @@ export async function generateInvoicePdf(invoiceId: string) {
       name: dto.account.companyName,
       address: dto.account.address || "",
       city: dto.account.city || "",
-      state: dto.account.state || "",
+      state: getStateName(dto.account.state || "") || dto.account.state || "",
       stateCode: dto.account.stateCode || "",
       pincode: dto.account.pincode || "",
       gstin: dto.account.gstNumber,
@@ -126,7 +128,7 @@ export async function generateInvoicePdf(invoiceId: string) {
         ackDate: dto.irn.ackDate,
       }
       : undefined,
-    notes: defaultNotes,
+    notes: dto.company.footerNote ? [dto.company.footerNote] : defaultNotes,
     extraTables: travelTable,
   };
 

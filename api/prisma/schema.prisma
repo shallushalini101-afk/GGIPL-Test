@@ -33,6 +33,7 @@ model CompanySettings {
   email              String
   pan                String
   gstin              String
+  invoiceFooterNotes String?  @default("")
 
   logoUrl            String?
   createdAt          DateTime @default(now())

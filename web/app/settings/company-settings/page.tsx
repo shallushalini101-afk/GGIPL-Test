@@ -206,6 +206,11 @@ export default function CompanySettingsPage() {
                 <input className="input mt-2" placeholder="e.g., 29ABCDE1234F1Z5" value={form.gstin || ""} onChange={(e) => updateField("gstin", e.target.value)} />
                 {fieldErrors.gstin && <div className="form-error mt-1">{fieldErrors.gstin}</div>}
               </div>
+              <div className="col-span-1 sm:col-span-2">
+                <label className="text-sm text-textMuted">Footer Notes (optional)</label>
+                <textarea className="input mt-2" placeholder="Terms & Conditions..." value={form.invoiceFooterNotes || ""} onChange={(e) => updateField("invoiceFooterNotes", e.target.value)} />
+                {fieldErrors.invoiceFooterNotes && <div className="form-error mt-1">{fieldErrors.invoiceFooterNotes}</div>}
+              </div>
             </div>
             {message && <div className="form-error">{message}</div>}
             <button className="btn-action btn-action-save" onClick={onSave} disabled={saving}>

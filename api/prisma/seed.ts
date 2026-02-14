@@ -38,13 +38,14 @@ async function main() {
           companyName: "GGIPL",
           legalName: "GGIPL Private Limited",
           address: "Line 1\nLine 2",
-          state: "Maharashtra",
+          state: "27",
           country: "India",
           pincode: "400001",
           phone: ["+91-0000000000"],
           email: "finance@ggipl.local",
           pan: "ABCDE1234F",
           gstin: "27ABCDE1234F1Z5",
+          invoiceFooterNotes: "",
           logoUrl: null
         }
       });
