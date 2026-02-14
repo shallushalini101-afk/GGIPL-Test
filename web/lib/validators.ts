@@ -92,49 +92,12 @@ export const employeeSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-const INDIA_STATES = [
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chhattisgarh",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  "Andaman and Nicobar Islands",
-  "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Jammu and Kashmir",
-  "Ladakh",
-  "Lakshadweep",
-  "Puducherry",
-];
+import { GST_STATE_CODES } from "./indiaStates";
 
 export const companySettingsSchema = z.object({
   companyName: nameField,
   address: safeTextField(500),
-  state: z.enum(INDIA_STATES as [string, ...string[]]),
+  state: z.enum(GST_STATE_CODES as [string, ...string[]]),
   country: z.literal("India"),
   pincode: pincodeField,
   phone: phoneField,
@@ -142,8 +105,6 @@ export const companySettingsSchema = z.object({
   pan: panField,
   gstin: gstinField,
 });
-
-const STATE_CODE_REGEX = /^[0-9]{2}$/;
 
 export const invoiceSettingsSchema = z.object({
   gstRange: safeTextField(100),
@@ -157,7 +118,7 @@ export const invoiceSettingsSchema = z.object({
   invoiceEmail: emailField,
   address: safeTextField(500),
   city: safeTextField(100),
-  state: safeTextField(100),
+  state: z.enum(GST_STATE_CODES as [string, ...string[]]),
   pincode: pincodeField,
   country: z.literal("India"),
 });

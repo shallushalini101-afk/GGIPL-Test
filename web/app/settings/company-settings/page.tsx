@@ -6,7 +6,7 @@ import { PageShell } from "../../../components/PageShell";
 import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { companySettingsSchema, invoiceSettingsSchema } from "../../../lib/validators";
-import { INDIA_STATES } from "../../../lib/indiaStates";
+import { GST_STATE_MAP, GST_STATE_CODES, getStateCode } from "../../../lib/indiaStates";
 import { useToast } from "../../../components/ToastProvider";
 import { Edit3 } from "lucide-react";
 
@@ -36,12 +36,21 @@ export default function CompanySettingsPage() {
       .catch(() => setRole(null));
 
     apiFetch<any>("/company-settings")
-      .then((data) => setForm(data || { country: "India", state: "Karnataka" }))
-      .catch(() => setForm({ country: "India", state: "Karnataka" }));
+      .then((data) => {
+        // Migration: If state is a name, try to convert to code. Default to Karnataka (29).
+        const rawState = data?.state;
+        const stateCode = GST_STATE_MAP[rawState] ? rawState : (getStateCode(rawState) || "29");
+        setForm({ ...(data || {}), state: stateCode, country: "India" });
+      })
+      .catch(() => setForm({ country: "India", state: "29" }));
 
     apiFetch<any>("/invoice-settings")
-      .then((data) => setInvoiceForm(data || { taxCalculationMode: "TAX_EXCLUSIVE" }))
-      .catch(() => setInvoiceForm({ taxCalculationMode: "TAX_EXCLUSIVE" }));
+      .then((data) => {
+        const rawState = data?.state;
+        const stateCode = GST_STATE_MAP[rawState] ? rawState : (getStateCode(rawState) || "29");
+        setInvoiceForm({ ...(data || {}), state: stateCode, taxCalculationMode: data?.taxCalculationMode || "TAX_EXCLUSIVE" });
+      })
+      .catch(() => setInvoiceForm({ taxCalculationMode: "TAX_EXCLUSIVE", state: "29" }));
   }, []);
 
   function updateField(key: string, value: string) {
@@ -57,7 +66,7 @@ export default function CompanySettingsPage() {
     setFieldErrors({});
     const payload = { ...form, country: "India" };
     if (!payload.state) {
-      payload.state = "Karnataka";
+      payload.state = "29";
     }
     const parsed = companySettingsSchema.safeParse(payload);
     if (!parsed.success) {
@@ -102,6 +111,8 @@ export default function CompanySettingsPage() {
       defaultSgstRate: Number(invoiceForm.defaultSgstRate),
       defaultIgstRate: Number(invoiceForm.defaultIgstRate),
     };
+    if (!payload.state) payload.state = "29";
+
     const parsed = invoiceSettingsSchema.safeParse(payload);
     if (!parsed.success) {
       const next = toFieldErrors(parsed.error.issues);
@@ -156,11 +167,11 @@ export default function CompanySettingsPage() {
                 <label className="text-sm text-textMuted">State</label>
                 <select
                   className="input mt-2"
-                  value={form.state || "Karnataka"}
+                  value={form.state || "29"}
                   onChange={(e) => updateField("state", e.target.value)}
                 >
-                  {INDIA_STATES.map((s) => (
-                    <option key={s.code} value={s.name}>{s.name}</option>
+                  {GST_STATE_CODES.map((code) => (
+                    <option key={code} value={code}>{GST_STATE_MAP[code]}</option>
                   ))}
                 </select>
               </div>
@@ -288,12 +299,12 @@ export default function CompanySettingsPage() {
                 <label className="text-sm text-textMuted">Invoice State</label>
                 <select
                   className="input mt-2"
-                  value={invoiceForm.state || "Karnataka"}
+                  value={invoiceForm.state || "29"}
                   onChange={(e) => updateInvoiceField("state", e.target.value)}
                   disabled={!canEditInvoiceSettings}
                 >
-                  {INDIA_STATES.map((s) => (
-                    <option key={s.code} value={s.name}>{s.name}</option>
+                  {GST_STATE_CODES.map((code) => (
+                    <option key={code} value={code}>{GST_STATE_MAP[code]}</option>
                   ))}
                 </select>
                 {invoiceFieldErrors.state && <div className="form-error mt-1">{invoiceFieldErrors.state}</div>}

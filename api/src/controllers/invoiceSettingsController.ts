@@ -10,7 +10,15 @@ export async function getInvoiceSettings(_req: Request, res: Response) {
 
 export async function updateInvoiceSettings(req: Request, res: Response) {
   const existing = await prisma.invoiceSettings.findFirst();
-  const data = req.body as any;
+  const rawData = req.body as any;
+  // Map frontend fields to DB fields
+  const data = {
+    ...rawData,
+    invoiceStateCode: rawData.state,
+    invoiceCity: rawData.city,
+  };
+  delete data.state;
+  delete data.city;
 
   let settings;
   if (!existing) {

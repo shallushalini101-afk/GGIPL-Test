@@ -261,7 +261,7 @@ export async function createInvoiceWithSnapshot(input: {
         pincode: company.pincode, // Use company pincode
         pan: company.pan,
         gstin: company.gstin,
-        footerNote: company.invoiceFooterNotes || "",
+        footerNote: "",
         gstRange: settings.gstRange,
         gstDivision: settings.gstDivision,
         gstCommissionerate: settings.gstCommissionerate,

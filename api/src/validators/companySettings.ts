@@ -1,54 +1,17 @@
 import { z } from "zod";
 import { emailField, gstinField, nameField, panField, phoneField, pincodeField, safeTextField } from "./common";
 
-const INDIA_STATES = [
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chhattisgarh",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  "Andaman and Nicobar Islands",
-  "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Jammu and Kashmir",
-  "Ladakh",
-  "Lakshadweep",
-  "Puducherry",
-];
+import { GST_STATE_CODES } from "../utils/indiaStates";
 
 export const companySettingsSchema = z.object({
   companyName: nameField,
   address: safeTextField(500),
-  state: z.enum(INDIA_STATES as [string, ...string[]]),
+  state: z.enum(GST_STATE_CODES as [string, ...string[]]),
   country: z.literal("India"),
   pincode: pincodeField,
   phone: phoneField,
   email: emailField,
   pan: panField,
   gstin: gstinField,
-  invoiceFooterNotes: safeTextField(500).optional().or(z.literal("")),
+
 });

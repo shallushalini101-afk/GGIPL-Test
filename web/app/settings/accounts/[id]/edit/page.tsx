@@ -6,7 +6,7 @@ import { AppShell } from "../../../../../components/AppShell";
 import { apiFetch } from "../../../../../lib/api";
 import { extractFieldErrors } from "../../../../../lib/validationErrors";
 import { useToast } from "../../../../../components/ToastProvider";
-import { INDIA_STATES } from "../../../../../lib/indiaStates";
+import { GST_STATE_MAP, GST_STATE_CODES, getStateCode } from "../../../../../lib/indiaStates";
 
 export default function EditAccountPage() {
   const router = useRouter();
@@ -181,12 +181,12 @@ export default function EditAccountPage() {
                 value={form.state || "Karnataka"}
                 onChange={(e) => {
                   const state = e.target.value;
-                  const code = INDIA_STATES.find((s) => s.name === state)?.code || "";
+                  const code = getStateCode(state) || "";
                   setForm({ ...form, state, stateCode: code });
                 }}
               >
-                {INDIA_STATES.map((s) => (
-                  <option key={s.code} value={s.name}>{s.name}</option>
+                {GST_STATE_CODES.map((code) => (
+                  <option key={code} value={GST_STATE_MAP[code]}>{GST_STATE_MAP[code]}</option>
                 ))}
               </select>
               {fieldErrors.state && <div className="form-error mt-1">{fieldErrors.state}</div>}
