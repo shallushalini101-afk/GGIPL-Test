@@ -245,7 +245,8 @@ class TaxProClient {
 
                 return { response: res.data, rawResponse: res.data };
             } catch (err: any) {
-                console.error("[TaxPro] Generate IRN Error:", err.response?.data || err.message);
+                const errorData = err.response?.data;
+                console.error("[TaxPro] Generate IRN Error:", JSON.stringify(errorData || err.message, null, 2));
                 throw err;
             }
         });

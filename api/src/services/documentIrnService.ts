@@ -248,7 +248,7 @@ export class DocumentIrnService {
                 if (errorCode === "DUPLICATE_IRN" || err.isDuplicateError) {
                     console.log(`[DocumentIrnService] Duplicate detected for ${docType} ${docId}. Attempting auto-sync...`);
                     try {
-                        return await this.syncDocumentIrn(docType, docId, userId);
+                        return await this.syncDocumentIrn(tx, docType, docId, userId);
                     } catch (syncErr: any) {
                         console.error("[DocumentIrnService] Auto-sync failed:", syncErr.message);
                         throw err; // Throw original error if sync fails
@@ -265,9 +265,21 @@ export class DocumentIrnService {
 
             // Standard nic success is Status 1.
             if (response.Status === "0" || response.Status === 0) {
+                const errorCode = response.ErrorDetails?.[0]?.ErrorCode;
+                // Check for duplicate in body (sometimes returned as 200 OK with Status 0)
+                if (errorCode === "DUPLICATE_IRN") {
+                    console.log(`[DocumentIrnService] Duplicate detected in response body for ${docType} ${docId}. Triggering sync...`);
+                    try {
+                        return await this.syncDocumentIrn(tx, docType, docId, userId);
+                    } catch (syncErr: any) {
+                        console.error("[DocumentIrnService] Auto-sync failed:", syncErr.message);
+                        // Fall through to regular error if sync fails
+                    }
+                }
+
                 const mapped = mapTaxProError(response);
                 const details = createTaxProErrorDetails(response, { docId, docType });
-                throw { status: 400, ...createErrorResponse(mapped.code, mapped.message, details) };
+                throw { status: 400, message: mapped.message, code: mapped.code, details };
             }
 
             // 3. Success - Update DB
@@ -304,8 +316,8 @@ export class DocumentIrnService {
         });
     }
 
-    async syncDocumentIrn(docType: DocumentType, docId: string, userId?: string): Promise<any> {
-        return await prisma.$transaction(async (tx) => {
+    async syncDocumentIrn(txIn: any, docType: DocumentType, docId: string, userId?: string): Promise<any> {
+        const run = async (tx: any) => {
             const document = await this.fetchSimpleDocument(tx, docType, docId);
             if (!document) throw { status: 404, message: `${docType} not found` };
 
@@ -386,6 +398,11 @@ export class DocumentIrnService {
             });
 
             return await this.updateDocumentStatus(tx, docType, docId, "IRN Synced");
+        };
+
+        if (txIn) return await run(txIn);
+        return await prisma.$transaction(async (tx) => {
+            return await run(tx);
         });
     }
 
