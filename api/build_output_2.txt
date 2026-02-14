@@ -1,6 +1,0 @@
-
-> ggipl-api@1.0.0 build
-> tsc -p tsconfig.json
-
-src/controllers/travelInvoiceController.ts(348,65): error TS2339: Property 'irnRecord' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; status: TravelInvoiceStatus; total: Decimal; poId: string; employeeId: string; advancePaid: Decimal; ... 12 more ...; poBalanceRemaining: Decimal; }'.
-src/services/debitNoteService.ts(155,9): error TS2353: Object literal may only specify known properties, and 'irn' does not exist in type '(Without<DebitNoteUpdateInput, DebitNoteUncheckedUpdateInput> & DebitNoteUncheckedUpdateInput) | (Without<...> & DebitNoteUpdateInput)'.
