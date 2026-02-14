@@ -275,16 +275,17 @@ export class DocumentIrnService {
                     // NEW: Try to extract IRN directly from duplicate error info (NIC often returns it)
                     const existingIrn = (response as any).InfoDtls?.[0]?.Desc?.Irn;
                     if (existingIrn) {
-                        console.log(`[DocumentIrnService] Found existing IRN in duplicate error payload: ${existingIrn}`);
-                        // If found, we can proceed to sync using the IRN only
+                        console.log(`[DocumentIrnService] Found existing IRN in duplicate error payload: ${existingIrn}. Fetching full details via getIrn...`);
                         try {
-                            const info = this.extractIrnInfo(response);
+                            // Use getIrn(irnNumber) which is the standard GET /Invoice/irn/{irn} endpoint from Postman
+                            const getResult = await taxProClient.getIrn(existingIrn);
+                            const info = this.extractIrnInfo(getResult.response);
                             if (info?.Irn || info?.IRN) {
-                                return await this.saveIrnRecord(tx, docType, docId, info, payload, response);
+                                return await this.saveIrnRecord(tx, docType, docId, info, payload, getResult.rawResponse);
                             }
                         } catch (e: any) {
-                            console.error(`[DocumentIrnService] Direct extraction error:`, e);
-                            console.log(`[DocumentIrnService] Falling back to sync recovery...`);
+                            console.error(`[DocumentIrnService] Recovery by IRN failed:`, e.message || e);
+                            console.log(`[DocumentIrnService] Falling back to doc-details sync...`);
                         }
                     }
 
