@@ -124,6 +124,10 @@ export default function EditEmployeePage() {
               <input className="input mt-2" placeholder="e.g., arjun@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               {fieldErrors.email && <div className="form-error mt-1">{fieldErrors.email}</div>}
             </div>
+            <div>
+              <label className="text-sm text-textMuted">Country</label>
+              <input className="input mt-2 opacity-50 cursor-not-allowed" value="India" readOnly />
+            </div>
           </div>
 
           <div className="form-section-title">Bank Details</div>

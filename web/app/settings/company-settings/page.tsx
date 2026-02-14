@@ -178,9 +178,7 @@ export default function CompanySettingsPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Country</label>
-                <select className="input mt-2" value="India" disabled>
-                  <option value="India">India</option>
-                </select>
+                <input className="input mt-2 opacity-50 cursor-not-allowed" value="India" readOnly />
               </div>
               <div>
                 <label className="text-sm text-textMuted">Pincode</label>
@@ -322,7 +320,7 @@ export default function CompanySettingsPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Invoice Country</label>
-                <input className="input mt-2" value="India" disabled />
+                <input className="input mt-2 opacity-50 cursor-not-allowed" value="India" readOnly />
               </div>
             </div>
             {invoiceMessage && <div className="form-error">{invoiceMessage}</div>}

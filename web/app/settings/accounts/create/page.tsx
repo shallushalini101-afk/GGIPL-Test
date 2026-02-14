@@ -173,6 +173,10 @@ export default function CreateAccountPage() {
               <input className="input mt-2" placeholder="e.g., 560001" value={form.pincode || ""} onChange={(e) => setForm({ ...form, pincode: e.target.value })} />
               {fieldErrors.pincode && <div className="form-error mt-1">{fieldErrors.pincode}</div>}
             </div>
+            <div>
+              <label className="text-sm text-textMuted">Country</label>
+              <input className="input mt-2 opacity-50 cursor-not-allowed" value="India" readOnly />
+            </div>
           </div>
 
           <div className="form-section-title-muted">GST Jurisdiction Details</div>
