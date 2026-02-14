@@ -264,29 +264,45 @@ export class DocumentIrnService {
             const responseKeys = Object.keys(response);
             console.log(`[TaxPro] Success! Doc: ${docId}, Keys: ${responseKeys.join(", ")}`);
 
-            // Try all known variations of success data location
-            const info =
-                response.InfoDtls?.[0]?.Desc ||
-                (response as any).Data?.InfoDtls?.[0]?.Desc ||
-                (response as any).Data?.[0]?.Desc ||
-                (response as any).Data?.Desc ||
-                (response as any).Desc ||
-                (Array.isArray(response.Data) ? response.Data[0]?.Desc : null);
+            let info: any = null;
 
+            // Handle stringified Data field (Found in recent logs)
+            if (typeof response.Data === 'string' && response.Data.trim().startsWith('{')) {
+                try {
+                    const parsedData = JSON.parse(response.Data);
+                    info = parsedData;
+                    console.log("[TaxPro] Successfully parsed stringified Data field.");
+                } catch (e) {
+                    console.error("[TaxPro] Failed to parse Data string:", e);
+                }
+            }
+
+            // Fallback to other variations if Data parsing failed or wasn't applicable
             if (!info) {
-                console.error(`[TaxPro] Failed to find InfoDetails in success response. Full body: ${JSON.stringify(response)}`);
+                info =
+                    response.InfoDtls?.[0]?.Desc ||
+                    (response as any).Data?.InfoDtls?.[0]?.Desc ||
+                    (response as any).Data?.[0]?.Desc ||
+                    (response as any).Data?.Desc ||
+                    (response as any).Desc ||
+                    (Array.isArray(response.Data) ? response.Data[0]?.Desc : null);
+            }
+
+            if (!info || (!info.Irn && !info.IRN)) {
+                console.error(`[TaxPro] Failed to find InfoDetails (IRN) in success response. Full body: ${JSON.stringify(response)}`);
                 throw { status: 502, message: "Vendor success but missing InfoDetails", details: response };
             }
 
-            console.log(`[TaxPro] Successfully extracted IRN: ${info.Irn?.substring(0, 10)}...`);
+            const irnNumber = info.Irn || info.IRN;
+            console.log(`[TaxPro] Successfully extracted IRN: ${irnNumber?.substring(0, 10)}...`);
 
             const irnData: any = {
-                irnNumber: info.Irn,
-                ackNumber: String(info.AckNo),
-                ackDate: new Date(info.AckDt),
-                signedQr: info.SignedQRCode,
-                signedInvoice: info.SignedInvoice,
-                status: "ACTIVE",
+                irnNumber: irnNumber,
+                ackNumber: info.AckNo ? String(info.AckNo) : undefined,
+                ackDate: info.AckDt ? new Date(info.AckDt.replace(' ', 'T')) : undefined,
+                signedInvoice: info.SignedInvoice || undefined,
+                signedQr: info.SignedQRCode || info.SignedQrCode || undefined,
+                status: info.Status || "ACT",
                 genRequestJson: payload as any,
                 genResponseJson: rawResponse as any,
                 generatedAt: new Date(),
