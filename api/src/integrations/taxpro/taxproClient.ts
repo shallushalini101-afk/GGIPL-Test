@@ -325,9 +325,9 @@ class TaxProClient {
             return this.retryOnNetworkError(async () => {
                 const token = await this.getAuthToken();
                 try {
-                    // NIC standard: docNo, docTyp, docDt
-                    const url = `/Invoice?docNo=${encodeURIComponent(docNo)}&docTyp=${encodeURIComponent(docTyp)}&docDt=${encodeURIComponent(docDt)}`;
-                    console.log(`[TaxPro] Fetching IRN details by doc: ${docNo}, ${docTyp}, ${docDt}`);
+                    // FIX: Path changed to /Invoice/irn and params to PascalCase as per TaxPro docs
+                    const url = `/Invoice/irn?DocNo=${encodeURIComponent(docNo)}&DocTyp=${encodeURIComponent(docTyp)}&DocDt=${encodeURIComponent(docDt)}`;
+                    console.log(`[TaxPro] Fetching IRN details by doc: ${docNo}, ${docTyp}, ${docDt} (URL: ${url})`);
 
                     const res = await this.coreClient.get<TaxProGetIrnResponse>(url, {
                         headers: {
@@ -338,7 +338,8 @@ class TaxProClient {
                     console.log(`[TaxPro] Get IRN by Details response: Status=${res.data.Status}`);
                     return { response: res.data, rawResponse: res.data };
                 } catch (err: any) {
-                    console.error("[TaxPro] Get IRN by Details Error:", err.response?.data || err.message);
+                    console.error("[TaxPro] Get IRN by Details Error URL:", err.config?.url);
+                    console.error("[TaxPro] Get IRN by Details Error Body:", err.response?.data || err.message);
                     throw err;
                 }
             });

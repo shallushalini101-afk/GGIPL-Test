@@ -267,9 +267,26 @@ export class DocumentIrnService {
             if (response.Status === "0" || response.Status === 0) {
                 const isDup = isTaxProDuplicate(response);
                 console.log(`[DocumentIrnService] Status 0 body found. isDup: ${isDup}`);
+                console.log(`[DocumentIrnService] Full Status 0 Response: ${JSON.stringify(response)}`);
                 // Check for duplicate in body (sometimes returned as 200 OK with Status 0)
                 if (isDup) {
                     console.log(`[DocumentIrnService] Duplicate detected in response body for ${docType} ${docId}. Triggering sync...`);
+
+                    // NEW: Try to extract IRN directly from duplicate error info (NIC often returns it)
+                    const existingIrn = (response as any).InfoDtls?.[0]?.Desc?.Irn;
+                    if (existingIrn) {
+                        console.log(`[DocumentIrnService] Found existing IRN in duplicate error payload: ${existingIrn}`);
+                        // If found, we can proceed to sync using the IRN only
+                        try {
+                            const info = this.extractIrnInfo(response);
+                            if (info?.Irn || info?.IRN) {
+                                return await this.saveIrnRecord(tx, docType, docId, info, payload, response);
+                            }
+                        } catch (e) {
+                            console.log(`[DocumentIrnService] Direct extraction from error payload failed, falling back to sync...`);
+                        }
+                    }
+
                     try {
                         return await this.syncDocumentIrn(tx, docType, docId, userId);
                     } catch (syncErr: any) {
@@ -291,30 +308,7 @@ export class DocumentIrnService {
                 throw { status: 502, message: "Vendor success but missing InfoDetails", details: response };
             }
 
-            const irnNumber = info.Irn || info.IRN;
-            console.log(`[TaxPro] Successfully extracted IRN: ${irnNumber?.substring(0, 10)}...`);
-
-            const irnData: any = {
-                irnNumber: irnNumber,
-                ackNumber: info.AckNo ? String(info.AckNo) : undefined,
-                ackDate: info.AckDt ? new Date(info.AckDt.replace(' ', 'T')) : undefined,
-                signedInvoice: info.SignedInvoice || undefined,
-                signedQr: info.SignedQRCode || info.SignedQrCode || undefined,
-                status: (info.Status === "ACT" || info.Status === "ACTIVE") ? "ACTIVE" : "CANCELLED",
-                genRequestJson: payload as any,
-                genResponseJson: rawResponse as any,
-                generatedAt: new Date(),
-            };
-
-            if (docType === "INVOICE") irnData.invoiceId = docId;
-            else if (docType === "CREDIT_NOTE") irnData.creditNoteId = docId;
-            else if (docType === "TRAVEL_INVOICE") irnData.travelInvoiceId = docId;
-            else if (docType === "DEBIT_NOTE") irnData.debitNoteId = docId;
-
-            await tx.iRNRecord.create({ data: irnData });
-
-            // Update main document status
-            return await this.updateDocumentStatus(tx, docType, docId, "IRN Generated");
+            return await this.saveIrnRecord(tx, docType, docId, info, payload, rawResponse);
         });
     }
 
@@ -366,50 +360,61 @@ export class DocumentIrnService {
             }
 
             const info = response.InfoDtls[0].Desc;
-            const irnNumber = info.Irn;
-
-            const irnData: Prisma.IRNRecordUpsertArgs['create'] = {
-                irnNumber,
-                ackNumber: String(info.AckNo),
-                ackDate: new Date(info.AckDt),
-                signedInvoice: info.SignedInvoice,
-                signedQr: info.SignedQRCode,
-                status: (info.Status === "ACT" || info.Status === "ACTIVE") ? "ACTIVE" : "CANCELLED",
-                generatedAt: new Date(),
-            };
-
-            if (docType === "INVOICE") irnData.invoiceId = docId;
-            else if (docType === "CREDIT_NOTE") irnData.creditNoteId = docId;
-            else if (docType === "TRAVEL_INVOICE") irnData.travelInvoiceId = docId;
-            else if (docType === "DEBIT_NOTE") irnData.debitNoteId = docId;
-
-            // Connect using correct relation
-            const irnWhere: any = {};
-            if (docType === "INVOICE") irnWhere.invoiceId = docId;
-            else if (docType === "CREDIT_NOTE") irnWhere.creditNoteId = docId;
-            else if (docType === "TRAVEL_INVOICE") irnWhere.travelInvoiceId = docId;
-            else if (docType === "DEBIT_NOTE") irnWhere.debitNoteId = docId;
-
-            await tx.iRNRecord.upsert({
-                where: irnWhere,
-                create: irnData,
-                update: {
-                    irnNumber,
-                    ackNumber: String(info.AckNo),
-                    ackDate: new Date(info.AckDt),
-                    signedInvoice: info.SignedInvoice,
-                    signedQr: info.SignedQRCode,
-                    status: irnData.status,
-                }
-            });
-
-            return await this.updateDocumentStatus(tx, docType, docId, "IRN Synced");
+            return await this.saveIrnRecord(tx, docType, docId, info, undefined, response);
         };
 
         if (txIn) return await run(txIn);
         return await prisma.$transaction(async (tx) => {
             return await run(tx);
         });
+    }
+
+    /**
+     * Common logic to save/upsert an IRN record and update doc status
+     */
+    private async saveIrnRecord(
+        tx: Prisma.TransactionClient,
+        docType: DocumentType,
+        docId: string,
+        info: any,
+        genRequest?: any,
+        genResponse?: any
+    ) {
+        const irnNumber = info.Irn || info.IRN;
+        if (!irnNumber) throw new Error("IRN number missing in saveIrnRecord");
+
+        const irnData: any = {
+            irnNumber,
+            ackNumber: info.AckNo ? String(info.AckNo) : undefined,
+            ackDate: info.AckDt ? new Date(info.AckDt.replace(' ', 'T')) : undefined,
+            signedInvoice: info.SignedInvoice || undefined,
+            signedQr: info.SignedQRCode || info.SignedQrCode || undefined,
+            status: (info.Status === "ACT" || info.Status === "ACTIVE") ? "ACTIVE" : "CANCELLED",
+            generatedAt: new Date(),
+        };
+
+        if (genRequest) irnData.genRequestJson = genRequest;
+        if (genResponse) irnData.genResponseJson = genResponse;
+
+        if (docType === "INVOICE") irnData.invoiceId = docId;
+        else if (docType === "CREDIT_NOTE") irnData.creditNoteId = docId;
+        else if (docType === "TRAVEL_INVOICE") irnData.travelInvoiceId = docId;
+        else if (docType === "DEBIT_NOTE") irnData.debitNoteId = docId;
+
+        const irnWhere: any = {};
+        if (docType === "INVOICE") irnWhere.invoiceId = docId;
+        else if (docType === "CREDIT_NOTE") irnWhere.creditNoteId = docId;
+        else if (docType === "TRAVEL_INVOICE") irnWhere.travelInvoiceId = docId;
+        else if (docType === "DEBIT_NOTE") irnWhere.debitNoteId = docId;
+
+        await tx.iRNRecord.upsert({
+            where: irnWhere,
+            create: irnData,
+            update: irnData
+        });
+
+        const statusMsg = genRequest ? "IRN Generated" : "IRN Synced";
+        return await this.updateDocumentStatus(tx, docType, docId, statusMsg);
     }
 
     async cancelDocumentIrn(docType: DocumentType, docId: string, reasonCode: string, remark: string, userId?: string) {
