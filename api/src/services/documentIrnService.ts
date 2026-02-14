@@ -273,7 +273,8 @@ export class DocumentIrnService {
                     try {
                         return await this.syncDocumentIrn(tx, docType, docId, userId);
                     } catch (syncErr: any) {
-                        console.error("[DocumentIrnService] Auto-sync failed:", syncErr.message);
+                        console.error("[DocumentIrnService] Auto-sync failed Exception:", syncErr);
+                        console.error("[DocumentIrnService] Auto-sync failed Message:", syncErr.message || "No message");
                         // Fall through to regular error if sync fails
                     }
                 }
@@ -355,6 +356,10 @@ export class DocumentIrnService {
             }
 
             const { response } = await taxProClient.getIrnByDetails(docNo, docTyp, docDt);
+            console.log(`[DocumentIrnService] getIrnByDetails Response Status: ${response.Status}`);
+            if (response.Status !== 1) {
+                console.error(`[DocumentIrnService] Sync Fetch Failed. Response: ${JSON.stringify(response)}`);
+            }
 
             if (response.Status !== 1 || !response.InfoDtls?.[0]?.Desc?.Irn) {
                 throw { status: 404, message: "IRN details not found on TaxPro server" };
