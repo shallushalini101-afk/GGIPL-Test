@@ -61,6 +61,7 @@ export default function TravelInvoicePreviewPage() {
       const updated = await apiFetch(`/travel-invoices/${id}/issue`, { method: "POST" });
       setInvoice(updated);
       toast.push("IRN generated.", "success");
+      setPreviewUrl(buildPdfUrl());
     } catch (err: any) {
       toast.push(err.message || "Failed to generate IRN.", "error");
     } finally {
@@ -178,29 +179,6 @@ export default function TravelInvoicePreviewPage() {
               />
             </div>
           </div>
-          {invoice.irnRecord && (
-            <div className="mt-4 p-4 border border-border rounded-md bg-bgSubtle">
-              <div className="text-sm font-semibold text-textMuted mb-2">IRN Details</div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs text-textMuted uppercase">IRN</div>
-                  <div className="text-sm break-all font-mono">{invoice.irnRecord.irnNumber}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-textMuted uppercase">Signed QR</div>
-                  <div className="text-sm break-all font-mono truncate">{invoice.irnRecord.signedQr || "-"}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-textMuted uppercase">Ack No</div>
-                  <div className="text-sm">{invoice.irnRecord.ackNumber || "-"}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-textMuted uppercase">Ack Date</div>
-                  <div className="text-sm">{invoice.irnRecord.ackDate ? formatDate(invoice.irnRecord.ackDate) : "-"}</div>
-                </div>
-              </div>
-            </div>
-          )}
           <div className="mt-4">
             <iframe
               title="Travel Invoice Preview"

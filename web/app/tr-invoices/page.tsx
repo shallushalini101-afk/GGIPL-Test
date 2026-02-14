@@ -164,7 +164,16 @@ export default function TravelInvoicesPage() {
                         : status === "CANCELLED"
                           ? "badge badge-danger"
                           : "badge badge-muted";
-                  return <span className={cls}>{status}</span>;
+                  return (
+                    <div className="flex flex-col gap-1 items-start">
+                      <span className={cls}>{status}</span>
+                      {inv.irnRecord?.status && (
+                        <span className={`badge ${inv.irnRecord.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}`}>
+                          IRN: {inv.irnRecord.status}
+                        </span>
+                      )}
+                    </div>
+                  );
                 },
               },
               {

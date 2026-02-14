@@ -256,7 +256,14 @@ export default function TravelInvoiceDetailPage() {
                 Linked Purchase Order: {invoice.purchaseOrder?.poNumber || "-"}
               </div>
             </div>
-            <span className={statusBadge(invoice.status)}>{invoice.status || "DRAFT"}</span>
+            <div className="flex items-center gap-2">
+              <span className={statusBadge(invoice.status)}>{invoice.status || "DRAFT"}</span>
+              {invoice.irnRecord?.status && (
+                <span className={`badge ${invoice.irnRecord.status === "ACTIVE" ? "badge-success" : "badge-danger"}`}>
+                  IRN: {invoice.irnRecord.status}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -532,35 +539,6 @@ export default function TravelInvoiceDetailPage() {
           </div>
         </div>
 
-        {invoice.irnRecord && (
-          <div className="section-card bg-bgSubtle">
-            <div className="text-sm font-bold text-textPrimary">Electronic Invoice Details (TaxPro)</div>
-            <div className="grid grid-cols-2 gap-4 mt-4">
-              <div>
-                <div className="text-xs text-textMuted uppercase font-semibold">IRN Number</div>
-                <div className="text-sm font-mono break-all mt-1">{invoice.irnRecord.irnNumber}</div>
-              </div>
-              <div>
-                <div className="text-xs text-textMuted uppercase font-semibold">Status</div>
-                <div className={`text-sm font-bold mt-1 ${invoice.irnRecord.status === "ACTIVE" ? "text-success" : "text-danger"}`}>
-                  {invoice.irnRecord.status}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-textMuted uppercase font-semibold">Ack No & Date</div>
-                <div className="text-sm mt-1">{invoice.irnRecord.ackNumber} ({formatDate(invoice.irnRecord.ackDate)})</div>
-              </div>
-              {invoice.irnRecord.signedInvoice && (
-                <div className="col-span-2">
-                  <div className="text-xs text-textMuted uppercase font-semibold">Signed Invoice</div>
-                  <div className="text-[10px] bg-white p-2 border border-border mt-1 font-mono break-all max-h-20 overflow-y-auto">
-                    {invoice.irnRecord.signedInvoice}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
         <div className="table-actions">
           <IconButton

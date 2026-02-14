@@ -50,6 +50,8 @@ export type TravelInvoicePrintDTO = {
   };
 };
 
+const formatDate = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvoicePrintDTO> {
   const invoice = await prisma.travelInvoice.findUnique({
     where: { id },
@@ -68,7 +70,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
 
   return {
     trNumber: invoice.trNumber,
-    invoiceDate: invoice.invoiceDate.toISOString().slice(0, 10),
+    invoiceDate: formatDate(invoice.invoiceDate),
     subtotal: Number(invoice.subtotal),
     cgst: Number(invoice.cgst),
     sgst: Number(invoice.sgst),
@@ -78,8 +80,8 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     items: invoice.items.map((item) => ({
       category: item.category,
       description: item.description,
-      fromDate: item.fromDate.toISOString().slice(0, 10),
-      toDate: item.toDate.toISOString().slice(0, 10),
+      fromDate: formatDate(item.fromDate),
+      toDate: formatDate(item.toDate),
       receiptNumber: item.receiptNumber,
       amount: Number(item.amount),
     })),
@@ -111,7 +113,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     irn: invoice.irnRecord
       ? {
         ackNo: invoice.irnRecord.ackNumber || "-",
-        ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : "-",
+        ackDate: invoice.irnRecord.ackDate ? formatDate(invoice.irnRecord.ackDate) : "-",
         irnNumber: invoice.irnRecord.irnNumber,
         signedQr: invoice.irnRecord.signedQr || invoice.irnRecord.irnNumber,
       }

@@ -163,10 +163,15 @@ export default function PurchaseOrdersPage() {
                       <div className="cell-stack">
                         <span className="cell-title">
                           {(po.employees || []).length > 0
-                            ? (po.employees || []).map((pe: any) => pe.employee?.name || "Employee").join(", ")
+                            ? (po.employees || []).map((pe: any, idx: number) => (
+                              <div key={idx} className="flex flex-col mb-1.5 last:mb-0">
+                                <span className="font-bold text-gray-900">{pe.employee?.name || "Employee"}</span>
+                                <span className="text-xs text-textMuted">{pe.account?.companyName || po.account?.companyName || "-"}</span>
+                              </div>
+                            ))
                             : "-"}
                         </span>
-                        <span className="cell-subtle">{po.account?.companyName || "-"}</span>
+
                       </div>
                     ),
                     className: "align-middle",
@@ -183,7 +188,12 @@ export default function PurchaseOrdersPage() {
                     ),
                     render: (po) => (
                       <div className="cell-stack">
-                        <span className="cell-title">{formatDate(po.poDate)}</span>
+                        <span className="text-base font-bold text-gray-900">{formatDate(po.poDate)}</span>
+                        {(po.validFrom || po.validTo) && (
+                          <span className="text-xs text-textMuted mt-0.5">
+                            {po.validFrom ? formatDate(po.validFrom) : "N/A"} - {po.validTo ? formatDate(po.validTo) : "N/A"}
+                          </span>
+                        )}
                       </div>
                     ),
                     className: "align-middle",

@@ -501,29 +501,6 @@ export default function InvoiceDetailPage() {
             </div>
           )}
 
-          {invoice.irnRecord && (
-            <div className="section-card bg-bgSubtle">
-              <div className="text-sm text-textMuted">IRN Details</div>
-              <div className="grid grid-cols-2 gap-4 mt-2">
-                <div>
-                  <div className="text-sm text-textMuted">IRN</div>
-                  <div className="text-base break-all">{invoice.irnRecord.irnNumber}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-textMuted">Signed QR</div>
-                  <div className="text-base break-all">{invoice.irnRecord.signedQr || "-"}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-textMuted">Ack No</div>
-                  <div className="text-base">{invoice.irnRecord.ackNumber || "-"}</div>
-                </div>
-                <div>
-                  <div className="text-sm text-textMuted">Ack Date</div>
-                  <div className="text-base">{formatDate(invoice.irnRecord.ackDate)}</div>
-                </div>
-              </div>
-            </div>
-          )}
 
           <div className="table-actions">
             <IconButton
