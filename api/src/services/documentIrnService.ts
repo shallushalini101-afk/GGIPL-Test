@@ -302,7 +302,7 @@ export class DocumentIrnService {
                 ackDate: info.AckDt ? new Date(info.AckDt.replace(' ', 'T')) : undefined,
                 signedInvoice: info.SignedInvoice || undefined,
                 signedQr: info.SignedQRCode || info.SignedQrCode || undefined,
-                status: info.Status || "ACT",
+                status: (info.Status === "ACT" || info.Status === "ACTIVE") ? "ACTIVE" : "CANCELLED",
                 genRequestJson: payload as any,
                 genResponseJson: rawResponse as any,
                 generatedAt: new Date(),
