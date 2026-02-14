@@ -1,0 +1,3 @@
+ALTER TABLE "InvoiceSettings"
+ADD COLUMN IF NOT EXISTS "invoiceStateCode" TEXT,
+ADD COLUMN IF NOT EXISTS "invoiceCity" TEXT;
