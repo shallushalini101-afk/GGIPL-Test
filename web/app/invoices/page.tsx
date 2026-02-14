@@ -156,14 +156,12 @@ export default function InvoicesPage() {
                 sortable: true,
                 render: (inv) => {
                   const status = inv.status || "-";
-                  const cls =
-                    status === "IRN_GENERATED"
-                      ? "badge badge-success"
-                      : status === "SUBMITTED"
-                        ? "badge badge-warning"
-                        : status === "CANCELLED"
-                          ? "badge badge-danger"
-                          : "badge badge-muted";
+                  let cls = "badge badge-muted";
+                  if (status === "IRN_GENERATED") cls = "badge badge-irn-generated";
+                  else if (status === "SUBMITTED") cls = "badge badge-success";
+                  else if (status === "CANCELLED") cls = "badge badge-cancelled";
+                  else if (status === "DRAFT") cls = "badge badge-muted";
+
                   return <span className={cls}>{status}</span>;
                 },
               },

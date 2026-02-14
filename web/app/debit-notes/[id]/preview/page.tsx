@@ -6,7 +6,7 @@ import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
 import { IconButton } from "../../../../components/ui/IconButton";
-import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
 
 export default function DebitNotePreviewPage() {
   const params = useParams();
@@ -58,7 +58,7 @@ export default function DebitNotePreviewPage() {
   }
 
   async function onIssue() {
-    if (!note || note.status !== "DRAFT" || note.irn) {
+    if (!note || note.status !== "DRAFT" || note.irnRecord) {
       toast.push("Only draft notes can be issued", "error");
       return;
     }
@@ -71,6 +71,26 @@ export default function DebitNotePreviewPage() {
       toast.push("IRN generated.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to generate IRN.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onCancel() {
+    const reason = prompt("Enter cancellation reason:");
+    if (!reason) return;
+    if (!confirm("Are you sure you want to cancel this IRN? This action cannot be undone.")) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/debit-notes/${id}/cancel-irn`, {
+        method: "POST",
+        body: JSON.stringify({ reasonCode: "1", remark: reason })
+      });
+      await load();
+      setPreviewUrl(buildPdfUrl()); // Refresh preview
+      toast.push("IRN cancelled successfully.", "success");
+    } catch (err: any) {
+      toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
       setSaving(false);
     }
@@ -92,6 +112,13 @@ export default function DebitNotePreviewPage() {
             <div className="flex items-center gap-3">
               <div className="text-lg font-semibold">Debit Note Preview</div>
               <div className="text-sm text-textMuted">{note.debitNoteNumber}</div>
+              {(() => {
+                const status = note.status || "-";
+                let cls = "badge badge-muted";
+                if (status === "ISSUED" || status === "IRN_GENERATED") cls = "badge badge-irn-generated";
+                else if (status === "CANCELLED") cls = "badge badge-cancelled";
+                return <span className={cls}>{status}</span>;
+              })()}
             </div>
             <div className="table-actions">
               <IconButton
@@ -114,10 +141,17 @@ export default function DebitNotePreviewPage() {
               />
               <IconButton
                 icon={<Send className="h-4 w-4" />}
-                tooltip={note.status === "DRAFT" && !note.irn ? "Generate e-Invoice" : "IRN already generated"}
+                tooltip={note.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
                 onClick={onIssue}
-                disabled={saving || note.status !== "DRAFT" || note.irn}
+                disabled={saving || note.irnRecord?.status === "ACTIVE" || note.status === "CANCELLED"}
                 ariaLabel="Generate e-Invoice"
+              />
+              <IconButton
+                icon={<XCircle className="h-4 w-4" />}
+                tooltip="Cancel IRN"
+                onClick={onCancel}
+                ariaLabel="Cancel IRN"
+                disabled={saving || note.irnRecord?.status !== "ACTIVE" || note.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}

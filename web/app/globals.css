@@ -371,3 +371,37 @@ button:active,
 .auth-actions {
   @apply col-span-2 flex items-center gap-4 mt-2;
 }
+
+/* --- BADGES --- */
+.badge {
+  @apply inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider border transition-colors duration-150;
+}
+
+.badge-success {
+  @apply bg-emerald-50 text-emerald-700 border-emerald-200;
+}
+
+.badge-warning {
+  @apply bg-amber-50 text-amber-700 border-amber-200;
+}
+
+.badge-danger {
+  @apply bg-red-50 text-red-700 border-red-200;
+}
+
+.badge-info {
+  @apply bg-blue-50 text-blue-700 border-blue-200;
+}
+
+.badge-muted {
+  @apply bg-gray-50 text-gray-600 border-gray-200;
+}
+
+/* Specific Document Statuses */
+.badge-irn-generated {
+  @apply bg-green-600 text-white border-green-700 shadow-sm;
+}
+
+.badge-cancelled {
+  @apply bg-red-600 text-white border-red-700 shadow-sm;
+}

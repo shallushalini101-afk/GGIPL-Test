@@ -115,6 +115,14 @@ export default function InvoicePreviewPage() {
             <div className="flex items-center gap-3">
               <div className="text-lg font-semibold">Invoice Preview</div>
               <div className="text-sm text-textMuted">{invoice.invoiceNumber}</div>
+              {(() => {
+                const status = invoice.status || "-";
+                let cls = "badge badge-muted";
+                if (status === "IRN_GENERATED") cls = "badge badge-irn-generated";
+                else if (status === "SUBMITTED") cls = "badge badge-success";
+                else if (status === "CANCELLED") cls = "badge badge-cancelled";
+                return <span className={cls}>{status}</span>;
+              })()}
             </div>
             <div className="table-actions">
               <IconButton
@@ -137,17 +145,17 @@ export default function InvoicePreviewPage() {
               /> */}
               <IconButton
                 icon={<Send className="h-4 w-4" />}
-                tooltip={invoice.irnRecord ? "IRN already generated" : "Generate e-Invoice"}
+                tooltip={invoice.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
                 onClick={onSubmitIrn}
                 ariaLabel="Generate e-Invoice"
-                disabled={saving || !!invoice.irnRecord || invoice.status === "CANCELLED"}
+                disabled={saving || invoice.irnRecord?.status === "ACTIVE" || invoice.status === "CANCELLED"}
               />
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip="Cancel IRN"
                 onClick={onCancel}
                 ariaLabel="Cancel IRN"
-                disabled={saving || !invoice.irnRecord || invoice.status === "CANCELLED"}
+                disabled={saving || invoice.irnRecord?.status !== "ACTIVE" || invoice.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}
