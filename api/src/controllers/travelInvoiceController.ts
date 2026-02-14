@@ -19,7 +19,7 @@ export async function listTravelInvoices(req: Request, res: Response) {
 
   const invoices = await prisma.travelInvoice.findMany({
     where: filters,
-    include: { items: true, employee: true, purchaseOrder: true },
+    include: { items: true, employee: true, purchaseOrder: true, irnRecord: true },
     orderBy: { invoiceDate: "desc" },
   });
   return res.json(invoices);
@@ -29,7 +29,7 @@ export async function getTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.travelInvoice.findUnique({
     where: { id },
-    include: { items: true, employee: true, purchaseOrder: true },
+    include: { items: true, employee: true, purchaseOrder: true, irnRecord: true },
   });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
   return res.json(invoice);

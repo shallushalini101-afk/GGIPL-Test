@@ -308,7 +308,7 @@ class TaxProClient {
                 const token = await this.getAuthToken();
                 try {
                     const url = `/Invoice/irn/${irnNumber}`;
-                    console.log(`[TaxPro] Fetching IRN details: ${irnNumber}`);
+                    console.log(`[TaxPro] Fetching IRN details by IRN: ${irnNumber}`);
 
                     const res = await this.coreClient.get<TaxProGetIrnResponse>(url, {
                         headers: {
@@ -319,7 +319,36 @@ class TaxProClient {
                     console.log(`[TaxPro] Get IRN response: Status=${res.data.Status}`);
                     return { response: res.data, rawResponse: res.data };
                 } catch (err: any) {
-                    console.error("[TaxPro] Get IRN Error:", err.response?.data || err.message);
+                    console.error("[TaxPro] Get IRN by IRN Error:", err.response?.data || err.message);
+                    throw err;
+                }
+            });
+        });
+    }
+
+    /**
+     * Get IRN by Details (recovery endpoint)
+     * GET https://einvapi.charteredinfo.com/eicore/dec/v1.03/Invoice?docNo={docNo}&docTyp={docTyp}&docDt={docDt}
+     */
+    async getIrnByDetails(docNo: string, docTyp: string, docDt: string): Promise<{ response: TaxProGetIrnResponse; rawResponse: any }> {
+        return this.callWithTokenRetry(async () => {
+            return this.retryOnNetworkError(async () => {
+                const token = await this.getAuthToken();
+                try {
+                    // NIC standard: docNo, docTyp, docDt
+                    const url = `/Invoice?docNo=${encodeURIComponent(docNo)}&docTyp=${encodeURIComponent(docTyp)}&docDt=${encodeURIComponent(docDt)}`;
+                    console.log(`[TaxPro] Fetching IRN details by doc: ${docNo}, ${docTyp}, ${docDt}`);
+
+                    const res = await this.coreClient.get<TaxProGetIrnResponse>(url, {
+                        headers: {
+                            AuthToken: token,
+                        },
+                    });
+
+                    console.log(`[TaxPro] Get IRN by Details response: Status=${res.data.Status}`);
+                    return { response: res.data, rawResponse: res.data };
+                } catch (err: any) {
+                    console.error("[TaxPro] Get IRN by Details Error:", err.response?.data || err.message);
                     throw err;
                 }
             });

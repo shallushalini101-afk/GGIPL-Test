@@ -25,7 +25,10 @@ export async function listDebitNotes(req: Request, res: Response) {
 
   const notes = await prisma.debitNote.findMany({
     where: filters,
-    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: { include: { account: true } } } } },
+    include: {
+      irnRecord: true,
+      referenceInvoice: { include: { irnRecord: true, purchaseOrder: { include: { account: true } } } }
+    },
     orderBy: { createdAt: "desc" },
   });
   return res.json(notes.map(withTotals));
@@ -35,7 +38,10 @@ export async function getDebitNote(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.debitNote.findUnique({
     where: { id },
-    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: { include: { account: true } } } } }
+    include: {
+      irnRecord: true,
+      referenceInvoice: { include: { irnRecord: true, purchaseOrder: { include: { account: true } } } }
+    }
   });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
   if (note.status === "CANCELLED") {

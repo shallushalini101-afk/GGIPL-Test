@@ -82,6 +82,20 @@ export default function TravelInvoicePreviewPage() {
     }
   }
 
+  const getCancelWindowInfo = () => {
+    if (!invoice?.irnRecord || invoice.irnRecord.status !== "ACTIVE") return { isOpen: false, message: "Active IRN not found" };
+    if (!invoice.irnRecord.ackDate) return { isOpen: true, message: "Ready for cancellation" };
+
+    const ackDate = new Date(invoice.irnRecord.ackDate);
+    const diffHours = (Date.now() - ackDate.getTime()) / (1000 * 60 * 60);
+    const remaining = Math.max(0, 24 - diffHours);
+
+    if (diffHours > 24) return { isOpen: false, message: "Cancellation window expired (24h)" };
+    return { isOpen: true, message: `Window open (${Math.floor(remaining)}h remaining)` };
+  };
+
+  const cancelInfo = getCancelWindowInfo();
+
   if (loading || !invoice) {
     return (
       <AppShell>
@@ -103,7 +117,17 @@ export default function TravelInvoicePreviewPage() {
                 let cls = "badge badge-muted";
                 if (status === "SUBMITTED" || status === "IRN_GENERATED") cls = "badge badge-irn-generated";
                 else if (status === "CANCELLED") cls = "badge badge-cancelled";
-                return <span className={cls}>{status}</span>;
+                return (
+                  <div className="flex items-center gap-2">
+                    <span className={cls}>{status}</span>
+                    {cancelInfo.isOpen && (status === "SUBMITTED" || status === "IRN_GENERATED") && (
+                      <span className="text-[10px] text-textMuted flex items-center gap-1">
+                        <XCircle className="h-3 w-3 text-danger" />
+                        {cancelInfo.message}
+                      </span>
+                    )}
+                  </div>
+                );
               })()}
             </div>
             <div className="table-actions">
@@ -134,10 +158,10 @@ export default function TravelInvoicePreviewPage() {
               />
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
+                tooltip={invoice.status === "CANCELLED" ? "Invoice is cancelled" : cancelInfo.message}
                 onClick={onCancel}
                 ariaLabel="Cancel IRN"
-                disabled={saving || invoice.irnRecord?.status !== "ACTIVE" || invoice.status === "CANCELLED"}
+                disabled={saving || !cancelInfo.isOpen || invoice.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}
@@ -154,25 +178,25 @@ export default function TravelInvoicePreviewPage() {
               />
             </div>
           </div>
-          {invoice.irn && (
+          {invoice.irnRecord && (
             <div className="mt-4 p-4 border border-border rounded-md bg-bgSubtle">
               <div className="text-sm font-semibold text-textMuted mb-2">IRN Details</div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <div className="text-xs text-textMuted uppercase">IRN</div>
-                  <div className="text-sm break-all font-mono">{invoice.irn}</div>
+                  <div className="text-sm break-all font-mono">{invoice.irnRecord.irnNumber}</div>
                 </div>
                 <div>
                   <div className="text-xs text-textMuted uppercase">Signed QR</div>
-                  <div className="text-sm break-all font-mono truncate">{invoice.signedQr || "-"}</div>
+                  <div className="text-sm break-all font-mono truncate">{invoice.irnRecord.signedQr || "-"}</div>
                 </div>
                 <div>
                   <div className="text-xs text-textMuted uppercase">Ack No</div>
-                  <div className="text-sm">{invoice.ackNo || "-"}</div>
+                  <div className="text-sm">{invoice.irnRecord.ackNumber || "-"}</div>
                 </div>
                 <div>
                   <div className="text-xs text-textMuted uppercase">Ack Date</div>
-                  <div className="text-sm">{formatDate(invoice.ackDate)}</div>
+                  <div className="text-sm">{invoice.irnRecord.ackDate ? formatDate(invoice.irnRecord.ackDate) : "-"}</div>
                 </div>
               </div>
             </div>

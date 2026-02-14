@@ -99,6 +99,20 @@ export default function InvoicePreviewPage() {
     }
   }
 
+  const getCancelWindowInfo = () => {
+    if (!invoice?.irnRecord || invoice.irnRecord.status !== "ACTIVE") return { isOpen: false, message: "Active IRN not found" };
+    if (!invoice.irnRecord.ackDate) return { isOpen: true, message: "Ready for cancellation" };
+
+    const ackDate = new Date(invoice.irnRecord.ackDate);
+    const diffHours = (Date.now() - ackDate.getTime()) / (1000 * 60 * 60);
+    const remaining = Math.max(0, 24 - diffHours);
+
+    if (diffHours > 24) return { isOpen: false, message: "Cancellation window expired (24h)" };
+    return { isOpen: true, message: `Window open (${Math.floor(remaining)}h remaining)` };
+  };
+
+  const cancelInfo = getCancelWindowInfo();
+
   if (loading || !invoice) {
     return (
       <AppShell>
@@ -121,7 +135,17 @@ export default function InvoicePreviewPage() {
                 if (status === "IRN_GENERATED") cls = "badge badge-irn-generated";
                 else if (status === "SUBMITTED") cls = "badge badge-success";
                 else if (status === "CANCELLED") cls = "badge badge-cancelled";
-                return <span className={cls}>{status}</span>;
+                return (
+                  <div className="flex items-center gap-2">
+                    <span className={cls}>{status}</span>
+                    {cancelInfo.isOpen && status === "IRN_GENERATED" && (
+                      <span className="text-[10px] text-textMuted flex items-center gap-1">
+                        <XCircle className="h-3 w-3 text-danger" />
+                        {cancelInfo.message}
+                      </span>
+                    )}
+                  </div>
+                );
               })()}
             </div>
             <div className="table-actions">
@@ -152,10 +176,10 @@ export default function InvoicePreviewPage() {
               />
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
+                tooltip={invoice.status === "CANCELLED" ? "Invoice is cancelled" : cancelInfo.message}
                 onClick={onCancel}
                 ariaLabel="Cancel IRN"
-                disabled={saving || invoice.irnRecord?.status !== "ACTIVE" || invoice.status === "CANCELLED"}
+                disabled={saving || !cancelInfo.isOpen || invoice.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}

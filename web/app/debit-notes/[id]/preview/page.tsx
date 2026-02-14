@@ -96,6 +96,20 @@ export default function DebitNotePreviewPage() {
     }
   }
 
+  const getCancelWindowInfo = () => {
+    if (!note?.irnRecord || note.irnRecord.status !== "ACTIVE") return { isOpen: false, message: "Active IRN not found" };
+    if (!note.irnRecord.ackDate) return { isOpen: true, message: "Ready for cancellation" };
+
+    const ackDate = new Date(note.irnRecord.ackDate);
+    const diffHours = (Date.now() - ackDate.getTime()) / (1000 * 60 * 60);
+    const remaining = Math.max(0, 24 - diffHours);
+
+    if (diffHours > 24) return { isOpen: false, message: "Cancellation window expired (24h)" };
+    return { isOpen: true, message: `Window open (${Math.floor(remaining)}h remaining)` };
+  };
+
+  const cancelInfo = getCancelWindowInfo();
+
   if (loading || !note) {
     return (
       <AppShell>
@@ -117,7 +131,17 @@ export default function DebitNotePreviewPage() {
                 let cls = "badge badge-muted";
                 if (status === "ISSUED" || status === "IRN_GENERATED") cls = "badge badge-irn-generated";
                 else if (status === "CANCELLED") cls = "badge badge-cancelled";
-                return <span className={cls}>{status}</span>;
+                return (
+                  <div className="flex items-center gap-2">
+                    <span className={cls}>{status}</span>
+                    {cancelInfo.isOpen && (status === "ISSUED" || status === "IRN_GENERATED") && (
+                      <span className="text-[10px] text-textMuted flex items-center gap-1">
+                        <XCircle className="h-3 w-3 text-danger" />
+                        {cancelInfo.message}
+                      </span>
+                    )}
+                  </div>
+                );
               })()}
             </div>
             <div className="table-actions">
@@ -148,10 +172,10 @@ export default function DebitNotePreviewPage() {
               />
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
+                tooltip={note.status === "CANCELLED" ? "Note is cancelled" : cancelInfo.message}
                 onClick={onCancel}
                 ariaLabel="Cancel IRN"
-                disabled={saving || note.irnRecord?.status !== "ACTIVE" || note.status === "CANCELLED"}
+                disabled={saving || !cancelInfo.isOpen || note.status === "CANCELLED"}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}

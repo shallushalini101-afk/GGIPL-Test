@@ -217,9 +217,7 @@ export class DocumentIrnService {
                     if (!document) throw { status: 404, message: "Travel Invoice not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Travel Invoice is cancelled" };
                     if (document.irnRecord?.status === "ACTIVE") return document;
-                    // Note: Travel Invoices currently use a simpler payload without a full snapshot in some places, 
-                    // but we should pass relevant data here.
-                    payload = buildTravelInvoiceIrnPayload({ travelInvoice: document });
+                    payload = buildTravelInvoiceIrnPayload({ travelInvoice: document } as any);
                     break;
 
                 case "DEBIT_NOTE":
@@ -246,6 +244,17 @@ export class DocumentIrnService {
                 response = result.response;
                 rawResponse = result.rawResponse;
             } catch (err: any) {
+                const errorCode = err.response?.data?.ErrorDetails?.[0]?.ErrorCode;
+                if (errorCode === "DUPLICATE_IRN" || err.isDuplicateError) {
+                    console.log(`[DocumentIrnService] Duplicate detected for ${docType} ${docId}. Attempting auto-sync...`);
+                    try {
+                        return await this.syncDocumentIrn(docType, docId, userId);
+                    } catch (syncErr: any) {
+                        console.error("[DocumentIrnService] Auto-sync failed:", syncErr.message);
+                        throw err; // Throw original error if sync fails
+                    }
+                }
+
                 if (err.response?.data?.ErrorDetails) {
                     const mapped = mapTaxProError(err.response.data);
                     const details = createTaxProErrorDetails(err.response.data, { docId, docType });
@@ -254,6 +263,7 @@ export class DocumentIrnService {
                 throw err;
             }
 
+            // Standard nic success is Status 1.
             if (response.Status === "0" || response.Status === 0) {
                 const mapped = mapTaxProError(response);
                 const details = createTaxProErrorDetails(response, { docId, docType });
@@ -261,33 +271,7 @@ export class DocumentIrnService {
             }
 
             // 3. Success - Update DB
-            const responseKeys = Object.keys(response);
-            console.log(`[TaxPro] Success! Doc: ${docId}, Keys: ${responseKeys.join(", ")}`);
-
-            let info: any = null;
-
-            // Handle stringified Data field (Found in recent logs)
-            if (typeof response.Data === 'string' && response.Data.trim().startsWith('{')) {
-                try {
-                    const parsedData = JSON.parse(response.Data);
-                    info = parsedData;
-                    console.log("[TaxPro] Successfully parsed stringified Data field.");
-                } catch (e) {
-                    console.error("[TaxPro] Failed to parse Data string:", e);
-                }
-            }
-
-            // Fallback to other variations if Data parsing failed or wasn't applicable
-            if (!info) {
-                info =
-                    response.InfoDtls?.[0]?.Desc ||
-                    (response as any).Data?.InfoDtls?.[0]?.Desc ||
-                    (response as any).Data?.[0]?.Desc ||
-                    (response as any).Data?.Desc ||
-                    (response as any).Desc ||
-                    (Array.isArray(response.Data) ? response.Data[0]?.Desc : null);
-            }
-
+            const info = this.extractIrnInfo(response);
             if (!info || (!info.Irn && !info.IRN)) {
                 console.error(`[TaxPro] Failed to find InfoDetails (IRN) in success response. Full body: ${JSON.stringify(response)}`);
                 throw { status: 502, message: "Vendor success but missing InfoDetails", details: response };
@@ -316,32 +300,92 @@ export class DocumentIrnService {
             await tx.iRNRecord.create({ data: irnData });
 
             // Update main document status
-            switch (docType) {
-                case "INVOICE":
-                    return await tx.invoice.update({
-                        where: { id: docId },
-                        data: { status: "IRN_GENERATED", irnStatus: "GENERATED", immutableAt: new Date(), immutableReason: "IRN Generated" },
-                        include: { irnRecord: true }
-                    });
-                case "CREDIT_NOTE":
-                    return await tx.creditNote.update({
-                        where: { id: docId },
-                        data: { status: "ISSUED", immutableAt: new Date(), immutableReason: "IRN Generated" },
-                        include: { irnRecord: true }
-                    });
-                case "TRAVEL_INVOICE":
-                    return await tx.travelInvoice.update({
-                        where: { id: docId },
-                        data: { status: "SUBMITTED", immutableAt: new Date(), immutableReason: "IRN Generated" },
-                        include: { irnRecord: true }
-                    });
-                case "DEBIT_NOTE":
-                    return await tx.debitNote.update({
-                        where: { id: docId },
-                        data: { status: "ISSUED", immutableAt: new Date(), immutableReason: "IRN Generated" },
-                        include: { irnRecord: true }
-                    });
+            return await this.updateDocumentStatus(tx, docType, docId, "IRN Generated");
+        });
+    }
+
+    async syncDocumentIrn(docType: DocumentType, docId: string, userId?: string): Promise<any> {
+        return await prisma.$transaction(async (tx) => {
+            const document = await this.fetchSimpleDocument(tx, docType, docId);
+            if (!document) throw { status: 404, message: `${docType} not found` };
+
+            // Build details for fetch
+            let docNo: string, docTyp: string, docDt: string;
+            const dStr = (dt: Date) => {
+                const d = new Date(dt);
+                const dd = String(d.getDate()).padStart(2, '0');
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const yyyy = d.getFullYear();
+                return `${dd}/${mm}/${yyyy}`;
+            };
+
+            if (docType === "INVOICE") {
+                const inv = document as any;
+                docNo = inv.invoiceNumber;
+                docTyp = "INV";
+                docDt = dStr(inv.invoiceDate);
+            } else if (docType === "CREDIT_NOTE") {
+                const cn = document as any;
+                docNo = cn.creditNoteNumber;
+                docTyp = "CRN";
+                docDt = dStr(cn.creditNoteDate);
+            } else if (docType === "DEBIT_NOTE") {
+                const dn = document as any;
+                docNo = dn.debitNoteNumber;
+                docTyp = "DBN";
+                docDt = dStr(dn.createdAt); // DebitNote uses createdAt for date in payload builder
+            } else { // TRAVEL_INVOICE
+                const tr = document as any;
+                docNo = tr.trNumber;
+                docTyp = "INV";
+                docDt = dStr(tr.invoiceDate);
             }
+
+            const { response } = await taxProClient.getIrnByDetails(docNo, docTyp, docDt);
+
+            if (response.Status !== 1 || !response.InfoDtls?.[0]?.Desc?.Irn) {
+                throw { status: 404, message: "IRN details not found on TaxPro server" };
+            }
+
+            const info = response.InfoDtls[0].Desc;
+            const irnNumber = info.Irn;
+
+            const irnData: Prisma.IRNRecordUpsertArgs['create'] = {
+                irnNumber,
+                ackNumber: String(info.AckNo),
+                ackDate: new Date(info.AckDt),
+                signedInvoice: info.SignedInvoice,
+                signedQr: info.SignedQRCode,
+                status: (info.Status === "ACT" || info.Status === "ACTIVE") ? "ACTIVE" : "CANCELLED",
+                generatedAt: new Date(),
+            };
+
+            if (docType === "INVOICE") irnData.invoiceId = docId;
+            else if (docType === "CREDIT_NOTE") irnData.creditNoteId = docId;
+            else if (docType === "TRAVEL_INVOICE") irnData.travelInvoiceId = docId;
+            else if (docType === "DEBIT_NOTE") irnData.debitNoteId = docId;
+
+            // Connect using correct relation
+            const irnWhere: any = {};
+            if (docType === "INVOICE") irnWhere.invoiceId = docId;
+            else if (docType === "CREDIT_NOTE") irnWhere.creditNoteId = docId;
+            else if (docType === "TRAVEL_INVOICE") irnWhere.travelInvoiceId = docId;
+            else if (docType === "DEBIT_NOTE") irnWhere.debitNoteId = docId;
+
+            await tx.iRNRecord.upsert({
+                where: irnWhere,
+                create: irnData,
+                update: {
+                    irnNumber,
+                    ackNumber: String(info.AckNo),
+                    ackDate: new Date(info.AckDt),
+                    signedInvoice: info.SignedInvoice,
+                    signedQr: info.SignedQRCode,
+                    status: irnData.status,
+                }
+            });
+
+            return await this.updateDocumentStatus(tx, docType, docId, "IRN Synced");
         });
     }
 
@@ -365,18 +409,25 @@ export class DocumentIrnService {
                 throw { status: 400, message: "Active IRN not found for cancellation" };
             }
 
-            // Call TaxPro
+            // CHECK: 24h Window
+            const ackDate = document.irnRecord.ackDate;
+            if (ackDate) {
+                const diffHours = (Date.now() - new Date(ackDate).getTime()) / (1000 * 60 * 60);
+                if (diffHours > 24) {
+                    throw { status: 400, message: "Cancellation window (24 hours) expired. Please issue a Credit Note instead." };
+                }
+            }
+
             const { response, rawResponse } = await taxProClient.cancelEinvoice(
                 document.irnRecord.irnNumber,
                 normalizedReasonCode,
                 remark
             );
 
-            if (response.Status === "0") {
+            if (response.Status === "0" || response.Status === 0) {
                 throw { status: 400, message: `Cancellation Failed: ${response.ErrorDetails?.[0]?.ErrorMessage}`, details: response.ErrorDetails };
             }
 
-            // Update IRN Record
             await tx.iRNRecord.update({
                 where: { id: document.irnRecord.id },
                 data: {
@@ -387,21 +438,56 @@ export class DocumentIrnService {
                 }
             });
 
-            // Update Doc Status (all documented types use 'CANCELLED' status)
-            const updateData = {
-                status: "CANCELLED" as any,
-                immutableAt: new Date(),
-                immutableReason: "IRN Cancelled",
-                cancellationReason: remark
-            };
+            const updateData: any = { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN Cancelled", cancellationReason: remark };
+            if (docType === "INVOICE") updateData.irnStatus = "CANCELLED";
 
             switch (docType) {
-                case "INVOICE": return await tx.invoice.update({ where: { id: docId }, data: { ...updateData, irnStatus: "CANCELLED" }, include: { irnRecord: true } });
+                case "INVOICE": return await tx.invoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
                 case "CREDIT_NOTE": return await tx.creditNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
                 case "TRAVEL_INVOICE": return await tx.travelInvoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
                 case "DEBIT_NOTE": return await tx.debitNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
             }
         });
+    }
+
+    private extractIrnInfo(response: any): any {
+        if (typeof response.Data === 'string' && response.Data.trim().startsWith('{')) {
+            try { return JSON.parse(response.Data); } catch (e) { return null; }
+        }
+        return response.InfoDtls?.[0]?.Desc ||
+            (response as any).Data?.InfoDtls?.[0]?.Desc ||
+            (response as any).Data?.[0]?.Desc ||
+            (response as any).Data?.Desc ||
+            (response as any).Desc ||
+            (Array.isArray(response.Data) ? response.Data[0]?.Desc : null);
+    }
+
+    private async updateDocumentStatus(tx: Prisma.TransactionClient, docType: DocumentType, docId: string, reason: string) {
+        const updateData: any = { immutableAt: new Date(), immutableReason: reason };
+        if (docType === "INVOICE") {
+            updateData.status = "IRN_GENERATED";
+            updateData.irnStatus = "GENERATED";
+        } else if (docType === "CREDIT_NOTE" || docType === "DEBIT_NOTE") {
+            updateData.status = "ISSUED";
+        } else { // TRAVEL_INVOICE
+            updateData.status = "SUBMITTED";
+        }
+
+        switch (docType) {
+            case "INVOICE": return await tx.invoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+            case "CREDIT_NOTE": return await tx.creditNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+            case "TRAVEL_INVOICE": return await tx.travelInvoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+            case "DEBIT_NOTE": return await tx.debitNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+        }
+    }
+
+    private async fetchSimpleDocument(tx: Prisma.TransactionClient, docType: DocumentType, docId: string) {
+        switch (docType) {
+            case "INVOICE": return await tx.invoice.findUnique({ where: { id: docId } });
+            case "CREDIT_NOTE": return await tx.creditNote.findUnique({ where: { id: docId } });
+            case "TRAVEL_INVOICE": return await tx.travelInvoice.findUnique({ where: { id: docId } });
+            case "DEBIT_NOTE": return await tx.debitNote.findUnique({ where: { id: docId } });
+        }
     }
 }
 
