@@ -282,8 +282,9 @@ export class DocumentIrnService {
                             if (info?.Irn || info?.IRN) {
                                 return await this.saveIrnRecord(tx, docType, docId, info, payload, response);
                             }
-                        } catch (e) {
-                            console.log(`[DocumentIrnService] Direct extraction from error payload failed, falling back to sync...`);
+                        } catch (e: any) {
+                            console.error(`[DocumentIrnService] Direct extraction error:`, e);
+                            console.log(`[DocumentIrnService] Falling back to sync recovery...`);
                         }
                     }
 
@@ -389,7 +390,7 @@ export class DocumentIrnService {
             ackDate: info.AckDt ? new Date(info.AckDt.replace(' ', 'T')) : undefined,
             signedInvoice: info.SignedInvoice || undefined,
             signedQr: info.SignedQRCode || info.SignedQrCode || undefined,
-            status: (info.Status === "ACT" || info.Status === "ACTIVE") ? "ACTIVE" : "CANCELLED",
+            status: (info.Status === "ACT" || info.Status === "ACTIVE" || !info.Status) ? "ACTIVE" : "CANCELLED",
             generatedAt: new Date(),
         };
 

@@ -325,8 +325,9 @@ class TaxProClient {
             return this.retryOnNetworkError(async () => {
                 const token = await this.getAuthToken();
                 try {
-                    // FIX: Path changed to /Invoice/irn and params to PascalCase as per TaxPro docs
-                    const url = `/Invoice/irn?DocNo=${encodeURIComponent(docNo)}&DocTyp=${encodeURIComponent(docTyp)}&DocDt=${encodeURIComponent(docDt)}`;
+                    // FIX: Path changed back to /Invoice (NIC Standard) but keeping PascalCase params.
+                    // Previous 405 was likely due to lowercase params. /Invoice/irn gave 404.
+                    const url = `/Invoice?DocNo=${encodeURIComponent(docNo)}&DocTyp=${encodeURIComponent(docTyp)}&DocDt=${encodeURIComponent(docDt)}`;
                     console.log(`[TaxPro] Fetching IRN details by doc: ${docNo}, ${docTyp}, ${docDt} (URL: ${url})`);
 
                     const res = await this.coreClient.get<TaxProGetIrnResponse>(url, {
