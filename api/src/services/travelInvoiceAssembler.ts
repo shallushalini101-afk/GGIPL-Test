@@ -55,6 +55,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     where: { id },
     include: {
       items: true,
+      irnRecord: true,
       employee: true,
       purchaseOrder: { include: { account: true } },
     },
@@ -107,12 +108,12 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       gstNumber: account?.gstNumber || "29AAACA3834B1Z4",
       phoneNumber: (account?.phoneNumber || []) as string[],
     },
-    irn: invoice.irn
+    irn: invoice.irnRecord
       ? {
-        ackNo: invoice.ackNo || "-",
-        ackDate: invoice.ackDate ? invoice.ackDate.toISOString().slice(0, 10) : "-",
-        irnNumber: invoice.irn,
-        signedQr: invoice.signedQr || invoice.irn,
+        ackNo: invoice.irnRecord.ackNumber || "-",
+        ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : "-",
+        irnNumber: invoice.irnRecord.irnNumber,
+        signedQr: invoice.irnRecord.signedQr || invoice.irnRecord.irnNumber,
       }
       : undefined,
   };

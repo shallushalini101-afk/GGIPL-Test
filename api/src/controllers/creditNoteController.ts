@@ -3,17 +3,16 @@ import { prisma } from "../config/prisma";
 import { AuditAction, CreditNoteStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateCreditNoteNumber } from "../utils/numbering";
-import { getIrnService } from "../services/irnService";
 import { env } from "../config/env";
-import { buildCreditNoteIrnPayload } from "../services/irnPayloadBuilder";
 import { generateCreditNotePdf } from "../services/pdfService";
-import { createCreditNote, issueCreditNoteWithIrn, updateCreditNoteWithGuard } from "../services/creditNoteService";
+import { createCreditNote, updateCreditNoteWithGuard } from "../services/creditNoteService";
+
+import { documentIrnService } from "../services/documentIrnService";
 
 /**
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
-const irnService = getIrnService(env.IRN_MODE);
 
 function withTotals(note: any) {
   const total = Number(note.taxableAmount || 0) + Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0);
@@ -163,84 +162,54 @@ export async function updateCreditNote(req: Request, res: Response) {
 
 export async function issueCreditNote(req: Request, res: Response) {
   const { id } = req.params;
-  const before = await prisma.creditNote.findUnique({ where: { id }, include: { items: true, irnRecord: true } });
-  if (!before) return res.status(404).json({ message: "Credit note not found" });
-  if (before.status !== "DRAFT") return res.json(before);
+  try {
+    const updated = await documentIrnService.submitDocumentForIrn("CREDIT_NOTE", id, req.user?.id);
 
-  const updated = await issueCreditNoteWithIrn(id, async ({ creditNote, invoice, snapshot, referenceIrn }) => {
-    const payload = buildCreditNoteIrnPayload(snapshot, creditNote, invoice, referenceIrn);
-    return await irnService.createDocumentIRN({
-      documentType: "CRN",
-      documentNumber: creditNote.creditNoteNumber,
-      payload,
-    });
-  });
-
-  const irnRecord = await prisma.iRNRecord.findFirst({ where: { creditNoteId: updated.id } });
-  if (irnRecord) {
     await logAudit({
-      entityType: "IRNRecord",
-      entityId: irnRecord.id,
-      action: AuditAction.CREATE,
+      entityType: "CreditNote",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
       userId: req.user!.id,
-      after: irnRecord,
+      after: updated,
+    });
+
+    return res.json(updated);
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to issue credit note",
+      details: err.details
     });
   }
-
-  await logAudit({
-    entityType: "CreditNote",
-    entityId: updated.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before,
-    after: updated,
-  });
-
-  return res.json(updated);
 }
 
 export async function cancelCreditNoteIrn(req: Request, res: Response) {
   const { id } = req.params;
-  const note = await prisma.creditNote.findUnique({
-    where: { id },
-    include: { irnRecord: true },
-  });
-  if (!note) return res.status(404).json({ message: "Credit note not found" });
-  if (note.status === "CANCELLED") return res.status(400).json({ message: "IRN already cancelled" });
-  if (!note.irnRecord) return res.status(404).json({ message: "IRN not found" });
-  if (note.status !== "ISSUED") {
-    return res.status(400).json({ message: "Credit note must be issued before IRN cancellation" });
+  const { reasonCode, remark } = req.body;
+
+  if (!reasonCode || !remark) {
+    return res.status(400).json({ message: "reasonCode and remark are required" });
   }
 
-  await irnService.cancelDocumentIRN({ documentType: "CRN", irn: note.irnRecord.irnNumber!, reason: "IRN_CANCELLED" });
+  try {
+    const updated = await documentIrnService.cancelDocumentIrn("CREDIT_NOTE", id, reasonCode, remark, req.user?.id);
 
-  const updatedIrn = await prisma.iRNRecord.update({
-    where: { id: note.irnRecord.id },
-    data: { status: "CANCELLED" },
-  });
-  const updatedNote = await prisma.creditNote.update({
-    where: { id: note.id },
-    data: { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN_CANCELLED" },
-  });
+    await logAudit({
+      entityType: "CreditNote",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      after: updated,
+    });
 
-  await logAudit({
-    entityType: "IRNRecord",
-    entityId: updatedIrn.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before: note.irnRecord,
-    after: updatedIrn,
-  });
-  await logAudit({
-    entityType: "CreditNote",
-    entityId: updatedNote.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before: note,
-    after: updatedNote,
-  });
-
-  return res.json(updatedIrn);
+    return res.json(updated);
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to cancel IRN",
+      details: err.details
+    });
+  }
 }
 
 export async function downloadCreditNotePdf(req: Request, res: Response) {

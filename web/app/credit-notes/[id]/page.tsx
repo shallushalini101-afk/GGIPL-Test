@@ -87,7 +87,7 @@ export default function CreditNoteDetailPage() {
     }
     try {
       setSaving(true);
-      const updated = await apiFetch(`/credit-notes/${id}/issue`, { method: "POST" });
+      const updated = await apiFetch(`/credit-notes/${id}/submit-irn`, { method: "POST" });
       setNote(updated);
       toast.push("Credit note issued.", "success");
     } catch (err: any) {
@@ -98,11 +98,18 @@ export default function CreditNoteDetailPage() {
   }
 
   async function onCancelIrn() {
-    if (!confirm("Cancel IRN for this credit note?")) return;
+    const reasonCode = prompt("Enter Cancellation Reason Code (1: Duplicate, 2: Data Entry Mistake, 3: Order Cancelled, 4: Others):", "3");
+    if (!reasonCode) return;
+    const remark = prompt("Enter Cancellation Remark:", "Cancelled by user");
+    if (!remark) return;
+
     try {
       setSaving(true);
-      await apiFetch(`/credit-notes/${id}/cancel`, { method: "POST" });
-      await load();
+      const updated = await apiFetch(`/credit-notes/${id}/cancel-irn`, {
+        method: "POST",
+        body: JSON.stringify({ reasonCode, remark })
+      });
+      setNote(updated);
       toast.push("IRN cancelled.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
@@ -280,24 +287,30 @@ export default function CreditNoteDetailPage() {
 
           {note.irnRecord && (
             <div className="section-card bg-bgSubtle">
-              <div className="text-sm text-textMuted">IRN Details</div>
-              <div className="grid grid-cols-2 gap-4 mt-2">
+              <div className="text-sm font-bold text-textPrimary">Electronic Invoice Details (TaxPro)</div>
+              <div className="grid grid-cols-2 gap-4 mt-4">
                 <div>
-                  <div className="text-sm text-textMuted">IRN</div>
-                  <div className="text-base break-all">{note.irnRecord.irnNumber}</div>
+                  <div className="text-xs text-textMuted uppercase font-semibold">IRN Number</div>
+                  <div className="text-sm font-mono break-all mt-1">{note.irnRecord.irnNumber}</div>
                 </div>
                 <div>
-                  <div className="text-sm text-textMuted">Signed QR</div>
-                  <div className="text-base break-all">{note.irnRecord.signedQr || "-"}</div>
+                  <div className="text-xs text-textMuted uppercase font-semibold">Status</div>
+                  <div className={`text-sm font-bold mt-1 ${note.irnRecord.status === "ACTIVE" ? "text-success" : "text-danger"}`}>
+                    {note.irnRecord.status}
+                  </div>
                 </div>
                 <div>
-                  <div className="text-sm text-textMuted">Ack No</div>
-                  <div className="text-base">{note.irnRecord.ackNumber || "-"}</div>
+                  <div className="text-xs text-textMuted uppercase font-semibold">Ack No & Date</div>
+                  <div className="text-sm mt-1">{note.irnRecord.ackNumber} ({formatDate(note.irnRecord.ackDate)})</div>
                 </div>
-                <div>
-                  <div className="text-sm text-textMuted">Ack Date</div>
-                  <div className="text-base">{formatDate(note.irnRecord.ackDate)}</div>
-                </div>
+                {note.irnRecord.signedInvoice && (
+                  <div className="col-span-2">
+                    <div className="text-xs text-textMuted uppercase font-semibold">Signed Invoice</div>
+                    <div className="text-[10px] bg-white p-2 border border-border mt-1 font-mono break-all max-h-20 overflow-y-auto">
+                      {note.irnRecord.signedInvoice}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

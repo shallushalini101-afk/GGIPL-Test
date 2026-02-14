@@ -78,14 +78,14 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
   ].find(p => fs.existsSync(p)) || "";
 
-  // HEADER: Logo Only (Centered)
+  // HEADER: Centered Logo
   const headerY = y;
   if (logoPath) {
-    doc.image(logoPath, left + pageWidth / 2 - 25, headerY, { width: 50 });
+    const logow = 140;
+    doc.image(logoPath, left + (pageWidth - logow) / 2, headerY, { width: logow });
   }
-  // Company name text removed as per requirements
   doc.fillColor("black");
-  y = headerY + 60;
+  y = headerY + 45;
 
   const companyLine = address; // Source strictly from the address precisely as in settings
   doc.fontSize(9).font("Helvetica").text(companyLine, left, y, { width: pageWidth, align: "center" });
@@ -185,29 +185,30 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
 
   doc.font("Helvetica").fontSize(8);
   const items = dto.items || [];
+  const tableTopY = y;
+
+  // Pin footer to bottom
+  const FOOTER_RESERVED = 220;
+  const targetTableEndY = doc.page.height - doc.page.margins.bottom - FOOTER_RESERVED;
 
   items.forEach((item, idx) => {
     x = left;
+    const descHeight = doc.heightOfString(item.description, { width: colWidths[1] - 4 });
+    const rowHeight = Math.max(20, descHeight + 10);
+
+    if (y + rowHeight > targetTableEndY - 20) {
+      doc.rect(left, tableTopY, pageWidth, y - tableTopY).stroke();
+      doc.addPage();
+      y = doc.page.margins.top + 100;
+    }
+
     doc.rect(left, y, pageWidth, rowHeight).stroke();
     const taxable = Number(item.amount || 0);
     const cgstAmt = taxable * (Number(item.cgstRate || 0) / 100);
     const sgstAmt = taxable * (Number(item.sgstRate || 0) / 100);
-    const total = taxable + cgstAmt + sgstAmt + Number(item.igstRate || 0) * 0;
+    const total = taxable + cgstAmt + sgstAmt;
 
-    const row = [
-      String(idx + 1),
-      item.description,
-      item.hsnSac,
-      String(item.quantity),
-      "Nos",
-      rupee(Number(item.rate)),
-      rupee(taxable),
-      String(item.cgstRate || 0),
-      rupee(cgstAmt),
-      String(item.sgstRate || 0),
-      rupee(sgstAmt),
-      rupee(total),
-    ];
+    const row = [String(idx + 1), item.description, item.hsnSac, String(item.quantity), "Nos", rupee(Number(item.rate)), rupee(taxable), String(item.cgstRate || 0), rupee(cgstAmt), String(item.sgstRate || 0), rupee(sgstAmt), rupee(total)];
 
     row.forEach((val, i) => {
       doc.text(val, x + 2, y + 6, { width: colWidths[i] - 4, align: i === 1 ? "left" : "center" });
@@ -216,7 +217,17 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     y += rowHeight;
   });
 
-  const amountBlockHeight = 18;
+  // AUTO-EXTEND TABLE Vertically
+  if (y < targetTableEndY) {
+    doc.rect(left, y, pageWidth, targetTableEndY - y).stroke();
+    let cx = left;
+    colWidths.forEach((w, i) => {
+      if (i > 0) doc.moveTo(cx, y).lineTo(cx, targetTableEndY).stroke();
+      cx += w;
+    });
+    y = targetTableEndY;
+  }
+
   const totalsHeight = 96;
   doc.rect(left, y, pageWidth, totalsHeight).stroke();
   doc.fontSize(9);
@@ -234,6 +245,7 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.font("Helvetica-Bold").text(`Invoice Total`, left + pageWidth - 180, y + 58);
   doc.text(rupee(grandTotal), left + pageWidth - 70, y + 58, { align: "right", width: 60 });
 
+  const amountBlockHeight = 18;
   const amountBlockY = y + totalsHeight - amountBlockHeight - 6;
   doc.rect(left + 6, amountBlockY, pageWidth - 12, amountBlockHeight).stroke();
   doc.fontSize(9).font("Helvetica-Bold").text("Amount in Words:", left + 12, amountBlockY + 4);
@@ -241,10 +253,20 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
 
   y += totalsHeight + 14;
 
-  doc.fontSize(8).text("Terms & Conditions:", left, y);
-  doc.text("1. All disputes subject to Bangalore Jurisdiction only.", left, y + 12);
-  doc.text("2. No claim for damage of goods will be considered unless made within 24 hours.", left, y + 24);
-  doc.text("3. Interest @24% per annum will be charged if not paid on due date.", left, y + 36);
+  const footerY = doc.page.height - doc.page.margins.bottom - 100;
+  doc.rect(left, footerY, pageWidth, 100).stroke();
+
+  doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions:", left + 5, footerY + 5);
+  doc.font("Helvetica");
+  doc.text("1. All disputes subject to Bangalore Jurisdiction only.", left + 5, footerY + 18);
+  doc.text("2. No claim for damage of goods will be considered unless made within 24 hours.", left + 5, footerY + 30);
+  doc.text("3. Interest @24% per annum will be charged if not paid on due date.", left + 5, footerY + 42);
+
+  const sigX = left + pageWidth / 2;
+  doc.text("Prepared by", sigX + 20, footerY + 60);
+  doc.text("Checked by", sigX + 100, footerY + 60);
+  doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: pageWidth / 2 - 5, align: "right" });
+  doc.text("Authorised Signatory", sigX, footerY + 80, { width: pageWidth / 2 - 5, align: "right" });
 
   return await new Promise<Buffer>((resolve, reject) => {
     doc.on("end", () => resolve(Buffer.concat(chunks)));

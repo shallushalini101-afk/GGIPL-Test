@@ -24,6 +24,7 @@ router.get("/", asyncHandler(listCreditNotes));
 router.post("/", validateBody(creditNoteSchema), asyncHandler(createCreditNoteHandler));
 router.get("/:id", asyncHandler(getCreditNote));
 router.put("/:id", validateBody(creditNoteUpdateSchema), asyncHandler(updateCreditNote));
+router.post("/:id/submit-irn", asyncHandler(issueCreditNote));
 router.post("/:id/issue", asyncHandler(issueCreditNote));
 router.post("/:id/cancel-irn", asyncHandler(cancelCreditNoteIrn));
 router.post("/:id/cancel", asyncHandler(cancelCreditNoteIrn));

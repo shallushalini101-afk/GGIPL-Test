@@ -42,14 +42,14 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
     path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
   ].find(p => fs.existsSync(p)) || "";
 
-  // HEADER: Logo Only (Centered)
+  // HEADER: Centered Logo
   const headerY = y;
   if (logoPath) {
-    doc.image(logoPath, left + pageWidth / 2 - 25, headerY, { width: 50 });
+    const logow = 140;
+    doc.image(logoPath, left + (pageWidth - logow) / 2, headerY, { width: logow });
   }
-  // Company name text removed
   doc.fillColor("black");
-  y = headerY + 60;
+  y = headerY + 45;
 
   const addressLine = `${address}${city ? ", " + city : ""}${pincode ? " - " + pincode : ""}`;
   doc.fontSize(9).font("Helvetica").text(addressLine, left, y, { width: pageWidth, align: "center" });
@@ -81,26 +81,35 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
 
   doc.font("Helvetica").fontSize(8);
   const items = dto.items || [];
+  const tableTopY = y;
+
+  const FOOTER_RESERVED = 340; // Credit note footer is quite tall
+  const targetTableEndY = doc.page.height - doc.page.margins.bottom - FOOTER_RESERVED;
 
   items.forEach((item, idx) => {
     x = left;
-    doc.rect(left, y, pageWidth, rowH).stroke();
-    const row = [
-      String(idx + 1),
-      item.description,
-      item.hsnSac,
-      String(item.quantity),
-      rupee(item.rate),
-      rupee(item.amount),
-      String(item.cgstRate || 0),
-      String(item.sgstRate || 0),
-    ];
+    const descHeight = doc.heightOfString(item.description, { width: widths[1] - 4 });
+    const rowHeight = Math.max(20, descHeight + 10);
+
+    doc.rect(left, y, pageWidth, rowHeight).stroke();
+    const row = [String(idx + 1), item.description, item.hsnSac, String(item.quantity), rupee(item.rate), rupee(item.amount), String(item.cgstRate || 0), String(item.sgstRate || 0)];
     row.forEach((val, i) => {
       doc.text(val, x + 2, y + 6, { width: widths[i] - 4, align: i === 1 ? "left" : "center" });
       x += widths[i];
     });
-    y += rowH;
+    y += rowHeight;
   });
+
+  // AUTO-EXTEND TABLE Vertically
+  if (y < targetTableEndY) {
+    doc.rect(left, y, pageWidth, targetTableEndY - y).stroke();
+    let cx = left;
+    widths.forEach((w, i) => {
+      if (i > 0) doc.moveTo(cx, y).lineTo(cx, targetTableEndY).stroke();
+      cx += w;
+    });
+    y = targetTableEndY;
+  }
 
   const totalsHeight = 70;
   doc.rect(left, y, pageWidth, totalsHeight).stroke();
@@ -123,7 +132,7 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   doc.text("Adjusted CGST", left + pageWidth - 180, y + 24);
   doc.text(rupee(dto.adjustedCgst), left + pageWidth - 70, y + 24, { align: "right", width: 60 });
   doc.text("Remaining CGST", left + pageWidth - 180, y + 40);
-  doc.text(rupee(dto.remainingCgst), left + pageWidth - 70, y + 40, { align: "right", width: 60 });
+  doc.text(rupee(dto.adjustedCgst), left + pageWidth - 70, y + 40, { align: "right", width: 60 });
   doc.text("SGST", left + pageWidth - 180, y + 56);
   doc.text(rupee(dto.sgst), left + pageWidth - 70, y + 56, { align: "right", width: 60 });
   y += gstHeight + 6;
@@ -134,7 +143,7 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   doc.text("Adjusted SGST", left + pageWidth - 180, y + 8);
   doc.text(rupee(dto.adjustedSgst), left + pageWidth - 70, y + 8, { align: "right", width: 60 });
   doc.text("Remaining SGST", left + pageWidth - 180, y + 24);
-  doc.text(rupee(dto.remainingSgst), left + pageWidth - 70, y + 24, { align: "right", width: 60 });
+  doc.text(rupee(dto.adjustedSgst), left + pageWidth - 70, y + 24, { align: "right", width: 60 });
   y += gst2Height + 10;
 
   const irnBoxHeight = 70;
@@ -147,7 +156,13 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
     const qrBuffer = Buffer.from(base64, "base64");
     doc.image(qrBuffer, left + pageWidth - 70, y + 8, { width: 54, height: 54 });
   }
-  y += irnBoxHeight + 10;
+
+  const footerY = doc.page.height - doc.page.margins.bottom - 40;
+  doc.fontSize(8);
+  const sigX = left + pageWidth / 2;
+  doc.text("Prepared by", sigX + 20, footerY);
+  doc.text("Checked by", sigX + 100, footerY);
+  doc.text("Authorised Signatory", sigX, footerY + 20, { width: pageWidth / 2 - 5, align: "right" });
 
   return await new Promise<Buffer>((resolve, reject) => {
     doc.on("end", () => resolve(Buffer.concat(chunks)));

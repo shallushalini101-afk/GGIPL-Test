@@ -4,10 +4,7 @@ import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
-import { getIrnService } from "../services/irnService";
-import { env } from "../config/env";
-import { buildTravelInvoiceIrnPayload } from "../services/irnPayloadBuilder";
-import { issueTravelInvoiceWithIrn } from "../services/travelInvoiceService";
+import { documentIrnService } from "../services/documentIrnService";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
 
 export async function listTravelInvoices(req: Request, res: Response) {
@@ -143,7 +140,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
 
 export async function updateTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
-  const existing = await prisma.travelInvoice.findUnique({ where: { id }, include: { items: true } });
+  const existing = await prisma.travelInvoice.findUnique({ where: { id }, include: { items: true, irnRecord: true } });
   if (!existing) return res.status(404).json({ message: "Travel invoice not found" });
   if (existing.status === "CANCELLED") {
     return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
@@ -158,7 +155,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     }
 
     // Strict lock: if IRN exists, block financial fields but allow status
-    if (existing.irn) {
+    if (existing.irnRecord) {
       if (data.trNumber && data.trNumber !== existing.trNumber) {
         return res.status(400).json({ message: "Cannot change Invoice Number after IRN generation." });
       }
@@ -291,71 +288,64 @@ export async function downloadTravelInvoicePdf(req: Request, res: Response) {
   return res.send(pdfBuffer);
 }
 
-const irnService = getIrnService(env.IRN_MODE);
 
 export async function issueTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
-  const existing = await prisma.travelInvoice.findUnique({ where: { id } });
-  if (!existing) return res.status(404).json({ message: "Travel invoice not found" });
-  // if (existing.status === "CANCELLED") {
-  //   return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
-  // }
-  if (existing.status !== "DRAFT") {
-    return res.status(400).json({ message: "Travel invoice already issued" });
-  }
-  const updated = await issueTravelInvoiceWithIrn(id, async ({ travelInvoice }) => {
-    const payload = buildTravelInvoiceIrnPayload({ travelInvoice });
-    return await irnService.createDocumentIRN({
-      documentType: "TRV",
-      documentNumber: travelInvoice.trNumber,
-      payload,
+  try {
+    const updated = await documentIrnService.submitDocumentForIrn("TRAVEL_INVOICE", id, req.user?.id);
+
+    await logAudit({
+      entityType: "TravelInvoice",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      after: updated,
     });
-  });
 
-  await logAudit({
-    entityType: "TravelInvoice",
-    entityId: updated.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    after: updated,
-  });
-
-  return res.json(updated);
+    return res.json(updated);
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to issue travel invoice",
+      details: err.details
+    });
+  }
 }
 
 export async function cancelTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
-  const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
-  if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
-  if (invoice.status === "CANCELLED") return res.status(400).json({ message: "IRN already cancelled" });
-  if (!["SUBMITTED", "ISSUED"].includes(invoice.status) || !invoice.irn) {
-    return res.status(400).json({ message: "Travel invoice must be issued before IRN cancellation" });
+  const { reasonCode, remark } = req.body;
+
+  if (!reasonCode || !remark) {
+    return res.status(400).json({ message: "reasonCode and remark are required" });
   }
 
-  await irnService.cancelDocumentIRN({ documentType: "TRV", irn: invoice.irn, reason: "IRN_CANCELLED" });
+  try {
+    const updated = await documentIrnService.cancelDocumentIrn("TRAVEL_INVOICE", id, reasonCode, remark, req.user?.id);
 
-  const updated = await prisma.travelInvoice.update({
-    where: { id },
-    data: { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN_CANCELLED" },
-  });
+    await logAudit({
+      entityType: "TravelInvoice",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      after: updated,
+    });
 
-  await logAudit({
-    entityType: "TravelInvoice",
-    entityId: updated.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before: invoice,
-    after: updated,
-  });
-
-  return res.json(updated);
+    return res.json(updated);
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to cancel IRN",
+      details: err.details
+    });
+  }
 }
 
 export async function deleteTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
-  const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
+  const invoice = await prisma.travelInvoice.findUnique({ where: { id }, include: { irnRecord: true } });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
-  const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irn;
+  const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irnRecord;
   if (!canDeleteDraft) {
     return res.status(405).json({ message: "Cannot delete travel invoice once IRN is issued or cancelled" });
   }

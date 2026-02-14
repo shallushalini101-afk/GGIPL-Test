@@ -111,7 +111,7 @@ export default function TravelInvoiceDetailPage() {
     if (!confirm("Issue this travel invoice? This will generate IRN.")) return;
     try {
       setSaving(true);
-      const updated = await apiFetch(`/travel-invoices/${id}/issue`, { method: "POST" });
+      const updated = await apiFetch(`/travel-invoices/${id}/submit-irn`, { method: "POST" });
       setInvoice(updated);
       toast.push("Travel invoice issued.", "success");
     } catch (err: any) {
@@ -122,11 +122,18 @@ export default function TravelInvoiceDetailPage() {
   }
 
   async function onCancel() {
-    if (!confirm("Cancel IRN for this travel invoice?")) return;
+    const reasonCode = prompt("Enter Cancellation Reason Code (1: Duplicate, 2: Data Entry Mistake, 3: Order Cancelled, 4: Others):", "3");
+    if (!reasonCode) return;
+    const remark = prompt("Enter Cancellation Remark:", "Cancelled by user");
+    if (!remark) return;
+
     try {
       setSaving(true);
-      await apiFetch(`/travel-invoices/${id}/cancel`, { method: "POST" });
-      await load();
+      const updated = await apiFetch(`/travel-invoices/${id}/cancel-irn`, {
+        method: "POST",
+        body: JSON.stringify({ reasonCode, remark })
+      });
+      setInvoice(updated);
       toast.push("IRN cancelled.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
@@ -457,43 +464,41 @@ export default function TravelInvoiceDetailPage() {
             </div>
           </div>
 
-          {invoice.irn && (
+          {invoice.irnRecord && (
             <div className="section-card bg-bgSubtle">
-              <div className="text-sm text-textMuted">IRN Details</div>
-              <div className="grid grid-cols-2 gap-4 mt-2">
+              <div className="text-sm font-bold text-textPrimary">Electronic Invoice Details (TaxPro)</div>
+              <div className="grid grid-cols-2 gap-4 mt-4">
                 <div>
-                  <div className="text-sm text-textMuted">IRN</div>
-                  <div className="text-base break-all">{invoice.irn}</div>
+                  <div className="text-xs text-textMuted uppercase font-semibold">IRN Number</div>
+                  <div className="text-sm font-mono break-all mt-1">{invoice.irnRecord.irnNumber}</div>
                 </div>
                 <div>
-                  <div className="text-sm text-textMuted">Signed QR</div>
-                  <div className="text-base break-all">{invoice.signedQr || "-"}</div>
+                  <div className="text-xs text-textMuted uppercase font-semibold">Status</div>
+                  <div className={`text-sm font-bold mt-1 ${invoice.irnRecord.status === "ACTIVE" ? "text-success" : "text-danger"}`}>
+                    {invoice.irnRecord.status}
+                  </div>
                 </div>
                 <div>
-                  <div className="text-sm text-textMuted">Ack No</div>
-                  <div className="text-base">{invoice.ackNo || "-"}</div>
+                  <div className="text-xs text-textMuted uppercase font-semibold">Ack No & Date</div>
+                  <div className="text-sm mt-1">{invoice.irnRecord.ackNumber} ({formatDate(invoice.irnRecord.ackDate)})</div>
                 </div>
-                <div>
-                  <div className="text-sm text-textMuted">Ack Date</div>
-                  <div className="text-base">{invoice.ackDate?.slice(0, 10) || "-"}</div>
-                </div>
+                {invoice.irnRecord.signedInvoice && (
+                  <div className="col-span-2">
+                    <div className="text-xs text-textMuted uppercase font-semibold">Signed Invoice</div>
+                    <div className="text-[10px] bg-white p-2 border border-border mt-1 font-mono break-all max-h-20 overflow-y-auto">
+                      {invoice.irnRecord.signedInvoice}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
 
           <div className="table-actions">
-            {/* <IconButton
-              icon={<Pencil className="h-4 w-4" />}
-              tooltip={editMode ? "Exit Edit" : "Edit"}
-              onClick={() => setEditMode((v) => !v)}
-              ariaLabel="Edit"
-            // disabled={!!invoice.irn} // Re-enabled to allow status edit
-            /> */}
             <IconButton
               icon={<Eye className="h-4 w-4" />}
               tooltip="Preview PDF"
               onClick={openPreview}
-              // disabled={invoice.status === "CANCELLED"}
               ariaLabel="Preview PDF"
               className="icon-button-eye"
             />
@@ -501,7 +506,6 @@ export default function TravelInvoiceDetailPage() {
               icon={<Download className="h-4 w-4" />}
               tooltip="Download PDF"
               onClick={openPdf}
-              // disabled={invoice.status === "CANCELLED"}
               ariaLabel="Download PDF"
             />
             {editMode && (
@@ -518,14 +522,14 @@ export default function TravelInvoiceDetailPage() {
                 ariaLabel="Save Status"
               />
             )}
-            {/* <IconButton
+            <IconButton
               icon={<Send className="h-4 w-4" />}
-              tooltip={canIssue ? "Generate IRN" : "Cannot generate IRN"}
+              tooltip={invoice.irnRecord ? "IRN already generated" : "Generate IRN"}
               onClick={onIssue}
-              disabled={saving || !canIssue || !!invoice.irn}
+              disabled={saving || !!invoice.irnRecord || invoice.status === "CANCELLED"}
               ariaLabel="Generate IRN"
-            /> */}
-            {/* {canCancel && (
+            />
+            {invoice.irnRecord?.status === "ACTIVE" && (
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip="Cancel IRN"
@@ -533,7 +537,7 @@ export default function TravelInvoiceDetailPage() {
                 disabled={saving}
                 ariaLabel="Cancel IRN"
               />
-            )} */}
+            )}
           </div>
         </div>
       </div>

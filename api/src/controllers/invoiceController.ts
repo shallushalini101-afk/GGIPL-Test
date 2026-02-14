@@ -2,19 +2,18 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction, InvoiceStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { getIrnService } from "../services/irnService";
 import { env } from "../config/env";
 import { generateInvoicePdf } from "../services/pdfService";
-import { buildIrnPayload } from "../services/irnPayloadBuilder";
 import { addTravelInvoiceItem, createInvoiceWithSnapshot, deleteTravelInvoiceItem, submitInvoiceWithIrn, updateInvoiceWithGuard, updateTravelInvoiceItem } from "../services/invoiceService";
 import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
 import { hasTravelService, isTravelItem } from "../utils/travelService";
+
+import { documentIrnService } from "../services/documentIrnService";
 
 /**
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
-const irnService = getIrnService(env.IRN_MODE);
 
 export async function listInvoices(req: Request, res: Response) {
   const { dateFrom, dateTo, status, employeeId, poId, search } = req.query as any;
@@ -240,77 +239,55 @@ export async function submitInvoice(req: Request, res: Response) {
   const snapshot = await prisma.invoiceCompanySnapshot.findUnique({ where: { invoiceId: id } });
   if (!snapshot) return res.status(409).json({ message: "Invoice snapshot missing" });
 
-  let updated;
   try {
-    updated = await submitInvoiceWithIrn(id, async (snapshot, fullInvoice) => {
-      const payload = buildIrnPayload(snapshot, fullInvoice);
-      return await irnService.createDocumentIRN({
-        documentType: "INV",
-        documentNumber: fullInvoice.invoiceNumber,
-        payload,
-      });
-    });
-  } catch (err: any) {
-    return res.status(400).json({ message: err.message || "Failed to submit IRN" });
-  }
+    const updated = await documentIrnService.submitDocumentForIrn("INVOICE", id, req.user?.id);
 
-  await logAudit({
-    entityType: "Invoice",
-    entityId: updated.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before: invoice,
-    after: updated,
-  });
-
-  const irnRecord = await prisma.iRNRecord.findUnique({ where: { invoiceId: updated.id } });
-  if (irnRecord) {
     await logAudit({
-      entityType: "IRNRecord",
-      entityId: irnRecord.id,
-      action: AuditAction.CREATE,
+      entityType: "Invoice",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
       userId: req.user!.id,
-      after: irnRecord,
+      before: invoice,
+      after: updated,
+    });
+
+    return res.json(updated);
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to submit IRN",
+      details: err.details
     });
   }
-
-  return res.json(updated);
 }
 
 export async function cancelIrn(req: Request, res: Response) {
   const { id } = req.params;
-  const invoice = await prisma.invoice.findUnique({
-    where: { id },
-    include: { irnRecord: true },
-  });
-  if (!invoice) return res.status(404).json({ message: "Invoice not found" });
-  if (invoice.status === "CANCELLED") return res.status(400).json({ message: "IRN already cancelled" });
-  if (!invoice.irnRecord) return res.status(404).json({ message: "IRN not found" });
-  if (invoice.status !== "IRN_GENERATED") {
-    return res.status(400).json({ message: "Invoice must be issued before IRN cancellation" });
+  const { reasonCode, remark } = req.body;
+
+  if (!reasonCode || !remark) {
+    return res.status(400).json({ message: "reasonCode and remark are required" });
   }
 
-  await irnService.cancelDocumentIRN({ documentType: "INV", irn: invoice.irnRecord.irnNumber!, reason: "IRN_CANCELLED" });
+  try {
+    const updated = await documentIrnService.cancelDocumentIrn("INVOICE", id, reasonCode, remark, req.user?.id);
 
-  const updatedIrn = await prisma.iRNRecord.update({
-    where: { invoiceId: invoice.id },
-    data: { status: "CANCELLED" },
-  });
-  await prisma.invoice.update({
-    where: { id: invoice.id },
-    data: { irnStatus: "CANCELLED", status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN_CANCELLED" },
-  });
+    await logAudit({
+      entityType: "Invoice",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      after: updated,
+    });
 
-  await logAudit({
-    entityType: "IRNRecord",
-    entityId: updatedIrn.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before: invoice.irnRecord,
-    after: updatedIrn,
-  });
-
-  return res.json(updatedIrn);
+    return res.json(updated);
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to cancel IRN",
+      details: err.details
+    });
+  }
 }
 
 export async function downloadInvoicePdf(req: Request, res: Response) {

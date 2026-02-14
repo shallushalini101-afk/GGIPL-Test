@@ -17,7 +17,6 @@ import {
   updateInvoiceTravelItem,
   submitInvoice,
 } from "../controllers/invoiceController";
-import { cancelInvoiceIrn, submitInvoiceIrn } from "../controllers/invoiceIrnController";
 import { asyncHandler } from "../utils/asyncHandler";
 
 const router = Router();
@@ -32,13 +31,13 @@ router.post("/:id/travel-items", validateBody(travelInvoiceItemSchema), asyncHan
 router.put("/:id/travel-items/:itemId", validateBody(travelInvoiceItemSchema), asyncHandler(updateInvoiceTravelItem));
 router.delete("/:id/travel-items/:itemId", asyncHandler(deleteInvoiceTravelItem));
 router.put("/:id", validateBody(invoiceUpdateSchema), asyncHandler(updateInvoice));
-router.post("/:id/submit", asyncHandler(submitInvoice));
-router.post("/:id/irn/cancel", asyncHandler(cancelIrn));
-router.post("/:id/cancel", asyncHandler(cancelIrn));
+// router.post("/:id/submit", asyncHandler(submitInvoice));
+// router.post("/:id/irn/cancel", asyncHandler(cancelIrn));
+// router.post("/:id/cancel", asyncHandler(cancelIrn));
 router.get("/:id/regenerate-pdf", asyncHandler(regenerateInvoicePdf));
 router.get("/:id/pdf", asyncHandler(downloadInvoicePdf));
 router.delete("/:id", asyncHandler(deleteInvoice));
-router.post("/:id/submit-irn", asyncHandler(submitInvoiceIrn));
-router.post("/:id/cancel-irn", asyncHandler(cancelInvoiceIrn));
+router.post("/:id/submit-irn", asyncHandler(submitInvoice));
+router.post("/:id/cancel-irn", asyncHandler(cancelIrn));
 
 export default router;

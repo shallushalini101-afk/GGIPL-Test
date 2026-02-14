@@ -1,4 +1,4 @@
-import { CreditNoteIrnPayloadDTO, DebitNoteIrnPayloadDTO, IrnPayloadDTO, TravelInvoiceIrnPayloadDTO } from "./irnService";
+import { CreditNoteIrnPayloadDTO, DebitNoteIrnPayloadDTO, IrnItemDTO, IrnPartyDTO, IrnPayloadDTO, IrnTaxSummaryDTO, TravelInvoiceIrnPayloadDTO } from "./documentIrnService";
 
 function requireField(value: string | undefined, label: string) {
   if (!value || value.trim().length === 0) {

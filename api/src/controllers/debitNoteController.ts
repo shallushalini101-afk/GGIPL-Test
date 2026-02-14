@@ -3,17 +3,14 @@ import { prisma } from "../config/prisma";
 import { AuditAction, DebitNoteStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateDebitNoteNumber } from "../utils/numbering";
-import { getIrnService } from "../services/irnService";
-import { env } from "../config/env";
-import { buildDebitNoteIrnPayload } from "../services/irnPayloadBuilder";
-import { createDebitNote, issueDebitNoteWithIrn, updateDebitNoteWithGuard } from "../services/debitNoteService";
+import { createDebitNote, updateDebitNoteWithGuard } from "../services/debitNoteService"; // Removed issueDebitNoteWithIrn as service is now DocumentIrnService
 import { generateDebitNotePdf } from "../services/pdfService";
+import { documentIrnService } from "../services/documentIrnService";
 
 /**
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
-const irnService = getIrnService(env.IRN_MODE);
 
 function withTotals(note: any) {
   const total = Number(note.taxableAmount || 0) + Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0);
@@ -28,7 +25,7 @@ export async function listDebitNotes(req: Request, res: Response) {
 
   const notes = await prisma.debitNote.findMany({
     where: filters,
-    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: true } } },
+    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: { include: { account: true } } } } },
     orderBy: { createdAt: "desc" },
   });
   return res.json(notes.map(withTotals));
@@ -38,7 +35,7 @@ export async function getDebitNote(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.debitNote.findUnique({
     where: { id },
-    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: true } } },
+    include: { referenceInvoice: { include: { irnRecord: true, purchaseOrder: { include: { account: true } } } } }
   });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
   if (note.status === "CANCELLED") {
@@ -92,57 +89,54 @@ export async function updateDebitNote(req: Request, res: Response) {
 
 export async function issueDebitNote(req: Request, res: Response) {
   const { id } = req.params;
-  const before = await prisma.debitNote.findUnique({ where: { id } });
-  if (!before) return res.status(404).json({ message: "Debit note not found" });
-  if (before.status !== "DRAFT") return res.json(withTotals(before));
+  try {
+    const updated = await documentIrnService.submitDocumentForIrn("DEBIT_NOTE", id, req.user?.id);
 
-  const updated = await issueDebitNoteWithIrn(id, async ({ debitNote, referenceInvoiceIrn }) => {
-    const payload = buildDebitNoteIrnPayload({ debitNote, referenceInvoiceIrn });
-    return await irnService.createDocumentIRN({
-      documentType: "DBN",
-      documentNumber: debitNote.debitNoteNumber,
-      payload,
+    await logAudit({
+      entityType: "DebitNote",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      after: updated,
     });
-  });
 
-  await logAudit({
-    entityType: "DebitNote",
-    entityId: updated.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before,
-    after: updated,
-  });
-
-  return res.json(withTotals(updated));
+    return res.json(withTotals(updated));
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to issue debit note",
+      details: err.details
+    });
+  }
 }
 
 export async function cancelDebitNote(req: Request, res: Response) {
   const { id } = req.params;
-  const note = await prisma.debitNote.findUnique({ where: { id } });
-  if (!note) return res.status(404).json({ message: "Debit note not found" });
-  if (note.status === "CANCELLED") return res.status(400).json({ message: "IRN already cancelled" });
-  if (note.status !== "ISSUED" || !note.irn) {
-    return res.status(400).json({ message: "Debit note must be issued before IRN cancellation" });
+  const { reasonCode, remark } = req.body;
+
+  if (!reasonCode || !remark) {
+    return res.status(400).json({ message: "reasonCode and remark are required" });
   }
 
-  await irnService.cancelDocumentIRN({ documentType: "DBN", irn: note.irn, reason: "IRN_CANCELLED" });
+  try {
+    const updated = await documentIrnService.cancelDocumentIrn("DEBIT_NOTE", id, reasonCode, remark, req.user?.id);
 
-  const updated = await prisma.debitNote.update({
-    where: { id },
-    data: { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN_CANCELLED" },
-  });
+    await logAudit({
+      entityType: "DebitNote",
+      entityId: updated.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      after: updated,
+    });
 
-  await logAudit({
-    entityType: "DebitNote",
-    entityId: updated.id,
-    action: AuditAction.UPDATE,
-    userId: req.user!.id,
-    before: note,
-    after: updated,
-  });
-
-  return res.json(withTotals(updated));
+    return res.json(withTotals(updated));
+  } catch (err: any) {
+    const status = err.status || 500;
+    return res.status(status).json({
+      message: err.message || "Failed to cancel IRN",
+      details: err.details
+    });
+  }
 }
 
 export async function downloadDebitNotePdf(req: Request, res: Response) {

@@ -176,15 +176,12 @@ model DebitNote {
   sgst                Decimal         @db.Decimal(12, 2)
   igst                Decimal         @db.Decimal(12, 2)
   status              DebitNoteStatus @default(DRAFT)
-  irn                 String?
-  ackNo               String?
-  ackDate             DateTime?
-  signedQr            String?
   immutableAt         DateTime?
   immutableReason     String?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
   referenceInvoice    Invoice         @relation(fields: [referenceInvoiceId], references: [id], onDelete: Cascade)
+  irnRecord           IRNRecord?
 
   @@index([referenceInvoiceId])
   @@index([status])
@@ -287,10 +284,6 @@ model TravelInvoice {
   invoicesRaised         Decimal             @default(0) @db.Decimal(12, 2)
   billsNotYetInvoiced    Decimal             @default(0) @db.Decimal(12, 2)
   poBalanceRemaining     Decimal             @default(0) @db.Decimal(12, 2)
-  irn                    String?
-  ackNo                  String?
-  ackDate                DateTime?
-  signedQr               String?
   immutableAt            DateTime?
   immutableReason        String?
   createdAt              DateTime            @default(now())
@@ -298,6 +291,7 @@ model TravelInvoice {
   items                  TravelExpenseItem[]
   employee               Employee            @relation(fields: [employeeId], references: [id])
   purchaseOrder          PurchaseOrder       @relation(fields: [poId], references: [id])
+  irnRecord              IRNRecord?
 
   @@index([invoiceDate])
 }
@@ -355,10 +349,13 @@ model IRNRecord {
   id                 String      @id @default(uuid())
   invoiceId          String?     @unique
   creditNoteId       String?     @unique
+  travelInvoiceId    String?     @unique
+  debitNoteId        String?     @unique
   irnNumber          String
   ackNumber          String?
   ackDate            DateTime?
   signedQr           String
+  signedInvoice      String?
   status             IrnStatus   @default(ACTIVE)
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
@@ -372,6 +369,8 @@ model IRNRecord {
   generatedAt        DateTime?
   creditNote         CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
   invoice            Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  travelInvoice      TravelInvoice? @relation(fields: [travelInvoiceId], references: [id], onDelete: Cascade)
+  debitNote          DebitNote?     @relation(fields: [debitNoteId], references: [id], onDelete: Cascade)
 }
 
 model InvoiceCompanySnapshot {

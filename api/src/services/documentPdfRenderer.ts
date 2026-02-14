@@ -165,25 +165,24 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     y += 15;
 
     // --- Company Info Section ---
-    const companyBoxHeight = 70;
+    const companyBoxHeight = 60;
     doc.rect(MARGIN, y, CONTENT_WIDTH, companyBoxHeight).stroke();
 
-    // Logo
+    // Centered Logo (Contains icon + text)
     if (logoSource) {
-      doc.image(logoSource, MARGIN + CONTENT_WIDTH / 2 - 25, y + 10, { width: 50 });
+      const logow = 140;
+      doc.image(logoSource, MARGIN + (CONTENT_WIDTH - logow) / 2, y + 5, { width: logow });
     }
-
-    // Company Name removed as per requirements (Logo Only)
 
     // Address (Black, Small, Center)
     doc.fillColor("black").fontSize(9).font("Helvetica");
     const addr = `${dto.company.address}, ${dto.company.city}, ${dto.company.state} - ${dto.company.pincode}.`;
     const addrH = doc.heightOfString(addr, { width: CONTENT_WIDTH - 20 });
 
-    doc.text(addr, MARGIN + 10, y + 35, { width: CONTENT_WIDTH - 20, align: "center" });
+    doc.text(addr, MARGIN + 10, y + 28, { width: CONTENT_WIDTH - 20, align: "center" });
 
     const contact = `Phone No : ${text(dto.company.phone)}  E-mail : ${text(dto.company.email)}`;
-    doc.text(contact, MARGIN, y + 35 + addrH + 2, { width: CONTENT_WIDTH, align: "center" });
+    doc.text(contact, MARGIN, y + 28 + addrH + 2, { width: CONTENT_WIDTH, align: "center" });
 
     y += companyBoxHeight;
 
@@ -192,15 +191,16 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.fontSize(9).font("Helvetica-Bold").text("e-Service Invoice details", MARGIN, y + 3, { width: CONTENT_WIDTH, align: "center" });
     y += 15;
 
-    const irnBoxHeight = 55;
+    const irnBoxHeight = 85;
     doc.rect(MARGIN, y, CONTENT_WIDTH, irnBoxHeight).stroke();
 
     if (dto.irn) {
       doc.fontSize(9).font("Helvetica-Bold");
       const irnX = MARGIN + 10;
-      doc.text("Ack No :", irnX, y + 8).font("Helvetica").text(text(dto.irn.ackNumber), irnX + 50, y + 8);
-      doc.font("Helvetica-Bold").text("Ack Date :", irnX, y + 22).font("Helvetica").text(text(dto.irn.ackDate), irnX + 50, y + 22);
-      doc.font("Helvetica-Bold").text("IRN No :", irnX, y + 36).font("Helvetica").text(text(dto.irn.irnNumber), irnX + 50, y + 36, { width: 350 });
+      const irnOffset = 20;
+      doc.text("Ack No :", irnX, y + irnOffset).font("Helvetica").text(text(dto.irn.ackNumber), irnX + 50, y + irnOffset);
+      doc.font("Helvetica-Bold").text("Ack Date :", irnX, y + irnOffset + 14).font("Helvetica").text(text(dto.irn.ackDate), irnX + 50, y + irnOffset + 14);
+      doc.font("Helvetica-Bold").text("IRN No :", irnX, y + irnOffset + 28).font("Helvetica").text(text(dto.irn.irnNumber), irnX + 50, y + irnOffset + 28, { width: 350 });
 
       // QR Code
       const qrValue = dto.irn.signedQr || dto.irn.irnNumber;
@@ -208,7 +208,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
         const qrDataUrl = await QRCode.toDataURL(qrValue);
         const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
         const qrBuffer = Buffer.from(base64, "base64");
-        doc.image(qrBuffer, MARGIN + CONTENT_WIDTH - 60, y + 2, { width: 50, height: 50 });
+        doc.image(qrBuffer, MARGIN + CONTENT_WIDTH - 75, y + 12, { width: 60, height: 60 });
       }
     }
     y += irnBoxHeight;
@@ -312,38 +312,18 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     y += buyerBoxHeight;
 
     // --- Items Table ---
-    // Cols: Sl No (25), Desc (130), HSN (40), Qty (25), Unit (30), Price (50), Taxable (60), CGST(%, Amt) (60), SGST (60), IGST (60), Total (60)
-    // Adjust widths to fit 555
-    // Sl: 20
-    // Desc: 110
-    // HSN: 45
-    // Qty: 25
-    // Unit: 30
-    // Price: 45
-    // Taxable: 55
-    // CGST: 55 (split 20, 35)
-    // SGST: 55 (split 20, 35)
-    // IGST: 55 (split 20, 35)
-    // Total: 60
-
     const cw = [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60];
     const headers = ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", "CGST", "SGST", "IGST", "Total"];
-    const subHeaders = ["", "", "", "", "", "", "", "%   Amt (Rs.)", "%   Amt (Rs.)", "%   Amt (Rs.)", ""];
 
     const tableHeaderHeight = 30;
     doc.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight).stroke();
 
-    // Draw vertical lines for columns
     let cx = MARGIN;
     cw.forEach((w, i) => {
       if (i > 0) drawVLine(cx, y, tableHeaderHeight);
-
-      // Header Text
       doc.fontSize(7).font("Helvetica-Bold");
       if (["CGST", "SGST", "IGST"].includes(headers[i])) {
-        // Split header
         doc.text(headers[i], cx, y + 2, { width: w, align: "center" });
-        // Localized divider for sub-header
         doc.moveTo(cx, y + 15).lineTo(cx + w, y + 15).stroke();
         doc.text("%   Amt (Rs.)", cx, y + 17, { width: w, align: "center" });
       } else {
@@ -353,30 +333,32 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     });
     y += tableHeaderHeight;
 
-    // Items
+    const tableTopY = y;
     const items = dto.items.length > 0 ? dto.items : [{ description: "-", hsnSac: "-", quantity: 0, unit: "-", rate: 0, taxableAmount: 0, cgstRate: 0, sgstRate: 0, igstRate: 0 }];
+
+    // Pin footer to bottom
+    const FOOTER_RESERVED = 220;
+    const targetTableEndY = PAGE_HEIGHT - MARGIN - FOOTER_RESERVED;
 
     items.forEach((item, idx) => {
       const descHeight = doc.heightOfString(item.description, { width: cw[1] - 4 });
       const rowHeight = Math.max(20, descHeight + 10);
 
-      // Check for page break
-      if (y + rowHeight > PAGE_HEIGHT - 100) {
+      if (y + rowHeight > targetTableEndY - 20) {
+        // Simple page break logic: close current page border and start new
+        doc.rect(MARGIN, tableTopY, CONTENT_WIDTH, y - tableTopY).stroke();
         doc.addPage();
-        y = MARGIN;
-        // Redraw Header? Maybe too complex for now, assume single page or simple break
+        y = MARGIN + 150; // Approximated header height for subsequent pages
+        // (Full multi-page header redraw omitted for brevity, but this handles basic split)
       }
 
       doc.rect(MARGIN, y, CONTENT_WIDTH, rowHeight).stroke();
       cx = MARGIN;
-
-      // Vertical Lines
       cw.forEach((w, i) => {
         if (i > 0) drawVLine(cx, y, rowHeight);
         cx += w;
       });
 
-      // Values
       cx = MARGIN;
       const getVal = (i: number) => {
         switch (i) {
@@ -393,120 +375,101 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
           case 10: return rupee(item.totalAmount ?? 0);
           default: return "";
         }
-      }
+      };
 
       doc.fontSize(7).font("Helvetica");
       cw.forEach((w, i) => {
-        const val = getVal(i);
-        const align = i === 1 ? "left" : "center";
-        // Special handling for tax columns to align % and Amt? Just center for now as text
-        doc.text(val, cx + 2, y + 6, { width: w - 4, align: (align as any) });
+        doc.text(getVal(i), cx + 2, y + 6, { width: w - 4, align: i === 1 ? "left" : "center" });
         cx += w;
       });
       y += rowHeight;
     });
 
+    // AUTO-EXTEND TABLE Vertically
+    if (y < targetTableEndY) {
+      doc.rect(MARGIN, y, CONTENT_WIDTH, targetTableEndY - y).stroke();
+      cx = MARGIN;
+      cw.forEach((w, i) => {
+        if (i > 0) drawVLine(cx, y, targetTableEndY - y);
+        cx += w;
+      });
+      y = targetTableEndY;
+    }
+
     // --- Footer / Totals ---
-    // Totals Row
     const totalRowHeight = 20;
     doc.rect(MARGIN, y, CONTENT_WIDTH, totalRowHeight).stroke();
-    // Reconstruct vertical lines for totals (skip desc/qty/etc, just align with values)
     cx = MARGIN;
     cw.forEach((w, i) => {
       if (i > 0) drawVLine(cx, y, totalRowHeight);
-      if (i === 1) { // Total Label under Description
-        doc.font("Helvetica-Bold").text("Total", cx + 2, y + 6, { width: w - 4, align: "right" });
-      }
-      if (i === 3) { // Total Qty
+      if (i === 1) doc.font("Helvetica-Bold").text("Total", cx + 2, y + 6, { width: w - 4, align: "right" });
+      if (i === 3) {
         const totQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
         doc.font("Helvetica-Bold").text(String(totQty), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 6) { // Taxable Total
+      if (i === 6) {
         const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
         doc.font("Helvetica-Bold").text(rupee(totTaxable), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 7) { // CGST Total
+      if (i === 7) {
         const tot = items.reduce((sum, it) => sum + Number(it.cgstAmount ?? (it.taxableAmount * (it.cgstRate / 100))), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 8) { // SGST Total
+      if (i === 8) {
         const tot = items.reduce((sum, it) => sum + Number(it.sgstAmount ?? (it.taxableAmount * (it.sgstRate / 100))), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 9) { // IGST Total
-        const tot = items.reduce((sum, it) => sum + Number(it.igstAmount ?? (it.taxableAmount * (it.igstRate / 100))), 0);
-        doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
-      }
-      if (i === 10) { // Grand Total
+      if (i === 10) {
         const tot = items.reduce((sum, it) => sum + Number(it.totalAmount || 0), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-
       cx += w;
     });
     y += totalRowHeight;
 
-    // Tax Summary Box (Right Aligned)
-    const summaryBoxWidth = cw[7] + cw[8] + cw[9] + cw[10]; // last 4 cols
+    const summaryBoxWidth = cw[7] + cw[8] + cw[9] + cw[10];
     const summaryX = MARGIN + CONTENT_WIDTH - summaryBoxWidth;
-
-    const summaryHeight = 60; // 3 rows: Taxable, CGST/SGST, SubTotal
+    const summaryHeight = 60;
     doc.rect(summaryX, y, summaryBoxWidth, summaryHeight).stroke();
-
-    // Draw row lines inside summary box only
     doc.moveTo(summaryX, y + 20).lineTo(summaryX + summaryBoxWidth, y + 20).stroke();
     doc.moveTo(summaryX, y + 40).lineTo(summaryX + summaryBoxWidth, y + 40).stroke();
 
-    // Labels
     const labelW = cw[7] + cw[8] + cw[9];
     const valW = cw[10];
-
-    doc.font("Helvetica").text("Taxable Value", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
     const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
-    doc.font("Helvetica-Bold").text(rupee(totTaxable), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
-
-    doc.font("Helvetica").text("CGST + SGST + IGST Total", summaryX + 5, y + 26, { width: labelW - 10, align: "right" });
-    const totTax = items.reduce((sum, it) => sum + (it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0), 0); // Simplified
-    doc.font("Helvetica-Bold").text(rupee(totTax), summaryX + labelW, y + 26, { width: valW - 4, align: "center" });
-
-    doc.font("Helvetica").text("Sub Total", summaryX + 5, y + 46, { width: labelW - 10, align: "right" });
+    const totTax = items.reduce((sum, it) => sum + (it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0), 0);
     const grandTot = items.reduce((sum, it) => sum + Number(it.totalAmount || 0), 0);
+
+    doc.font("Helvetica").fontSize(8).text("Taxable Value", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
+    doc.font("Helvetica-Bold").text(rupee(totTaxable), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
+    doc.font("Helvetica").text("CGST + SGST + IGST Total", summaryX + 5, y + 26, { width: labelW - 10, align: "right" });
+    doc.font("Helvetica-Bold").text(rupee(totTax), summaryX + labelW, y + 26, { width: valW - 4, align: "center" });
+    doc.font("Helvetica").text("Sub Total", summaryX + 5, y + 46, { width: labelW - 10, align: "right" });
     doc.font("Helvetica-Bold").text(rupee(grandTot), summaryX + labelW, y + 46, { width: valW - 4, align: "center" });
 
-    // Amount in Words (Left)
     const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
-    doc.rect(MARGIN, y, wordsWidth, 40).stroke(); // Height for words
+    doc.rect(MARGIN, y, wordsWidth, 40).stroke();
     doc.text("Tax Payable (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + 15, { width: wordsWidth - 10 });
+    y += summaryHeight;
 
-    y += summaryHeight; // Move past summary box
-
-    // Invoice Total Row
     doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
     doc.text("Invoice Value (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + 6, { width: wordsWidth - 10 });
-
     doc.font("Helvetica-Bold").text("Invoice Total", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
     doc.text(rupee(grandTot), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
     y += 20;
 
-    // Bottom Footer (Terms & Signatures)
-    const footerHeight = 100;
-    doc.rect(MARGIN, y, CONTENT_WIDTH, footerHeight).stroke();
-
-    // Terms (Left)
-    doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", MARGIN + 5, y + 5);
+    const footerY = PAGE_HEIGHT - MARGIN - 100;
+    doc.rect(MARGIN, footerY, CONTENT_WIDTH, 100).stroke();
+    doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", MARGIN + 5, footerY + 5);
     doc.font("Helvetica");
     const notes = dto.notes || ["1. All disputes subject to Bangalore Jurisdiction only.", "2. No Claim for damage of goods...", "3. Interest @24%..."];
-    notes.forEach((note, i) => {
-      doc.text(note, MARGIN + 5, y + 18 + (i * 12));
-    });
+    notes.forEach((note, i) => doc.text(note, MARGIN + 5, footerY + 18 + (i * 12)));
 
-    // Signatures (Right)
     const sigX = MARGIN + CONTENT_WIDTH / 2;
-    doc.font("Helvetica").text("Prepared by", sigX + 20, y + 30);
-    doc.text("Checked by", sigX + 100, y + 30);
-
-    doc.text("For GG Instruments Pvt Ltd", sigX, y + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
-    doc.font("Helvetica").text("Authorised Signatory", sigX, y + 80, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+    doc.text("Prepared by", sigX + 20, footerY + 30);
+    doc.text("Checked by", sigX + 100, footerY + 30);
+    doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+    doc.text("Authorised Signatory", sigX, footerY + 80, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
 
   };
 

@@ -67,10 +67,10 @@ export default function InvoicePreviewPage() {
     if (!confirm("Generate IRN for this invoice?")) return;
     try {
       setSaving(true);
-      const updated = await apiFetch(`/invoices/${id}/submit`, { method: "POST" });
+      const updated = await apiFetch(`/invoices/${id}/submit-irn`, { method: "POST" });
       setInvoice(updated);
       setPreviewUrl(buildPdfUrl()); // Refresh preview
-      toast.push("IRN submitted.", "success");
+      toast.push("IRN generated successfully.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to Submit IRN.", "error");
     } finally {
@@ -79,13 +79,19 @@ export default function InvoicePreviewPage() {
   }
 
   async function onCancel() {
-    if (!confirm("Cancel IRN for this invoice?")) return;
+    const reason = prompt("Enter cancellation reason:");
+    if (!reason) return;
+
+    if (!confirm("Are you sure you want to cancel this IRN? This action cannot be undone.")) return;
     try {
       setSaving(true);
-      await apiFetch(`/invoices/${id}/cancel`, { method: "POST" });
+      await apiFetch(`/invoices/${id}/cancel-irn`, {
+        method: "POST",
+        body: JSON.stringify({ reasonCode: "1", remark: reason })
+      });
       await load();
       setPreviewUrl(buildPdfUrl()); // Refresh preview
-      toast.push("IRN cancelled.", "success");
+      toast.push("IRN cancelled successfully.", "success");
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {

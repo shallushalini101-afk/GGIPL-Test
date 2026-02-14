@@ -58,6 +58,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
   const note = await prisma.debitNote.findUnique({
     where: { id: debitNoteId },
     include: {
+      irnRecord: true,
       referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true, purchaseOrder: true, employee: true } },
     },
   });
@@ -124,12 +125,12 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
       email: referenceInvoice.account.email,
       phoneNumber: referenceInvoice.account.phoneNumber as any,
     },
-    irn: note.irn
+    irn: note.irnRecord
       ? {
-        irnNumber: note.irn,
-        signedQr: note.signedQr || note.irn,
-        ackNumber: note.ackNo || undefined,
-        ackDate: note.ackDate ? note.ackDate.toISOString().slice(0, 10) : undefined,
+        irnNumber: note.irnRecord.irnNumber,
+        signedQr: note.irnRecord.signedQr,
+        ackNumber: note.irnRecord.ackNumber || undefined,
+        ackDate: note.irnRecord.ackDate ? note.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
       }
       : undefined,
   };

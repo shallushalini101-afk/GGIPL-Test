@@ -4,14 +4,14 @@ import { requireRole } from "../middleware/rbac";
 import { validateBody } from "../middleware/validate";
 import { debitNoteSchema, debitNoteUpdateSchema } from "../validators/debitNotes";
 import {
-  createDebitNoteHandler,
-  cancelDebitNote,
-  downloadDebitNotePdf,
-  deleteDebitNote,
-  getDebitNote,
-  issueDebitNote,
-  listDebitNotes,
-  updateDebitNote,
+    createDebitNoteHandler,
+    cancelDebitNote,
+    downloadDebitNotePdf,
+    deleteDebitNote,
+    getDebitNote,
+    issueDebitNote,
+    listDebitNotes,
+    updateDebitNote,
 } from "../controllers/debitNoteController";
 import { asyncHandler } from "../utils/asyncHandler";
 
@@ -24,7 +24,9 @@ router.get("/", asyncHandler(listDebitNotes));
 router.post("/", validateBody(debitNoteSchema), asyncHandler(createDebitNoteHandler));
 router.get("/:id", asyncHandler(getDebitNote));
 router.put("/:id", validateBody(debitNoteUpdateSchema), asyncHandler(updateDebitNote));
+router.post("/:id/submit-irn", asyncHandler(issueDebitNote));
 router.post("/:id/issue", asyncHandler(issueDebitNote));
+router.post("/:id/cancel-irn", asyncHandler(cancelDebitNote));
 router.post("/:id/cancel", asyncHandler(cancelDebitNote));
 router.get("/:id/pdf", asyncHandler(downloadDebitNotePdf));
 router.delete("/:id", asyncHandler(deleteDebitNote));
