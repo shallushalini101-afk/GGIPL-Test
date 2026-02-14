@@ -320,22 +320,26 @@ export class DocumentIrnService {
                 case "INVOICE":
                     return await tx.invoice.update({
                         where: { id: docId },
-                        data: { status: "IRN_GENERATED", irnStatus: "GENERATED", immutableAt: new Date(), immutableReason: "IRN Generated" }
+                        data: { status: "IRN_GENERATED", irnStatus: "GENERATED", immutableAt: new Date(), immutableReason: "IRN Generated" },
+                        include: { irnRecord: true }
                     });
                 case "CREDIT_NOTE":
                     return await tx.creditNote.update({
                         where: { id: docId },
-                        data: { status: "ISSUED", immutableAt: new Date(), immutableReason: "IRN Generated" }
+                        data: { status: "ISSUED", immutableAt: new Date(), immutableReason: "IRN Generated" },
+                        include: { irnRecord: true }
                     });
                 case "TRAVEL_INVOICE":
                     return await tx.travelInvoice.update({
                         where: { id: docId },
-                        data: { status: "SUBMITTED", immutableAt: new Date(), immutableReason: "IRN Generated" }
+                        data: { status: "SUBMITTED", immutableAt: new Date(), immutableReason: "IRN Generated" },
+                        include: { irnRecord: true }
                     });
                 case "DEBIT_NOTE":
                     return await tx.debitNote.update({
                         where: { id: docId },
-                        data: { status: "ISSUED", immutableAt: new Date(), immutableReason: "IRN Generated" }
+                        data: { status: "ISSUED", immutableAt: new Date(), immutableReason: "IRN Generated" },
+                        include: { irnRecord: true }
                     });
             }
         });
@@ -392,10 +396,10 @@ export class DocumentIrnService {
             };
 
             switch (docType) {
-                case "INVOICE": return await tx.invoice.update({ where: { id: docId }, data: { ...updateData, irnStatus: "CANCELLED" } });
-                case "CREDIT_NOTE": return await tx.creditNote.update({ where: { id: docId }, data: updateData });
-                case "TRAVEL_INVOICE": return await tx.travelInvoice.update({ where: { id: docId }, data: updateData });
-                case "DEBIT_NOTE": return await tx.debitNote.update({ where: { id: docId }, data: updateData });
+                case "INVOICE": return await tx.invoice.update({ where: { id: docId }, data: { ...updateData, irnStatus: "CANCELLED" }, include: { irnRecord: true } });
+                case "CREDIT_NOTE": return await tx.creditNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+                case "TRAVEL_INVOICE": return await tx.travelInvoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+                case "DEBIT_NOTE": return await tx.debitNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
             }
         });
     }
