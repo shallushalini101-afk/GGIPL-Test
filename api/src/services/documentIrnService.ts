@@ -217,7 +217,27 @@ export class DocumentIrnService {
                     if (!document) throw { status: 404, message: "Travel Invoice not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Travel Invoice is cancelled" };
                     if (document.irnRecord?.status === "ACTIVE") return document;
-                    payload = buildTravelInvoiceIrnPayload({ travelInvoice: document } as any);
+
+                    // Fetch current settings for snapshot
+                    const companySettings = await tx.companySettings.findFirst();
+                    if (!companySettings) throw { status: 400, message: "Company settings missing" };
+                    const invSettings = await tx.invoiceSettings.findFirst();
+                    if (!invSettings) throw { status: 400, message: "Invoice settings missing" };
+
+                    // Map settings to a format expected by builder
+                    const travelSnapshot = {
+                        gstin: companySettings.gstin,
+                        legalName: companySettings.legalName,
+                        companyName: companySettings.companyName,
+                        address: companySettings.address,
+                        pincode: companySettings.pincode,
+                        invoiceCity: invSettings.invoiceCity,
+                        invoiceStateCode: invSettings.invoiceStateCode,
+                        invoicePhone: invSettings.invoicePhone,
+                        invoiceEmail: invSettings.invoiceEmail,
+                    };
+
+                    payload = buildTravelInvoiceIrnPayload(travelSnapshot, document);
                     break;
 
                 case "DEBIT_NOTE":

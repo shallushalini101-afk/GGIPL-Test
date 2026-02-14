@@ -10,6 +10,7 @@ import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
+import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
 
 const statusBadge = (status: string) => {
   if (status === "PAID") return "badge badge-success";
@@ -27,6 +28,8 @@ export default function TravelInvoiceDetailPage() {
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [pos, setPos] = useState<any[]>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -43,9 +46,16 @@ export default function TravelInvoiceDetailPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any>(`/travel-invoices/${id}`);
-    const settings = await apiFetch<any>("/invoice-settings").catch(() => null);
+    const [data, settings, empData, poData] = await Promise.all([
+      apiFetch<any>(`/travel-invoices/${id}`),
+      apiFetch<any>("/invoice-settings").catch(() => ({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 })),
+      apiFetch<any[]>("/employees"),
+      apiFetch<any[]>("/purchase-orders")
+    ]);
+
     if (settings) setInvoiceSettings(settings);
+    setEmployees(empData || []);
+    setPos(poData || []);
     setInvoice(data);
     setForm({
       trNumber: data.trNumber || "",
@@ -95,7 +105,6 @@ export default function TravelInvoiceDetailPage() {
   function openPreview() {
     router.push(`/tr-invoices/${id}/preview`);
   }
-
 
   function recalcTotals(nextItems: any[]) {
     const subtotal = round2(nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0));
@@ -168,7 +177,7 @@ export default function TravelInvoiceDetailPage() {
         invoicesRaised: Number(form.invoicesRaised || 0),
         billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
         poBalanceRemaining: Number(form.poBalanceRemaining || 0),
-        items: invoice.irn ? undefined : (form.items || []).map((it: any) => ({ ...it, gstRate })), // Don't send items if IRN exists
+        items: invoice.irnRecord ? undefined : (form.items || []).map((it: any) => ({ ...it, gstRate })),
       };
       await apiFetch(`/travel-invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       await load();
@@ -207,10 +216,34 @@ export default function TravelInvoiceDetailPage() {
     );
   }
 
-  const canIssue = true;
-  const canCancel = Boolean(invoice.irn) && invoice.status !== "CANCELLED";
   const canEditStatus = true;
   const statusChanged = form?.status && form.status !== invoice.status;
+
+  const poOptions: AutocompleteOption[] = pos.map((p) => {
+    const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
+    const employeesLabel = (p.employees || [])
+      .map((pe: any) => pe.employee?.name)
+      .filter(Boolean)
+      .join(", ");
+    const amendLabel = p.amendmentNumber && Number(p.amendmentNumber) > 0 ? `Amendment ${p.amendmentNumber}` : "Original";
+    const parts = [p.poNumber, amendLabel];
+    if (project) parts.push(project);
+    if (employeesLabel) parts.push(employeesLabel);
+
+    return {
+      id: p.id,
+      label: parts.join(" - "),
+      subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
+    };
+  });
+
+  const employeeOptions: AutocompleteOption[] = employees
+    .filter((e) => e.isActive || e.id === form.employeeId)
+    .map((e) => ({
+      id: e.id,
+      label: e.name,
+      subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
+    }));
 
   return (
     <AppShell>
@@ -228,7 +261,45 @@ export default function TravelInvoiceDetailPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-sm text-textMuted">Invoice Date</div>
+              <div className="text-sm text-textMuted font-medium">Purchase Order</div>
+              {editMode ? (
+                <div className="mt-2 text-base">
+                  <Autocomplete
+                    options={poOptions}
+                    value={form.poId || ""}
+                    onChange={(val) => {
+                      setForm({ ...form, poId: val });
+                      setDirty(true);
+                    }}
+                    disabled={!!invoice.irnRecord}
+                    placeholder="Search PO..."
+                  />
+                </div>
+              ) : (
+                <div className="text-base font-medium mt-1">{invoice.purchaseOrder?.poNumber || "-"}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-sm text-textMuted font-medium">Employee</div>
+              {editMode ? (
+                <div className="mt-2 text-base">
+                  <Autocomplete
+                    options={employeeOptions}
+                    value={form.employeeId || ""}
+                    onChange={(val) => {
+                      setForm({ ...form, employeeId: val });
+                      setDirty(true);
+                    }}
+                    disabled={!!invoice.irnRecord}
+                    placeholder="Search employee..."
+                  />
+                </div>
+              ) : (
+                <div className="text-base font-medium mt-1">{invoice.employee?.name || "-"}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-sm text-textMuted font-medium">Invoice Date</div>
               {editMode ? (
                 <input
                   className="input mt-2"
@@ -239,18 +310,14 @@ export default function TravelInvoiceDetailPage() {
                     setForm({ ...form, invoiceDate: e.target.value });
                     setDirty(true);
                   }}
-                  disabled={!!invoice.irn}
+                  disabled={!!invoice.irnRecord}
                 />
               ) : (
-                <div className="text-base">{formatDate(invoice.invoiceDate)}</div>
+                <div className="text-base font-medium mt-1">{formatDate(invoice.invoiceDate)}</div>
               )}
             </div>
             <div>
-              <div className="text-sm text-textMuted">Employee</div>
-              <div className="text-base">{invoice.employee?.name || "-"}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Status</div>
+              <div className="text-sm text-textMuted font-medium">Status</div>
               {canEditStatus && editMode ? (
                 <select
                   className="input mt-2"
@@ -265,280 +332,280 @@ export default function TravelInvoiceDetailPage() {
                   <option value="PAID">PAID</option>
                 </select>
               ) : (
-                <div className="text-base">{invoice.status || "DRAFT"}</div>
+                <div className="text-base font-medium mt-1">{invoice.status || "DRAFT"}</div>
               )}
             </div>
             <div>
               <div className="text-sm text-textMuted">Subtotal</div>
-              <div className="text-base">{formatCurrency(form.subtotal || 0)}</div>
+              <div className="text-base font-medium">{formatCurrency(form.subtotal || 0)}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Total</div>
-              <div className="text-base">{formatCurrency(form.total || 0)}</div>
+              <div className="text-base font-bold text-red-600">{formatCurrency(form.total || 0)}</div>
             </div>
           </div>
+        </div>
 
-          {editMode && null}
-
-          <div className="mt-6">
-            <div className="section-header">
-              <h3 className="section-title text-sm">Expense Items</h3>
-              <button
-                className="btn-black h-8 px-3"
-                type="button"
-                disabled={!!invoice.irn}
-                onClick={() => {
-                  const nextItems = [
-                    ...(form.items || []),
-                    {
-                      category: "Flight",
-                      description: "",
-                      fromDate: "",
-                      toDate: "",
-                      receiptNumber: "",
-                      quantity: 1,
-                      rate: 0,
-                      gstRate: 0,
-                      amount: 0,
-                    },
-                  ];
-                  const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                  setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
-                  setDirty(true);
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Item
-              </button>
-            </div>
-            <div className="table-responsive mt-3">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th className="w-40">Period</th>
-                    <th className="w-24">Receipt</th>
-                    <th>Expense Details</th>
-                    <th className="w-20 text-right">Qty</th>
-                    <th className="w-28 text-right">Rate</th>
-                    <th className="text-right">Amount</th>
-                    <th className="w-10" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(form.items || []).map((item: any, idx: number) => (
-                    <tr key={idx}>
-                      <td>
-                        <div className="space-y-1">
-                          <input
-                            className="input h-8 text-xs p-1 px-2"
-                            type="date"
-                            value={item.fromDate || ""}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, fromDate: e.target.value };
-                              setForm({ ...form, items: nextItems });
-                              setDirty(true);
-                            }}
-                            disabled={!!invoice.irn}
-                          />
-                          <input
-                            className="input h-8 text-xs p-1 px-2"
-                            type="date"
-                            value={item.toDate || ""}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, toDate: e.target.value };
-                              setForm({ ...form, items: nextItems });
-                              setDirty(true);
-                            }}
-                            disabled={!!invoice.irn}
-                          />
-                        </div>
-                      </td>
-                      <td>
+        <div className="section-card">
+          <div className="section-header">
+            <h3 className="section-title text-sm">Expense Items</h3>
+            <button
+              className="btn-black h-8 px-3 flex items-center gap-1"
+              type="button"
+              disabled={!!invoice.irnRecord}
+              onClick={() => {
+                const nextItems = [
+                  ...(form.items || []),
+                  {
+                    category: "Flight",
+                    description: "",
+                    fromDate: "",
+                    toDate: "",
+                    receiptNumber: "",
+                    quantity: 1,
+                    rate: 0,
+                    gstRate: 0,
+                    amount: 0,
+                  },
+                ];
+                const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                setDirty(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Item</span>
+            </button>
+          </div>
+          <div className="table-wrap mt-3">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th className="w-40">Period</th>
+                  <th className="w-24">Receipt</th>
+                  <th>Expense Details</th>
+                  <th className="w-20 text-right">Qty</th>
+                  <th className="w-28 text-right">Rate</th>
+                  <th className="text-right">Amount (Inc. GST)</th>
+                  <th className="w-10" />
+                </tr>
+              </thead>
+              <tbody>
+                {(form.items || []).map((item: any, idx: number) => (
+                  <tr key={idx}>
+                    <td>
+                      <div className="space-y-1">
                         <input
-                          className="input h-8 text-sm"
-                          placeholder="RCPT#"
-                          value={item.receiptNumber || ""}
+                          className="input h-8 text-xs p-1 px-2"
+                          type="date"
+                          value={item.fromDate || ""}
                           onChange={(e) => {
                             const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, receiptNumber: e.target.value };
+                            nextItems[idx] = { ...item, fromDate: e.target.value };
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irn}
+                          disabled={!!invoice.irnRecord}
                         />
-                      </td>
-                      <td>
-                        <div className="space-y-1">
-                          <select
-                            className="input h-8 text-sm font-medium"
-                            value={item.category || "Flight"}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, category: e.target.value };
-                              setForm({ ...form, items: nextItems });
-                              setDirty(true);
-                            }}
-                            disabled={!!invoice.irn}
-                          >
-                            <option value="Flight">Flight</option>
-                            <option value="Hotel">Hotel</option>
-                            <option value="Cab">Cab</option>
-                            <option value="Train">Train</option>
-                          </select>
-                          <input
-                            className="input h-8 text-sm"
-                            placeholder="Description"
-                            value={item.description || ""}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, description: e.target.value };
-                              setForm({ ...form, items: nextItems });
-                              setDirty(true);
-                            }}
-                            disabled={!!invoice.irn}
-                          />
-                        </div>
-                      </td>
-                      <td>
                         <input
-                          className="input h-8 text-right text-sm"
-                          type="number"
-                          value={item.quantity || 1}
+                          className="input h-8 text-xs p-1 px-2"
+                          type="date"
+                          value={item.toDate || ""}
                           onChange={(e) => {
-                            const quantity = Number(e.target.value || 0);
-                            const amount = quantity * Number(item.rate || 0);
                             const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, quantity, amount };
-                            const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                            setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                            nextItems[idx] = { ...item, toDate: e.target.value };
+                            setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irn}
+                          disabled={!!invoice.irnRecord}
                         />
-                      </td>
-                      <td>
+                      </div>
+                    </td>
+                    <td>
+                      <input
+                        className="input h-8 text-sm"
+                        placeholder="RCPT#"
+                        value={item.receiptNumber || ""}
+                        onChange={(e) => {
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, receiptNumber: e.target.value };
+                          setForm({ ...form, items: nextItems });
+                          setDirty(true);
+                        }}
+                        disabled={!!invoice.irnRecord}
+                      />
+                    </td>
+                    <td>
+                      <div className="space-y-1">
+                        <select
+                          className="input h-8 text-sm font-medium"
+                          value={item.category || "Flight"}
+                          onChange={(e) => {
+                            const nextItems = [...form.items];
+                            nextItems[idx] = { ...item, category: e.target.value };
+                            setForm({ ...form, items: nextItems });
+                            setDirty(true);
+                          }}
+                          disabled={!!invoice.irnRecord}
+                        >
+                          <option value="Flight">Flight</option>
+                          <option value="Hotel">Hotel</option>
+                          <option value="Cab">Cab</option>
+                          <option value="Train">Train</option>
+                        </select>
                         <input
-                          className="input h-8 text-right text-sm font-medium"
-                          type="number"
-                          value={item.rate || 0}
+                          className="input h-8 text-sm"
+                          placeholder="Description"
+                          value={item.description || ""}
                           onChange={(e) => {
-                            const rate = Number(e.target.value || 0);
-                            const amount = Number(item.quantity || 0) * rate;
                             const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, rate, amount };
-                            const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                            setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                            nextItems[idx] = { ...item, description: e.target.value };
+                            setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irn}
+                          disabled={!!invoice.irnRecord}
                         />
-                      </td>
-                      <td className="text-right font-bold text-textPrimary">{formatCurrency(item.amount || 0)}</td>
-                      <td className="text-center">
-                        <IconButton
-                          icon={<Trash2 className="h-4 w-4" />}
-                          tooltip="Remove"
-                          onClick={() => {
-                            const nextItems = form.items.filter((_: any, i: number) => i !== idx);
-                            const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                            setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
-                            setDirty(true);
-                          }}
-                          ariaLabel="Remove"
-                          disabled={!!invoice.irn}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-gray-50/50">
-                    <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
-                    <td className="text-right font-bold text-red-600 border-t border-border">{formatCurrency(form.total || 0)}</td>
-                    <td className="border-t border-border" />
+                      </div>
+                    </td>
+                    <td>
+                      <input
+                        className="input h-8 text-right text-sm"
+                        type="number"
+                        value={item.quantity || 1}
+                        onChange={(e) => {
+                          const quantity = Number(e.target.value || 0);
+                          const amount = quantity * Number(item.rate || 0);
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, quantity, amount };
+                          const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                          setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                          setDirty(true);
+                        }}
+                        disabled={!!invoice.irnRecord}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="input h-8 text-right text-sm font-medium"
+                        type="number"
+                        value={item.rate || 0}
+                        onChange={(e) => {
+                          const rate = Number(e.target.value || 0);
+                          const amount = Number(item.quantity || 0) * rate;
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, rate, amount };
+                          const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                          setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                          setDirty(true);
+                        }}
+                        disabled={!!invoice.irnRecord}
+                      />
+                    </td>
+                    <td className="text-right font-bold text-textPrimary">
+                      {formatCurrency(Number(item.amount || 0) * (1 + (item.gstRate || getDefaultGstRate()) / 100))}
+                    </td>
+                    <td className="text-center">
+                      <IconButton
+                        icon={<Trash2 className="h-4 w-4" />}
+                        tooltip="Remove"
+                        onClick={() => {
+                          const nextItems = form.items.filter((_: any, i: number) => i !== idx);
+                          const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
+                          setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                          setDirty(true);
+                        }}
+                        ariaLabel="Remove"
+                        disabled={!!invoice.irnRecord}
+                      />
+                    </td>
                   </tr>
-                </tfoot>
-              </table>
-            </div>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50/50">
+                  <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                  <td className="text-right font-bold text-red-600 border-t border-border">{formatCurrency(form.total || 0)}</td>
+                  <td className="border-t border-border" />
+                </tr>
+              </tfoot>
+            </table>
           </div>
+        </div>
 
-          {invoice.irnRecord && (
-            <div className="section-card bg-bgSubtle">
-              <div className="text-sm font-bold text-textPrimary">Electronic Invoice Details (TaxPro)</div>
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <div>
-                  <div className="text-xs text-textMuted uppercase font-semibold">IRN Number</div>
-                  <div className="text-sm font-mono break-all mt-1">{invoice.irnRecord.irnNumber}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-textMuted uppercase font-semibold">Status</div>
-                  <div className={`text-sm font-bold mt-1 ${invoice.irnRecord.status === "ACTIVE" ? "text-success" : "text-danger"}`}>
-                    {invoice.irnRecord.status}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-textMuted uppercase font-semibold">Ack No & Date</div>
-                  <div className="text-sm mt-1">{invoice.irnRecord.ackNumber} ({formatDate(invoice.irnRecord.ackDate)})</div>
-                </div>
-                {invoice.irnRecord.signedInvoice && (
-                  <div className="col-span-2">
-                    <div className="text-xs text-textMuted uppercase font-semibold">Signed Invoice</div>
-                    <div className="text-[10px] bg-white p-2 border border-border mt-1 font-mono break-all max-h-20 overflow-y-auto">
-                      {invoice.irnRecord.signedInvoice}
-                    </div>
-                  </div>
-                )}
+        {invoice.irnRecord && (
+          <div className="section-card bg-bgSubtle">
+            <div className="text-sm font-bold text-textPrimary">Electronic Invoice Details (TaxPro)</div>
+            <div className="grid grid-cols-2 gap-4 mt-4">
+              <div>
+                <div className="text-xs text-textMuted uppercase font-semibold">IRN Number</div>
+                <div className="text-sm font-mono break-all mt-1">{invoice.irnRecord.irnNumber}</div>
               </div>
+              <div>
+                <div className="text-xs text-textMuted uppercase font-semibold">Status</div>
+                <div className={`text-sm font-bold mt-1 ${invoice.irnRecord.status === "ACTIVE" ? "text-success" : "text-danger"}`}>
+                  {invoice.irnRecord.status}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-textMuted uppercase font-semibold">Ack No & Date</div>
+                <div className="text-sm mt-1">{invoice.irnRecord.ackNumber} ({formatDate(invoice.irnRecord.ackDate)})</div>
+              </div>
+              {invoice.irnRecord.signedInvoice && (
+                <div className="col-span-2">
+                  <div className="text-xs text-textMuted uppercase font-semibold">Signed Invoice</div>
+                  <div className="text-[10px] bg-white p-2 border border-border mt-1 font-mono break-all max-h-20 overflow-y-auto">
+                    {invoice.irnRecord.signedInvoice}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-
-          <div className="table-actions">
-            <IconButton
-              icon={<Eye className="h-4 w-4" />}
-              tooltip="Preview PDF"
-              onClick={openPreview}
-              ariaLabel="Preview PDF"
-              className="icon-button-eye"
-            />
-            <IconButton
-              icon={<Download className="h-4 w-4" />}
-              tooltip="Download PDF"
-              onClick={openPdf}
-              ariaLabel="Download PDF"
-            />
-            {editMode && (
-              <button className="btn-success" type="button" onClick={onSaveDraft} disabled={saving || !dirty}>
-                <Save className="h-4 w-4" />
-              </button>
-            )}
-            {statusChanged && !editMode && (
-              <IconButton
-                icon={<Save className="h-4 w-4" />}
-                tooltip="Save Status"
-                onClick={onSaveStatus}
-                disabled={saving}
-                ariaLabel="Save Status"
-              />
-            )}
-            <IconButton
-              icon={<Send className="h-4 w-4" />}
-              tooltip={invoice.irnRecord ? "IRN already generated" : "Generate IRN"}
-              onClick={onIssue}
-              disabled={saving || !!invoice.irnRecord || invoice.status === "CANCELLED"}
-              ariaLabel="Generate IRN"
-            />
-            {invoice.irnRecord?.status === "ACTIVE" && (
-              <IconButton
-                icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
-                onClick={onCancel}
-                disabled={saving}
-                ariaLabel="Cancel IRN"
-              />
-            )}
           </div>
+        )}
+
+        <div className="table-actions">
+          <IconButton
+            icon={<Eye className="h-4 w-4" />}
+            tooltip="Preview PDF"
+            onClick={openPreview}
+            ariaLabel="Preview PDF"
+            className="icon-button-eye"
+          />
+          <IconButton
+            icon={<Download className="h-4 w-4" />}
+            tooltip="Download PDF"
+            onClick={openPdf}
+            ariaLabel="Download PDF"
+          />
+          {editMode && (
+            <button className="btn-success" type="button" onClick={onSaveDraft} disabled={saving || !dirty}>
+              <Save className="h-4 w-4" />
+            </button>
+          )}
+          {statusChanged && !editMode && (
+            <IconButton
+              icon={<Save className="h-4 w-4" />}
+              tooltip="Save Status"
+              onClick={onSaveStatus}
+              disabled={saving}
+              ariaLabel="Save Status"
+            />
+          )}
+          <IconButton
+            icon={<Send className="h-4 w-4" />}
+            tooltip={invoice.irnRecord ? "IRN already generated" : "Generate IRN"}
+            onClick={onIssue}
+            disabled={saving || !!invoice.irnRecord || invoice.status === "CANCELLED"}
+            ariaLabel="Generate IRN"
+          />
+          {invoice.irnRecord?.status === "ACTIVE" && (
+            <IconButton
+              icon={<XCircle className="h-4 w-4" />}
+              tooltip="Cancel IRN"
+              onClick={onCancel}
+              disabled={saving}
+              ariaLabel="Cancel IRN"
+            />
+          )}
         </div>
       </div>
     </AppShell>

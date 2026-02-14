@@ -142,15 +142,99 @@ export function buildDebitNoteIrnPayload(params: {
   } as any;
 }
 
-export function buildTravelInvoiceIrnPayload(params: {
-  travelInvoice: any;
-}): TravelInvoiceIrnPayloadDTO {
-  return {
-    travelInvoice: {
-      number: params.travelInvoice.trNumber,
-      date: formatDate(params.travelInvoice.invoiceDate),
-      taxableAmount: Number(params.travelInvoice.subtotal || 0),
-      total: Number(params.travelInvoice.total || 0),
+export function buildTravelInvoiceIrnPayload(
+  snapshot: any,
+  travelInvoice: any
+): IrnPayloadDTO {
+  requireField(snapshot.gstin, "Seller GSTIN");
+  requireField(snapshot.invoiceStateCode, "Seller State Code");
+  requireField(snapshot.invoiceCity, "Seller City");
+  requireField(travelInvoice.purchaseOrder?.account?.gstNumber, "Buyer GSTIN");
+  requireField(travelInvoice.purchaseOrder?.account?.stateCode, "Buyer State Code");
+
+  const itemList = travelInvoice.items.map((item: any, index: number) => {
+    // Determine SAC based on category (9964: Passenger Transport, 9963: Accommodation)
+    let sac = "9964";
+    const category = (item.category || "").toLowerCase();
+    if (category.includes("hotel") || category.includes("room") || category.includes("stay")) {
+      sac = "9963";
     }
-  } as any;
+
+    const qty = Number(item.quantity) || 1;
+    const rate = Number(item.rate) || 0;
+    const gstRate = Number(item.gstRate) || 0;
+
+    // For travel invoices, the item 'amount' is usually inclusive or pre-calculated.
+    // We assume AssAmt is pre-tax value.
+    const assAmt = Number(item.amount);
+    const taxAmt = (assAmt * gstRate) / 100;
+    const cgstAmt = taxAmt / 2;
+    const sgstAmt = taxAmt / 2;
+
+    return {
+      SlNo: String(index + 1),
+      PrdDesc: `${item.category}: ${item.description}`,
+      IsServc: "Y",
+      HsnCd: sac,
+      Qty: qty,
+      Unit: "OTH",
+      UnitPrice: rate,
+      TotAmt: assAmt,
+      AssAmt: assAmt,
+      GstRt: gstRate,
+      CgstAmt: cgstAmt,
+      SgstAmt: sgstAmt,
+      IgstAmt: 0,
+      TotItemVal: assAmt + taxAmt,
+    };
+  });
+
+  return {
+    Version: "1.1",
+    TranDtls: {
+      TaxSch: "GST",
+      SupTyp: "B2B",
+      RegRev: "N",
+      EcmGstin: null,
+      IgstOnIntra: "N",
+    },
+    DocDtls: {
+      Typ: "INV",
+      No: travelInvoice.trNumber,
+      Dt: formatDate(travelInvoice.invoiceDate),
+    },
+    SellerDtls: {
+      Gstin: snapshot.gstin,
+      LglNm: snapshot.legalName,
+      TrdNm: snapshot.companyName,
+      Addr1: snapshot.address,
+      Addr2: null,
+      Loc: snapshot.invoiceCity,
+      Pin: Number(snapshot.pincode),
+      Stcd: snapshot.invoiceStateCode,
+      Ph: snapshot.invoicePhone?.[0] || null,
+      Em: snapshot.invoiceEmail || null,
+    },
+    BuyerDtls: {
+      Gstin: travelInvoice.purchaseOrder.account.gstNumber,
+      LglNm: travelInvoice.purchaseOrder.account.companyName,
+      TrdNm: null,
+      Pos: travelInvoice.purchaseOrder.account.stateCode || snapshot.invoiceStateCode,
+      Addr1: travelInvoice.purchaseOrder.account.address || "N/A",
+      Addr2: null,
+      Loc: travelInvoice.purchaseOrder.account.city || "N/A",
+      Pin: Number(travelInvoice.purchaseOrder.account.pincode) || 999999,
+      Stcd: travelInvoice.purchaseOrder.account.stateCode || "00",
+      Ph: null,
+      Em: travelInvoice.purchaseOrder.account.email || null,
+    },
+    ItemList: itemList,
+    ValDtls: {
+      AssVal: Number(travelInvoice.subtotal),
+      CgstVal: Number(travelInvoice.cgst),
+      SgstVal: Number(travelInvoice.sgst),
+      IgstVal: 0,
+      TotInvVal: Number(travelInvoice.total),
+    }
+  };
 }

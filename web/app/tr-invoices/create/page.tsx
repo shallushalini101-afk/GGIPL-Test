@@ -9,6 +9,8 @@ import { useToast } from "../../../components/ToastProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
+import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
+import { formatCurrency } from "../../../lib/formatCurrency";
 
 function hasTravelService(po: any) {
   if (!po) return false;
@@ -173,6 +175,32 @@ export default function CreateTravelInvoicePage() {
     }
   }
 
+  const poOptions: AutocompleteOption[] = pos.map((p) => {
+    const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
+    const employeesLabel = (p.employees || [])
+      .map((pe: any) => pe.employee?.name)
+      .filter(Boolean)
+      .join(", ");
+    const amendLabel = p.amendmentNumber && Number(p.amendmentNumber) > 0 ? `Amendment ${p.amendmentNumber}` : "Original";
+    const parts = [p.poNumber, amendLabel];
+    if (project) parts.push(project);
+    if (employeesLabel) parts.push(employeesLabel);
+
+    return {
+      id: p.id,
+      label: parts.join(" - "),
+      subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
+    };
+  });
+
+  const employeeOptions: AutocompleteOption[] = employees
+    .filter((e) => e.isActive)
+    .map((e) => ({
+      id: e.id,
+      label: e.name,
+      subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
+    }));
+
   if (loading) {
     return (
       <AppShell>
@@ -190,12 +218,14 @@ export default function CreateTravelInvoicePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Purchase Order</label>
-              <select className="input mt-2" value={form.poId || ""} onChange={(e) => setForm({ ...form, poId: e.target.value })}>
-                <option value="">Select PO</option>
-                {pos.map((p) => (
-                  <option key={p.id} value={p.id}>{poLabel(p)}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <Autocomplete
+                  options={poOptions}
+                  value={form.poId || ""}
+                  onChange={(val) => setForm({ ...form, poId: val })}
+                  placeholder="Search and select PO..."
+                />
+              </div>
               {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
             </div>
             <div>
@@ -210,12 +240,14 @@ export default function CreateTravelInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Employee</label>
-              <select className="input mt-2" value={form.employeeId || ""} onChange={(e) => setForm({ ...form, employeeId: e.target.value })}>
-                <option value="">Select Employee</option>
-                {employees.filter((e) => e.isActive).map((e) => (
-                  <option key={e.id} value={e.id}>{e.name}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <Autocomplete
+                  options={employeeOptions}
+                  value={form.employeeId || ""}
+                  onChange={(val) => setForm({ ...form, employeeId: val })}
+                  placeholder="Search and select employee..."
+                />
+              </div>
               {fieldErrors.employeeId && <div className="form-error mt-1">{fieldErrors.employeeId}</div>}
             </div>
             <div>
