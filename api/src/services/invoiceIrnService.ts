@@ -94,9 +94,6 @@ export class InvoiceIrnService {
             const info = response.InfoDtls?.[0]?.Desc;
             if (!info) throw { status: 502, message: "Vendor success but missing InfoDtls" };
 
-            // COMMAND 9: Extract and persist signedInvoice
-            const signedInvoice = info.SignedInvoice || null;
-
             try {
                 await tx.iRNRecord.create({
                     data: {
@@ -105,7 +102,6 @@ export class InvoiceIrnService {
                         ackNumber: String(info.AckNo),
                         ackDate: new Date(info.AckDt),
                         signedQr: info.SignedQRCode,
-                        signedInvoice: signedInvoice,
                         status: "ACTIVE",
                         genRequestJson: payload as any,
                         genResponseJson: rawResponse as any,

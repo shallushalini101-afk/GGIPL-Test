@@ -22,21 +22,21 @@ model User {
 }
 
 model CompanySettings {
-  id          String   @id @default(uuid())
-  companyName String
-  legalName   String
-  address     String
-  city        String   @default("")
-  state       String
-  country     String
-  pincode     String
-  phone       String[]
-  email       String
-  pan         String
-  gstin       String
-  logoUrl     String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                 String   @id @default(uuid())
+  companyName        String
+  legalName          String
+  address            String
+  state              String
+  country            String
+  pincode            String
+  phone              String[]
+  email              String
+  pan                String
+  gstin              String
+  invoiceFooterNotes String?
+  logoUrl            String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
 
 model Employee {
@@ -87,10 +87,10 @@ model PurchaseOrder {
   immutableAt             DateTime?
   immutableReason         String?
   remarks                 String?
-  reportingManager        String?
   approvedAt              DateTime?
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
+  reportingManager        String?
   invoices                Invoice[]
   items                   POItem[]
   account                 Account                 @relation(fields: [accountId], references: [id])
@@ -149,9 +149,9 @@ model Invoice {
   irnStatus          InvoiceIrnStatus        @default(NOT_REQUESTED)
   immutableAt        DateTime?
   immutableReason    String?
-  cancellationReason String?
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
+  cancellationReason String?
   creditNotes        CreditNote[]
   debitNotes         DebitNote[]
   irnRecord          IRNRecord?
@@ -355,27 +355,23 @@ model IRNRecord {
   id                 String      @id @default(uuid())
   invoiceId          String?     @unique
   creditNoteId       String?     @unique
-  irnNumber          String?
+  irnNumber          String
   ackNumber          String?
   ackDate            DateTime?
-  signedQr           String?
-  signedInvoice      String?     @db.Text
+  signedQr           String
   status             IrnStatus   @default(ACTIVE)
-  genRequestJson     Json?
-  genResponseJson    Json?
-  cancelRequestJson  Json?
-  cancelResponseJson Json?
-  errorCode          String?
-  errorMessage       String?
-  generatedAt        DateTime?
-  cancelledAt        DateTime?
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
+  cancelRequestJson  Json?
+  cancelResponseJson Json?
+  cancelledAt        DateTime?
+  errorCode          String?
+  errorMessage       String?
+  genRequestJson     Json?
+  genResponseJson    Json?
+  generatedAt        DateTime?
   creditNote         CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
   invoice            Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-
-  @@unique([irnNumber])
-  @@index([irnNumber])
 }
 
 model InvoiceCompanySnapshot {
@@ -411,13 +407,10 @@ model InvoiceSettings {
   defaultSgstRate    Decimal            @db.Decimal(5, 2)
   defaultIgstRate    Decimal            @db.Decimal(5, 2)
   taxCalculationMode TaxCalculationMode
+  invoiceCity        String
+  invoiceStateCode   String
   invoicePhone       String[]
   invoiceEmail       String
-  address            String             @default("")
-  city               String             @default("")
-  state              String             @default("")
-  pincode            String             @default("")
-  country            String             @default("India")
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 }

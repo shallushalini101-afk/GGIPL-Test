@@ -1,4 +1,4 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api";
+export const API_BASE_URL = "/api";
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
@@ -18,6 +18,11 @@ export function showToast(message: string, type: "success" | "error") {
 }
 
 async function performRefresh(): Promise<string | null> {
+  if (typeof window !== "undefined" && window.location.pathname === "/login") {
+    refreshPromise = null;
+    return null;
+  }
+
   try {
     const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",

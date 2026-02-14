@@ -25,7 +25,7 @@ function generateTokens(user: { id: string; role: string }) {
 function setRefreshCookie(res: Response, refreshToken: string, rememberMe: boolean) {
   const ttl = rememberMe ? env.REFRESH_TOKEN_TTL_LONG : env.REFRESH_TOKEN_TTL_SHORT;
 
-  // Convert string TTL to ms (simplistic)
+  // Convert string TTL (e.g. "30d", "1d") to ms
   let maxAge: number | undefined;
   if (ttl.endsWith("d")) {
     maxAge = parseInt(ttl) * 24 * 60 * 60 * 1000;
@@ -37,8 +37,9 @@ function setRefreshCookie(res: Response, refreshToken: string, rememberMe: boole
 
   res.cookie(env.COOKIE_NAME, refreshToken, {
     httpOnly: true,
-    secure: env.COOKIE_SECURE,
-    sameSite: env.COOKIE_SAMESITE,
+    secure: false, // Set to false for local HTTP development
+    sameSite: "lax",
+    path: "/",
     maxAge,
   });
 }

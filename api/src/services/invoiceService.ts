@@ -250,27 +250,23 @@ export async function createInvoiceWithSnapshot(input: {
       poUpdate = { before: po, after: updatedPo };
     }
 
-    const stateName = settings.state || company.state;
-    // Derive state code if possible, but the DB field in snapshot is still needed.
-    // Actually, I'll just map the fields as is.
-
     await tx.invoiceCompanySnapshot.create({
       data: {
         invoiceId: invoice.id,
         companyName: company.companyName,
         legalName: company.legalName,
-        address: settings.address,
-        state: settings.state,
-        country: settings.country,
-        pincode: settings.pincode,
+        address: company.address, // Use company address
+        state: company.state,     // Use company state
+        country: company.country, // Use company country
+        pincode: company.pincode, // Use company pincode
         pan: company.pan,
         gstin: company.gstin,
-        footerNote: "",
+        footerNote: company.invoiceFooterNotes || "",
         gstRange: settings.gstRange,
         gstDivision: settings.gstDivision,
         gstCommissionerate: settings.gstCommissionerate,
-        invoiceCity: settings.city,
-        invoiceStateCode: "", // Will be populated below if I find a way to map it
+        invoiceCity: settings.invoiceCity,
+        invoiceStateCode: settings.invoiceStateCode,
         invoicePhone: settings.invoicePhone,
         invoiceEmail: settings.invoiceEmail,
         taxCalculationMode: settings.taxCalculationMode,
