@@ -11,6 +11,8 @@ import { IrnStatus, Prisma } from "@prisma/client";
 import { mapTaxProError, createTaxProErrorDetails } from "../integrations/taxpro/errorMapper";
 import { createErrorResponse } from "../utils/apiResponse";
 
+export type DocumentType = "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | "TRAVEL_INVOICE";
+
 export type IrnPartyDTO = {
     name: string;
     address: string;
@@ -40,26 +42,90 @@ export type IrnTaxSummaryDTO = {
     totalTax: number;
 };
 
-export type DocumentType = "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | "TRAVEL_INVOICE";
-
 export type IrnPayloadDTO = {
-    seller: IrnPartyDTO;
-    buyer: IrnPartyDTO;
-    invoice: {
-        number: string;
-        date: string;
-        subtotal: number;
-        total: number;
+    Version: string;
+    TranDtls: {
+        TaxSch: string;
+        SupTyp: string;
+        RegRev: string;
+        EcmGstin: string | null;
+        IgstOnIntra: string;
     };
-    items: IrnItemDTO[];
-    taxSummary: IrnTaxSummaryDTO;
-    totalInvoiceValue: number;
-    sellerGstin: string;
-    sellerStateCode: string;
-    sellerCity: string;
-    gstRange: string;
-    gstDivision: string;
-    gstCommissionerate: string;
+    DocDtls: {
+        Typ: string;
+        No: string;
+        Dt: string;
+    };
+    SellerDtls: {
+        Gstin: string;
+        LglNm: string;
+        TrdNm: string;
+        Addr1: string;
+        Addr2: string | null;
+        Loc: string;
+        Pin: number;
+        Stcd: string;
+        Ph: string | null;
+        Em: string | null;
+    };
+    BuyerDtls: {
+        Gstin: string;
+        LglNm: string;
+        TrdNm: string | null;
+        Pos: string;
+        Addr1: string;
+        Addr2: string | null;
+        Loc: string;
+        Pin: number;
+        Stcd: string;
+        Ph: string | null;
+        Em: string | null;
+    };
+    ItemList: Array<{
+        SlNo: string;
+        PrdDesc: string;
+        IsServc: string;
+        HsnCd: string;
+        Barcde?: string | null;
+        Qty: number;
+        FreeQty?: number;
+        Unit: string;
+        UnitPrice: number;
+        TotAmt: number;
+        Discount?: number;
+        PreTaxVal?: number;
+        AssAmt: number;
+        GstRt: number;
+        IgstAmt: number;
+        CgstAmt: number;
+        SgstAmt: number;
+        CesRt?: number;
+        CesAmt?: number;
+        CesNonAdvlAmt?: number;
+        StateCesRt?: number;
+        StateCesAmt?: number;
+        StateCesNonAdvlAmt?: number;
+        OthChrg?: number;
+        TotItemVal: number;
+    }>;
+    ValDtls: {
+        AssVal: number;
+        CgstVal: number;
+        SgstVal: number;
+        IgstVal: number;
+        CesVal?: number;
+        StCesVal?: number;
+        Discount?: number;
+        OthChrg?: number;
+        RndOffAmt?: number;
+        TotInvVal: number;
+        TotInvValFc?: number;
+    };
+    PayDtls?: any;
+    RefDtls?: any;
+    AddlDocDtls?: any;
+    ExpDtls?: any;
+    EwbDtls?: any;
 };
 
 export type TravelInvoiceIrnPayloadDTO = {
@@ -115,7 +181,7 @@ export class DocumentIrnService {
                 case "INVOICE":
                     document = await tx.invoice.findUnique({
                         where: { id: docId },
-                        include: { companySnapshot: true, irnRecord: true, items: true, employee: true },
+                        include: { companySnapshot: true, irnRecord: true, items: true, employee: true, account: true },
                     });
                     if (!document) throw { status: 404, message: "Invoice not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Invoice is cancelled" };
@@ -130,7 +196,7 @@ export class DocumentIrnService {
                         include: {
                             items: true,
                             irnRecord: true,
-                            invoice: { include: { irnRecord: true, companySnapshot: true, employee: true } }
+                            invoice: { include: { irnRecord: true, companySnapshot: true, employee: true, account: true } }
                         },
                     });
                     if (!document) throw { status: 404, message: "Credit Note not found" };

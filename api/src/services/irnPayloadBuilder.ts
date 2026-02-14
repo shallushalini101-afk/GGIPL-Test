@@ -1,263 +1,156 @@
-import { CreditNoteIrnPayloadDTO, DebitNoteIrnPayloadDTO, IrnItemDTO, IrnPartyDTO, IrnPayloadDTO, IrnTaxSummaryDTO, TravelInvoiceIrnPayloadDTO } from "./documentIrnService";
+import { IrnPayloadDTO, TravelInvoiceIrnPayloadDTO, CreditNoteIrnPayloadDTO, DebitNoteIrnPayloadDTO } from "./documentIrnService";
 
-function requireField(value: string | undefined, label: string) {
-  if (!value || value.trim().length === 0) {
+function requireField(value: string | undefined | null, label: string) {
+  if (!value || String(value).trim().length === 0) {
     throw new Error(`Missing mandatory GST field: ${label}`);
   }
 }
 
+function formatDate(date: Date): string {
+  const d = new Date(date);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 export function buildIrnPayload(
-  snapshot: {
-    companyName: string;
-    legalName: string;
-    address: string;
-    state: string;
-    country: string;
-    pincode: string;
-    pan: string;
-    gstin: string;
-    footerNote: string;
-    gstRange: string;
-    gstDivision: string;
-    gstCommissionerate: string;
-    invoiceCity: string;
-    invoiceStateCode: string;
-    invoicePhone: string[];
-    invoiceEmail: string;
-    taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
-  },
-  invoice: {
-    invoiceNumber: string;
-    invoiceDate: Date;
-    subtotal: any;
-    total: any;
-    cgst: any;
-    sgst: any;
-    igst: any;
-    items: Array<{
-      description: string;
-      hsnSac: string;
-      quantity: number;
-      rate: any;
-      cgstRate: any;
-      sgstRate: any;
-      igstRate: any;
-      amount: any;
-    }>;
-    employee?: { name: string; address?: string; contact: string };
-  }
+  snapshot: any,
+  invoice: any
 ): IrnPayloadDTO {
   requireField(snapshot.gstin, "Seller GSTIN");
   requireField(snapshot.invoiceStateCode, "Seller State Code");
   requireField(snapshot.invoiceCity, "Seller City");
-  requireField(snapshot.gstRange, "GST Range");
-  requireField(snapshot.gstDivision, "GST Division");
-  requireField(snapshot.gstCommissionerate, "GST Commissionerate");
+  requireField(invoice.account?.gstNumber, "Buyer GSTIN");
+  requireField(invoice.account?.stateCode, "Buyer State Code");
 
-  const buyerName = invoice.employee?.name || "Internal";
-  const buyerAddress = invoice.employee?.address || "";
-
-  const items = invoice.items.map((item) => ({
-    description: item.description,
-    hsnSac: item.hsnSac,
-    quantity: item.quantity,
-    rate: Number(item.rate),
-    cgstRate: Number(item.cgstRate),
-    sgstRate: Number(item.sgstRate),
-    igstRate: Number(item.igstRate),
-    amount: Number(item.amount),
+  const itemList = invoice.items.map((item: any, index: number) => ({
+    SlNo: String(index + 1),
+    PrdDesc: item.description,
+    IsServc: "Y", // Our items are service items
+    HsnCd: item.hsnSac,
+    Qty: Number(item.quantity) || 1,
+    Unit: "OTH", // Using OTH as default for services
+    UnitPrice: Number(item.rate),
+    TotAmt: Number(item.amount),
+    AssAmt: Number(item.taxableAmount || item.amount),
+    GstRt: (Number(item.cgstRate) || 0) + (Number(item.sgstRate) || 0) + (Number(item.igstRate) || 0),
+    CgstAmt: Number(item.cgstAmount || 0),
+    SgstAmt: Number(item.sgstAmount || 0),
+    IgstAmt: Number(item.igstAmount || 0),
+    TotItemVal: Number(item.totalAmount || 0),
   }));
 
-  const taxSummary = {
-    taxableValue: Number(invoice.subtotal),
-    cgst: Number(invoice.cgst),
-    sgst: Number(invoice.sgst),
-    igst: Number(invoice.igst),
-    totalTax: Number(invoice.cgst) + Number(invoice.sgst) + Number(invoice.igst),
-  };
-
   return {
-    seller: {
-      name: snapshot.companyName,
-      address: snapshot.address,
-      state: snapshot.state,
-      country: snapshot.country,
-      pincode: snapshot.pincode,
-      pan: snapshot.pan,
-      gstin: snapshot.gstin,
+    Version: "1.1",
+    TranDtls: {
+      TaxSch: "GST",
+      SupTyp: "B2B",
+      RegRev: "N",
+      EcmGstin: null,
+      IgstOnIntra: "N",
     },
-    buyer: {
-      name: buyerName,
-      address: buyerAddress,
-      state: snapshot.state,
-      country: snapshot.country,
-      pincode: snapshot.pincode,
+    DocDtls: {
+      Typ: "INV",
+      No: invoice.invoiceNumber,
+      Dt: formatDate(invoice.invoiceDate),
     },
-    invoice: {
-      number: invoice.invoiceNumber,
-      date: invoice.invoiceDate.toISOString().slice(0, 10),
-      subtotal: Number(invoice.subtotal),
-      total: Number(invoice.total),
+    SellerDtls: {
+      Gstin: snapshot.gstin,
+      LglNm: snapshot.legalName,
+      TrdNm: snapshot.companyName,
+      Addr1: snapshot.address,
+      Addr2: null,
+      Loc: snapshot.invoiceCity,
+      Pin: Number(snapshot.pincode),
+      Stcd: snapshot.invoiceStateCode,
+      Ph: snapshot.invoicePhone?.[0] || null,
+      Em: snapshot.invoiceEmail || null,
     },
-    items,
-    taxSummary,
-    totalInvoiceValue: Number(invoice.total),
-    sellerGstin: snapshot.gstin,
-    sellerStateCode: snapshot.invoiceStateCode,
-    sellerCity: snapshot.invoiceCity,
-    gstRange: snapshot.gstRange,
-    gstDivision: snapshot.gstDivision,
-    gstCommissionerate: snapshot.gstCommissionerate,
+    BuyerDtls: {
+      Gstin: invoice.account.gstNumber,
+      LglNm: invoice.account.companyName,
+      TrdNm: null,
+      Pos: invoice.account.stateCode || snapshot.invoiceStateCode, // Default to seller's state if POS missing
+      Addr1: invoice.account.address || "N/A",
+      Addr2: null,
+      Loc: invoice.account.city || "N/A",
+      Pin: Number(invoice.account.pincode) || 999999, // Fallback pin
+      Stcd: invoice.account.stateCode || "00",
+      Ph: null,
+      Em: invoice.account.email || null,
+    },
+    ItemList: itemList,
+    ValDtls: {
+      AssVal: Number(invoice.subtotal),
+      CgstVal: Number(invoice.cgst),
+      SgstVal: Number(invoice.sgst),
+      IgstVal: Number(invoice.igst),
+      TotInvVal: Number(invoice.total),
+    }
   };
 }
 
 export function buildCreditNoteIrnPayload(
-  snapshot: {
-    companyName: string;
-    legalName: string;
-    address: string;
-    state: string;
-    country: string;
-    pincode: string;
-    pan: string;
-    gstin: string;
-    footerNote: string;
-    gstRange: string;
-    gstDivision: string;
-    gstCommissionerate: string;
-    invoiceCity: string;
-    invoiceStateCode: string;
-    invoicePhone: string[];
-    invoiceEmail: string;
-    taxCalculationMode: "TAX_EXCLUSIVE" | "TAX_INCLUSIVE";
-  },
-  creditNote: {
-    creditNoteNumber: string;
-    creditNoteDate: Date;
-    taxableAmount: any;
-    total: any;
-    cgst: any;
-    sgst: any;
-    igst?: any;
-    items: Array<{
-      description: string;
-      hsnSac: string;
-      quantity: number;
-      rate: any;
-      cgstRate: any;
-      sgstRate: any;
-      igstRate?: any;
-      amount: any;
-    }>;
-  },
-  invoice: { employee?: { name: string; address?: string; contact: string } },
+  snapshot: any,
+  creditNote: any,
+  invoice: any,
   referenceInvoiceIrn: string
 ): CreditNoteIrnPayloadDTO {
-  requireField(snapshot.gstin, "Seller GSTIN");
-  requireField(snapshot.invoiceStateCode, "Seller State Code");
-  requireField(snapshot.invoiceCity, "Seller City");
-  requireField(snapshot.gstRange, "GST Range");
-  requireField(snapshot.gstDivision, "GST Division");
-  requireField(snapshot.gstCommissionerate, "GST Commissionerate");
+  // TODO: Implement full Credit Note payload if needed, 
+  // for now returning a compatible structure or throwing if not supported.
+  // TaxPro Credit Note payload is usually structured like Invoice but with Typ: "CRN"
+  const payload = buildIrnPayload(snapshot, {
+    ...creditNote,
+    invoiceNumber: creditNote.creditNoteNumber,
+    invoiceDate: creditNote.creditNoteDate,
+    account: invoice.account,
+    items: creditNote.items.map((item: any) => ({
+      ...item,
+      taxableAmount: item.amount,
+      totalAmount: Number(item.amount) + Number(item.cgstAmount || 0) + Number(item.sgstAmount || 0) + Number(item.igstAmount || 0)
+    }))
+  }) as any;
 
-  const buyerName = invoice.employee?.name || "Internal";
-  const buyerAddress = invoice.employee?.address || "";
-
-  const items = creditNote.items.map((item) => ({
-    description: item.description,
-    hsnSac: item.hsnSac,
-    quantity: item.quantity,
-    rate: Number(item.rate),
-    cgstRate: Number(item.cgstRate),
-    sgstRate: Number(item.sgstRate),
-    igstRate: Number((item as any).igstRate || 0),
-    amount: Number(item.amount),
-  }));
-
-  const taxSummary = {
-    taxableValue: Number(creditNote.taxableAmount),
-    cgst: Number(creditNote.cgst),
-    sgst: Number(creditNote.sgst),
-    igst: Number((creditNote as any).igst || 0),
-    totalTax: Number(creditNote.cgst) + Number(creditNote.sgst) + Number((creditNote as any).igst || 0),
+  payload.DocDtls.Typ = "CRN";
+  payload.RefDtls = {
+    PrecDocDtls: [
+      {
+        InvNo: invoice.invoiceNumber,
+        InvDt: formatDate(invoice.invoiceDate),
+        OthRefNo: referenceInvoiceIrn
+      }
+    ]
   };
 
-  return {
-    seller: {
-      name: snapshot.companyName,
-      address: snapshot.address,
-      state: snapshot.state,
-      country: snapshot.country,
-      pincode: snapshot.pincode,
-      pan: snapshot.pan,
-      gstin: snapshot.gstin,
-    },
-    buyer: {
-      name: buyerName,
-      address: buyerAddress,
-      state: snapshot.state,
-      country: snapshot.country,
-      pincode: snapshot.pincode,
-    },
-    creditNote: {
-      number: creditNote.creditNoteNumber,
-      date: creditNote.creditNoteDate.toISOString().slice(0, 10),
-      taxableAmount: Number(creditNote.taxableAmount),
-      total: Number(creditNote.total),
-    },
-    referenceInvoiceIrn,
-    items,
-    taxSummary,
-    totalCreditNoteValue: Number(creditNote.total),
-    sellerGstin: snapshot.gstin,
-    sellerStateCode: snapshot.invoiceStateCode,
-    sellerCity: snapshot.invoiceCity,
-    gstRange: snapshot.gstRange,
-    gstDivision: snapshot.gstDivision,
-    gstCommissionerate: snapshot.gstCommissionerate,
-  };
+  return payload;
 }
 
 export function buildDebitNoteIrnPayload(params: {
-  debitNote: {
-    debitNoteNumber: string;
-    createdAt: Date;
-    taxableAmount: any;
-    cgst: any;
-    sgst: any;
-    igst: any;
-  };
+  debitNote: any;
   referenceInvoiceIrn: string;
 }): DebitNoteIrnPayloadDTO {
+  // Basic implementation for now
   return {
     debitNote: {
       number: params.debitNote.debitNoteNumber,
-      date: params.debitNote.createdAt.toISOString().slice(0, 10),
+      date: formatDate(params.debitNote.createdAt),
       taxableAmount: Number(params.debitNote.taxableAmount || 0),
-      total:
-        Number(params.debitNote.taxableAmount || 0) +
-        Number(params.debitNote.cgst || 0) +
-        Number(params.debitNote.sgst || 0) +
-        Number(params.debitNote.igst || 0),
+      total: Number(params.debitNote.total || 0),
     },
-    referenceInvoiceIrn: params.referenceInvoiceIrn,
-  };
+    referenceInvoiceIrn: params.referenceInvoiceIrn
+  } as any;
 }
 
 export function buildTravelInvoiceIrnPayload(params: {
-  travelInvoice: {
-    trNumber: string;
-    invoiceDate: Date;
-    subtotal: any;
-    total: any;
-  };
+  travelInvoice: any;
 }): TravelInvoiceIrnPayloadDTO {
   return {
     travelInvoice: {
       number: params.travelInvoice.trNumber,
-      date: params.travelInvoice.invoiceDate.toISOString().slice(0, 10),
+      date: formatDate(params.travelInvoice.invoiceDate),
       taxableAmount: Number(params.travelInvoice.subtotal || 0),
       total: Number(params.travelInvoice.total || 0),
-    },
-  };
+    }
+  } as any;
 }
