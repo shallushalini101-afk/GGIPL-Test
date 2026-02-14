@@ -33,11 +33,10 @@ model CompanySettings {
   email              String
   pan                String
   gstin              String
-  invoiceFooterNotes String?  @default("")
-
   logoUrl            String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+  invoiceFooterNotes String?  @default("")
 }
 
 model Employee {
@@ -289,10 +288,10 @@ model TravelInvoice {
   immutableReason        String?
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
+  irnRecord              IRNRecord?
   items                  TravelExpenseItem[]
   employee               Employee            @relation(fields: [employeeId], references: [id])
   purchaseOrder          PurchaseOrder       @relation(fields: [poId], references: [id])
-  irnRecord              IRNRecord?
 
   @@index([invoiceDate])
 }
@@ -347,19 +346,16 @@ model TravelExpenseItem {
 }
 
 model IRNRecord {
-  id                 String      @id @default(uuid())
-  invoiceId          String?     @unique
-  creditNoteId       String?     @unique
-  travelInvoiceId    String?     @unique
-  debitNoteId        String?     @unique
+  id                 String         @id @default(uuid())
+  invoiceId          String?        @unique
+  creditNoteId       String?        @unique
   irnNumber          String
   ackNumber          String?
   ackDate            DateTime?
   signedQr           String
-  signedInvoice      String?
-  status             IrnStatus   @default(ACTIVE)
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  status             IrnStatus      @default(ACTIVE)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
   cancelRequestJson  Json?
   cancelResponseJson Json?
   cancelledAt        DateTime?
@@ -368,10 +364,13 @@ model IRNRecord {
   genRequestJson     Json?
   genResponseJson    Json?
   generatedAt        DateTime?
-  creditNote         CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
-  invoice            Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  travelInvoice      TravelInvoice? @relation(fields: [travelInvoiceId], references: [id], onDelete: Cascade)
+  signedInvoice      String?
+  debitNoteId        String?        @unique
+  travelInvoiceId    String?        @unique
+  creditNote         CreditNote?    @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
   debitNote          DebitNote?     @relation(fields: [debitNoteId], references: [id], onDelete: Cascade)
+  invoice            Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  travelInvoice      TravelInvoice? @relation(fields: [travelInvoiceId], references: [id], onDelete: Cascade)
 }
 
 model InvoiceCompanySnapshot {
@@ -407,12 +406,12 @@ model InvoiceSettings {
   defaultSgstRate    Decimal            @db.Decimal(5, 2)
   defaultIgstRate    Decimal            @db.Decimal(5, 2)
   taxCalculationMode TaxCalculationMode
-  invoiceCity        String
-  invoiceStateCode   String
   invoicePhone       String[]
   invoiceEmail       String
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+  invoiceCity        String
+  invoiceStateCode   String
 }
 
 model ServiceType {

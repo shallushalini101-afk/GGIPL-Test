@@ -19,6 +19,9 @@ export async function updateInvoiceSettings(req: Request, res: Response) {
   };
   delete data.state;
   delete data.city;
+  delete data.address;
+  delete data.pincode;
+  delete data.country;
 
   let settings;
   if (!existing) {
