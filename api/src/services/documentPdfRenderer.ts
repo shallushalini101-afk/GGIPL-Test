@@ -170,12 +170,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     // Logo
     if (logoSource) {
-      doc.image(logoSource, MARGIN + 10, y + 10, { width: 50 });
+      doc.image(logoSource, MARGIN + CONTENT_WIDTH / 2 - 25, y + 10, { width: 50 });
     }
 
-    // Company Name (Red, Large, Center)
-    doc.fillColor("#D40000").fontSize(16).font("Helvetica-Bold")
-      .text("GG Instruments Pvt Ltd", MARGIN, y + 10, { width: CONTENT_WIDTH, align: "center" });
+    // Company Name removed as per requirements (Logo Only)
 
     // Address (Black, Small, Center)
     doc.fillColor("black").fontSize(9).font("Helvetica");

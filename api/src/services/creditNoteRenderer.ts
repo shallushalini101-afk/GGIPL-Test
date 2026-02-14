@@ -1,24 +1,11 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
+import path from "path";
+import fs from "fs";
 import { CreditNotePrintDTO } from "./creditNoteAssembler";
 
 const rupee = (value: number) =>
   Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-const dummy = {
-  companyName: "GGIPL",
-  address: "Line 1",
-  city: "Mumbai",
-  pincode: "400001",
-  gstin: "27ABCDE1234F1Z5",
-  pan: "ABCDE1234F",
-  creditNoteNo: "CN-2020-0001",
-  creditNoteDate: "2020-01-01",
-  poNumber: "PO-2020-0002",
-  poDate: "2020-01-01",
-  creditIrn: "-",
-  signedQr: "SIGNED-QR-CN-DUMMY",
-};
 
 export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   const doc = new PDFDocument({ size: "A4", margin: 30 });
@@ -29,29 +16,43 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   const left = doc.page.margins.left;
   let y = doc.page.margins.top;
 
+  const text = (val: string | number | null | undefined, fallback = "") =>
+    String(val ?? "").trim() || fallback;
+
+  const companyName = text(dto.company?.companyName);
+  const address = text(dto.company?.address);
+  const city = text(dto.company?.invoiceCity);
+  const pincode = text(dto.company?.pincode);
+  const gstin = text(dto.company?.gstin);
+  const pan = text(dto.company?.pan);
+  const creditNoteNo = text(dto.creditNoteNumber);
+  const creditNoteDate = text(dto.creditNoteDate);
+  const poNumber = text(dto.poNumber);
+  const poDate = text(dto.poDate);
+  const creditIrn = text(dto.irn?.irnNumber);
+  const signedQr = text(dto.irn?.signedQr);
+
   doc.fontSize(14).font("Helvetica-Bold").text("CREDIT NOTE", left, y, { width: pageWidth, align: "center" });
   y += 18;
 
-  const text = (val: string | number | null | undefined, fallback: string) =>
-    String(val ?? "").trim() || fallback;
+  // LOGO
+  const logoPath = [
+    path.join(process.cwd(), "assets", "gg-logo.png"),
+    path.join(process.cwd(), "api", "assets", "gg-logo.png"),
+    path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
+  ].find(p => fs.existsSync(p)) || "";
 
-  const companyName = text(dto.company?.companyName, dummy.companyName);
-  const address = text(dto.company?.address, dummy.address);
-  const city = text(dto.company?.invoiceCity, dummy.city);
-  const pincode = text(dto.company?.pincode, dummy.pincode);
-  const gstin = text(dto.company?.gstin, dummy.gstin);
-  const pan = text(dto.company?.pan, dummy.pan);
-  const creditNoteNo = text(dto.creditNoteNumber, dummy.creditNoteNo);
-  const creditNoteDate = text(dto.creditNoteDate, dummy.creditNoteDate);
-  const poNumber = text(dto.poNumber, dummy.poNumber);
-  const poDate = text(dto.poDate, dummy.poDate);
-  const creditIrn = text(dto.irn?.irnNumber, dummy.creditIrn);
-  const signedQr = text(dto.irn?.signedQr, dummy.signedQr);
+  // HEADER: Logo Only (Centered)
+  const headerY = y;
+  if (logoPath) {
+    doc.image(logoPath, left + pageWidth / 2 - 25, headerY, { width: 50 });
+  }
+  // Company name text removed
+  doc.fillColor("black");
+  y = headerY + 60;
 
-  doc.fontSize(10).font("Helvetica").text(companyName, left, y, { width: pageWidth, align: "center" });
-  y += 14;
-  const addressLine = `${address}, ${city} - ${pincode}`;
-  doc.fontSize(9).text(addressLine, left, y, { width: pageWidth, align: "center" });
+  const addressLine = `${address}${city ? ", " + city : ""}${pincode ? " - " + pincode : ""}`;
+  doc.fontSize(9).font("Helvetica").text(addressLine, left, y, { width: pageWidth, align: "center" });
   y += 20;
 
   const infoHeight = 68;
@@ -79,9 +80,7 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   y += rowH;
 
   doc.font("Helvetica").fontSize(8);
-  const items = dto.items && dto.items.length > 0 ? dto.items : [
-    { description: "W", hsnSac: "c", quantity: 1, rate: 10, cgstRate: 9, sgstRate: 9, amount: 10 },
-  ];
+  const items = dto.items || [];
 
   items.forEach((item, idx) => {
     x = left;
@@ -142,10 +141,12 @@ export async function renderCreditNotePdf(dto: CreditNotePrintDTO) {
   doc.rect(left, y, pageWidth, irnBoxHeight).stroke();
   doc.fontSize(9).text(`Credit Note IRN : ${creditIrn}`, left + 8, y + 8, { width: pageWidth - 90 });
   doc.fontSize(9).text(`Signed QR : ${signedQr}`, left + 8, y + 28, { width: pageWidth - 90 });
-  const qrDataUrl = await QRCode.toDataURL(signedQr);
-  const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
-  const qrBuffer = Buffer.from(base64, "base64");
-  doc.image(qrBuffer, left + pageWidth - 70, y + 8, { width: 54, height: 54 });
+  if (signedQr) {
+    const qrDataUrl = await QRCode.toDataURL(signedQr);
+    const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
+    const qrBuffer = Buffer.from(base64, "base64");
+    doc.image(qrBuffer, left + pageWidth - 70, y + 8, { width: 54, height: 54 });
+  }
   y += irnBoxHeight + 10;
 
   return await new Promise<Buffer>((resolve, reject) => {

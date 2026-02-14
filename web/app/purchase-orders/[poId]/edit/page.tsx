@@ -10,6 +10,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { SearchableSelect } from "../../../../components/ui/SearchableSelect";
+import { MultiAutocomplete } from "../../../../components/ui/MultiAutocomplete";
 
 export default function EditPurchaseOrderPage() {
   const router = useRouter();
@@ -20,7 +21,6 @@ export default function EditPurchaseOrderPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
-  const [employeeOpen, setEmployeeOpen] = useState(false);
   const createEmptyItem = () => ({
     serviceId: "",
     description: "",
@@ -40,7 +40,6 @@ export default function EditPurchaseOrderPage() {
     projectName: "",
     poTitles: [],
   });
-  const [employeeSearch, setEmployeeSearch] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -259,81 +258,21 @@ export default function EditPurchaseOrderPage() {
               </div>
               <div className="col-span-1 sm:col-span-2">
                 <label className="text-sm text-textMuted">Employees</label>
-                <div className="mt-2 relative">
-                  <button
-                    className="input flex items-center justify-between"
-                    type="button"
+                <div className="mt-2 text-sm">
+                  <MultiAutocomplete
+                    options={employees.map((e) => ({
+                      id: e.id,
+                      label: e.name,
+                      subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
+                    }))}
+                    selectedIds={form.employeeIds || []}
+                    onChange={(ids) => setForm({ ...form, employeeIds: ids })}
+                    placeholder="Select employees..."
                     disabled={metadataOnly}
-                    onClick={() => setEmployeeOpen((v) => !v)}
-                  >
-                    <span>
-                      {(form.employeeIds || []).length > 0
-                        ? `${(form.employeeIds || []).length} selected`
-                        : "Select employees"}
-                    </span>
-                    <span className="text-textMuted">▾</span>
-                  </button>
-                  {employeeOpen && !metadataOnly && (
-                    <div className="absolute left-0 right-0 mt-2 rounded-md border border-border bg-white p-2 max-h-48 overflow-y-auto shadow-md z-20">
-                      <input
-                        className="input mb-2 text-sm h-9"
-                        placeholder="Search employees..."
-                        value={employeeSearch}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => setEmployeeSearch(e.target.value)}
-                      />
-                      {employees
-                        .filter((e) => (e.isActive || (form.employeeIds || []).includes(e.id)) && e.name.toLowerCase().includes(employeeSearch.toLowerCase()))
-                        .map((e) => {
-                          const checked = (form.employeeIds || []).includes(e.id);
-                          return (
-                            <label key={e.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[color:var(--accent)] rounded cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => {
-                                  const next = checked
-                                    ? (form.employeeIds || []).filter((id: string) => id !== e.id)
-                                    : [...(form.employeeIds || []), e.id];
-                                  setForm({ ...form, employeeIds: next });
-                                }}
-                              />
-                              <span>{e.name}</span>
-                            </label>
-                          );
-                        })}
-                      {employees.filter((e) => (e.isActive || (form.employeeIds || []).includes(e.id)) && e.name.toLowerCase().includes(employeeSearch.toLowerCase())).length === 0 && (
-                        <div className="text-sm text-textMuted p-2 text-center">No employees found</div>
-                      )}
-                    </div>
-                  )}
+                    onAddClick={() => window.open("/employees/create", "_blank")}
+                    addTooltip="Add New Employee"
+                  />
                 </div>
-                {(form.employeeIds || []).length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                    {(form.employeeIds || []).map((id: string) => {
-                      const emp = employees.find((e) => e.id === id);
-                      return (
-                        <span key={id} className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1">
-                          {emp?.name || "Employee"}
-                          <button
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-textMuted hover:text-primary hover:bg-[color:var(--accent)]"
-                            type="button"
-                            disabled={metadataOnly}
-                            aria-label="Remove employee"
-                            onClick={() =>
-                              setForm({
-                                ...form,
-                                employeeIds: (form.employeeIds || []).filter((eId: string) => eId !== id),
-                              })
-                            }
-                          >
-                            ×
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
                 {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}
               </div>
               <div>

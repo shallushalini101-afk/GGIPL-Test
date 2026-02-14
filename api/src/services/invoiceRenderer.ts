@@ -7,34 +7,6 @@ import { InvoicePrintDTO } from "./invoiceAssembler";
 const rupee = (value: number) =>
   Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const dummy = {
-  companyName: "GG Instruments Pvt Ltd",
-  legalName: "GG Instruments Pvt Ltd",
-  address: "No. 41, 1st Main, Industrial Town, Rajajinagar",
-  city: "Bengaluru",
-  pincode: "560010",
-  state: "Karnataka",
-  stateCode: "29",
-  gstin: "29AABCG1017F1ZZ",
-  pan: "AABCG1017F",
-  gstRange: "BWD2",
-  gstDivision: "West Division 2",
-  gstCommissionerate: "Bangalore West New",
-  phone: "+91-80-2314 7747",
-  email: "ggipl@ggipl.com",
-  invoiceNo: "S-2526-1759",
-  poNo: "3791229757",
-  poDate: "20/06/2025",
-  ackNo: "112528042026346",
-  ackDate: "10/12/2025",
-  irnNo: "09cbc5de8f0c336cfb92686f8f3353d5f15c2fe2a1c7b0adf509cbe507770165",
-  buyerName: "ABB India Limited",
-  buyerAddress: "Plot No : 4A, 5&6, 2nd Phase, Peenya Industrial Area, Bangalore - 560058",
-  buyerState: "Karnataka",
-  buyerStateCode: "29",
-  buyerGstin: "29AAACA3834B1Z4",
-};
-
 export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   const doc = new PDFDocument({ size: "A4", margin: 30 });
   const chunks: Buffer[] = [];
@@ -50,45 +22,45 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     return doc.heightOfString(textValue, { width }) + lineGap;
   };
 
-  const text = (val: string | number | null | undefined, fallback: string) =>
+  const text = (val: string | number | null | undefined, fallback = "") =>
     String(val ?? "").trim() || fallback;
 
   const company = dto.company;
   const account = dto.account;
 
-  const companyName = text(company?.companyName, dummy.companyName);
-  const legalName = text(company?.legalName, dummy.legalName);
-  const address = text(company?.address, dummy.address);
-  const city = text(company?.invoiceCity, dummy.city);
-  const pincode = text(company?.pincode, dummy.pincode);
-  const state = text(company?.state, dummy.state);
-  const stateCode = text(company?.invoiceStateCode, dummy.stateCode);
-  const gstin = text(company?.gstin, dummy.gstin);
-  const pan = text(company?.pan, dummy.pan);
-  const phone = text(Array.isArray(company?.invoicePhone) ? company.invoicePhone.join(", ") : company?.invoicePhone, dummy.phone);
-  const email = text(company?.invoiceEmail, dummy.email);
-  const gstRange = text(company?.gstRange, dummy.gstRange);
-  const gstDivision = text(company?.gstDivision, dummy.gstDivision);
-  const gstCommissionerate = text(company?.gstCommissionerate, dummy.gstCommissionerate);
+  const companyName = text(company?.companyName);
+  const legalName = text(company?.legalName);
+  const address = text(company?.address);
+  const city = text(company?.invoiceCity);
+  const pincode = text(company?.pincode);
+  const state = text(company?.state);
+  const stateCode = text(company?.invoiceStateCode);
+  const gstin = text(company?.gstin);
+  const pan = text(company?.pan);
+  const phone = text(Array.isArray(company?.invoicePhone) ? company.invoicePhone.join(", ") : company?.invoicePhone);
+  const email = text(company?.invoiceEmail);
+  const gstRange = text(company?.gstRange);
+  const gstDivision = text(company?.gstDivision);
+  const gstCommissionerate = text(company?.gstCommissionerate);
 
-  const invoiceNo = text(dto.invoiceNumber, dummy.invoiceNo);
-  const invoiceDate = text(dto.invoiceDate, dummy.ackDate);
-  const poNo = text(dto.poNumber, dummy.poNo);
-  const poDate = dummy.poDate;
+  const invoiceNo = text(dto.invoiceNumber);
+  const invoiceDate = text(dto.invoiceDate);
+  const poNo = text(dto.poNumber);
+  const poDate = text(dto.poDate);
 
-  const buyerName = text(account?.companyName, dummy.buyerName);
-  const buyerAddress = text(account?.address, dummy.buyerAddress);
-  const buyerCity = text(account?.city, dummy.city);
-  const buyerState = text(account?.state, dummy.buyerState);
-  const buyerStateCode = text(account?.stateCode, dummy.buyerStateCode);
-  const buyerPincode = text(account?.pincode, dummy.pincode);
-  const buyerGstin = text(account?.gstNumber, dummy.buyerGstin);
+  const buyerName = text(account?.companyName);
+  const buyerAddress = text(account?.address);
+  const buyerCity = text(account?.city);
+  const buyerState = text(account?.state);
+  const buyerStateCode = text(account?.stateCode);
+  const buyerPincode = text(account?.pincode);
+  const buyerGstin = text(account?.gstNumber);
   const buyerAddressFull = buyerAddress.includes(buyerCity)
     ? buyerAddress
-    : `${buyerAddress}, ${buyerCity} - ${buyerPincode}`;
+    : `${buyerAddress}${buyerCity ? ", " + buyerCity : ""}${buyerPincode ? " - " + buyerPincode : ""}`;
 
-  const irnNumber = text(dto.irn?.irnNumber, dummy.irnNo);
-  const signedQr = text(dto.irn?.signedQr, `SIGNED-QR-${invoiceNo}`);
+  const irnNumber = text(dto.irn?.irnNumber);
+  const signedQr = text(dto.irn?.signedQr);
 
   doc.lineWidth(1).rect(left, y, pageWidth, 30).stroke();
   doc.fontSize(12).font("Helvetica-Bold").text("SERVICE INVOICE", left, y + 8, { width: pageWidth, align: "center" });
@@ -106,16 +78,16 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
   ].find(p => fs.existsSync(p)) || "";
 
+  // HEADER: Logo Only (Centered)
+  const headerY = y;
   if (logoPath) {
-    // Center logo above company name
-    doc.image(logoPath, left + pageWidth / 2 - 25, y, { width: 50 });
-    y += 55;
+    doc.image(logoPath, left + pageWidth / 2 - 25, headerY, { width: 50 });
   }
+  // Company name text removed as per requirements
+  doc.fillColor("black");
+  y = headerY + 60;
 
-  doc.fontSize(18).font("Helvetica-Bold").text(companyName, left, y, { width: pageWidth, align: "center" });
-  y += advance(companyName, 18);
-
-  const companyLine = `${address}, ${city} - ${pincode}.`;
+  const companyLine = address; // Source strictly from the address precisely as in settings
   doc.fontSize(9).font("Helvetica").text(companyLine, left, y, { width: pageWidth, align: "center" });
   y += advance(companyLine, 9);
   const contactLine = `Phone: ${phone}. Email: ${email}.`;
@@ -130,8 +102,8 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.rect(left, y, pageWidth, irnBoxHeight).stroke();
   const irnTextStart = y + 20;
   doc.fontSize(9).font("Helvetica")
-    .text(`Ack No : ${dummy.ackNo}`, left + 8, irnTextStart)
-    .text(`Ack Date : ${dummy.ackDate}`, left + 8, irnTextStart + 16)
+    .text(`Ack No : ${dto.irn?.ackNumber || ""}`, left + 8, irnTextStart)
+    .text(`Ack Date : ${dto.irn?.ackDate || ""}`, left + 8, irnTextStart + 16)
     .text(`IRN No : ${irnNumber}`, left + 8, irnTextStart + 32, { width: pageWidth - 120 });
   const qrDataUrl = await QRCode.toDataURL(signedQr);
   const base64 = qrDataUrl.replace(/^data:image\/png;base64,/, "");
@@ -154,25 +126,36 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.text(`P.O. Date : ${poDate}`, mid, y + 70 - 12);
   y += infoBoxHeight;
 
-  const buyerBoxHeight = 112;
-  doc.rect(left, y, pageWidth / 2, buyerBoxHeight).stroke();
-  doc.rect(left + pageWidth / 2, y, pageWidth / 2, buyerBoxHeight).stroke();
-  doc.fontSize(9).font("Helvetica-Bold").text("Details of Buyer (Bill To)", left + 8, y + 6);
-  doc.fontSize(9).font("Helvetica-Bold").text("Details of Consignee (Ship to)", left + pageWidth / 2 + 8, y + 6);
-  doc.font("Helvetica")
-    .text(`Name : ${buyerName}`, left + 8, y + 22)
-    .text(`Address : ${buyerAddressFull}`, left + 8, y + 38, { width: pageWidth / 2 - 16 })
-    .text(`State : ${buyerState}`, left + 8, y + 68)
-    .text(`State Code : ${buyerStateCode}`, left + 8, y + 82)
-    .text(`GSTIN No : ${buyerGstin}`, left + 8, y + 96);
+  // DYNAMIC BUYER/CONSIGNEE BLOCKS
+  const boxInnerMargin = 8;
+  const boxWidth = pageWidth / 2;
+  const startY = y;
 
-  doc.font("Helvetica")
-    .text(`Name : ${buyerName}`, left + pageWidth / 2 + 8, y + 22)
-    .text(`Address : ${buyerAddressFull}`, left + pageWidth / 2 + 8, y + 38, { width: pageWidth / 2 - 16 })
-    .text(`State : ${buyerState}`, left + pageWidth / 2 + 8, y + 68)
-    .text(`State Code : ${buyerStateCode}`, left + pageWidth / 2 + 8, y + 82)
-    .text(`GSTIN No : ${buyerGstin}`, left + pageWidth / 2 + 8, y + 96);
-  y += buyerBoxHeight + 10;
+  const drawAddressBlock = (title: string, xPos: number) => {
+    let currY = startY + 6;
+    doc.fontSize(9).font("Helvetica-Bold").text(title, xPos + boxInnerMargin, currY);
+    currY += 14;
+    doc.font("Helvetica")
+      .text(`Name : ${buyerName}`, xPos + boxInnerMargin, currY);
+    currY += advance(`Name : ${buyerName}`, 9, boxWidth - 16);
+    doc.text(`Address : ${buyerAddressFull}`, xPos + boxInnerMargin, currY, { width: boxWidth - 16 });
+    currY += advance(`Address : ${buyerAddressFull}`, 9, boxWidth - 16);
+    doc.text(`State : ${buyerState}`, xPos + boxInnerMargin, currY);
+    currY += 12;
+    doc.text(`State Code : ${buyerStateCode}`, xPos + boxInnerMargin, currY);
+    currY += 12;
+    doc.text(`GSTIN No : ${buyerGstin}`, xPos + boxInnerMargin, currY);
+    currY += 14;
+    return currY - startY;
+  };
+
+  const h1 = drawAddressBlock("Details of Buyer (Bill To)", left);
+  const h2 = drawAddressBlock("Details of Consignee (Ship to)", left + boxWidth);
+  const finalBoxHeight = Math.max(h1, h2, 80); // Ensure a minimum height for aesthetics
+
+  doc.rect(left, startY, boxWidth, finalBoxHeight).stroke();
+  doc.rect(left + boxWidth, startY, boxWidth, finalBoxHeight).stroke();
+  y = startY + finalBoxHeight + 10;
 
   const colWidths = [20, 140, 50, 25, 30, 45, 55, 30, 35, 30, 35, 40];
   const headers = [
@@ -201,10 +184,7 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   y += rowHeight;
 
   doc.font("Helvetica").fontSize(8);
-  const items = dto.items && dto.items.length > 0 ? dto.items : [
-    { description: "Engineering Services NOVEMBER 2025 Tracking Number: IN55824001", quantity: 1, rate: 72775, hsnSac: "998719", cgstRate: 9, sgstRate: 9, igstRate: 0, amount: 85787.5 },
-    { description: "Laptop Charges NOVEMBER 2025 Tracking Number: IN55824001", quantity: 1, rate: 3000, hsnSac: "998719", cgstRate: 9, sgstRate: 9, igstRate: 0, amount: 3540 },
-  ];
+  const items = dto.items || [];
 
   items.forEach((item, idx) => {
     x = left;

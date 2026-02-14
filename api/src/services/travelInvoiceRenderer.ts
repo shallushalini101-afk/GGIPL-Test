@@ -16,8 +16,8 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   const left = doc.page.margins.left;
   let y = doc.page.margins.top;
 
-  doc.fontSize(10).text("Copyright © 2026 GG Instruments Pvt Ltd", left, y, { width: pageWidth, align: "center" });
-  y += 18;
+  // Copyright header removed as per requirements
+  y += 10;
 
   // LOGO
   const logoPath = [
@@ -26,17 +26,17 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
     path.join(__dirname, "..", "..", "assets", "gg-logo.png"),
   ].find(p => fs.existsSync(p)) || "";
 
+  // HEADER: Logo Only (Centered)
+  const headerY = y;
   if (logoPath) {
-    doc.image(logoPath, left + pageWidth / 2 - 25, y, { width: 50 });
-    y += 60;
+    doc.image(logoPath, left + pageWidth / 2 - 25, headerY, { width: 50 });
   }
-
-  doc.fontSize(16).fillColor("#C20000").text("GG Instruments Pvt Ltd", left, y, { width: pageWidth, align: "center" });
+  // Company name text removed
   doc.fillColor("black");
-  y += 18;
+  y = headerY + 60;
 
   const addrLine = `${dto.company.address}, ${dto.company.city} - ${dto.company.pincode}.`;
-  doc.fontSize(9).text(addrLine, left, y, { width: pageWidth, align: "center" });
+  doc.fontSize(9).font("Helvetica").text(addrLine, left, y, { width: pageWidth, align: "center" });
   y += doc.heightOfString(addrLine, { width: pageWidth }) + 4;
   const contactLine = `Phone No: ${dto.company.phone}. E-mail: ${dto.company.email}.`;
   doc.text(contactLine, left, y, { width: pageWidth, align: "center" });
@@ -50,9 +50,9 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   doc.rect(left, y, pageWidth, irnHeight).stroke();
   const irnTextStart = y + 16;
   doc.fontSize(9)
-    .text(`Ack No : ${dto.irn?.ackNo || "N/A"}`, left + 8, irnTextStart)
-    .text(`Ack Date : ${dto.irn?.ackDate || "N/A"}`, left + 8, irnTextStart + 16)
-    .text(`IRN No : ${dto.irn?.irnNumber || "N/A"}`, left + 8, irnTextStart + 32, { width: pageWidth - 120 });
+    .text(`Ack No : ${dto.irn?.ackNo || ""}`, left + 8, irnTextStart)
+    .text(`Ack Date : ${dto.irn?.ackDate || ""}`, left + 8, irnTextStart + 16)
+    .text(`IRN No : ${dto.irn?.irnNumber || ""}`, left + 8, irnTextStart + 32, { width: pageWidth - 120 });
 
   if (dto.irn?.irnNumber) {
     const qrDataUrl = await QRCode.toDataURL(dto.irn.irnNumber);
