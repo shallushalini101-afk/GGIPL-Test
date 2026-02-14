@@ -112,6 +112,7 @@ export default function CompanySettingsPage() {
       defaultIgstRate: Number(invoiceForm.defaultIgstRate),
     };
     if (!payload.state) payload.state = "29";
+    payload.country = "India";
 
     const parsed = invoiceSettingsSchema.safeParse(payload);
     if (!parsed.success) {
