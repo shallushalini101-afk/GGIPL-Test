@@ -261,13 +261,24 @@ export class DocumentIrnService {
             }
 
             // 3. Success - Update DB
-            console.log(`[TaxPro] Full Success Response for ${docId}:`, JSON.stringify(response, null, 2));
-            const info = response.InfoDtls?.[0]?.Desc || (response as any).Data?.InfoDtls?.[0]?.Desc || (response as any).Data?.[0]?.Desc;
+            const responseKeys = Object.keys(response);
+            console.log(`[TaxPro] Success! Doc: ${docId}, Keys: ${responseKeys.join(", ")}`);
+
+            // Try all known variations of success data location
+            const info =
+                response.InfoDtls?.[0]?.Desc ||
+                (response as any).Data?.InfoDtls?.[0]?.Desc ||
+                (response as any).Data?.[0]?.Desc ||
+                (response as any).Data?.Desc ||
+                (response as any).Desc ||
+                (Array.isArray(response.Data) ? response.Data[0]?.Desc : null);
 
             if (!info) {
-                console.error(`[TaxPro] Missing InfoDetails in successful response. Keys available: ${Object.keys(response).join(", ")}`);
+                console.error(`[TaxPro] Failed to find InfoDetails in success response. Full body: ${JSON.stringify(response)}`);
                 throw { status: 502, message: "Vendor success but missing InfoDetails", details: response };
             }
+
+            console.log(`[TaxPro] Successfully extracted IRN: ${info.Irn?.substring(0, 10)}...`);
 
             const irnData: any = {
                 irnNumber: info.Irn,
