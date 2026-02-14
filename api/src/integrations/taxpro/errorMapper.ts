@@ -6,12 +6,36 @@ export interface TaxProErrorMapping {
 }
 
 /**
+ * Check if the response indicates a duplicate IRN
+ */
+export function isTaxProDuplicate(errorDetails: any): boolean {
+    const errorMessage = errorDetails?.ErrorDetails?.[0]?.ErrorMessage || '';
+    const errorCode = String(errorDetails?.ErrorDetails?.[0]?.ErrorCode || '');
+    const lowerMsg = errorMessage.toLowerCase();
+
+    const isDuplicate = (
+        lowerMsg.includes('duplicate') ||
+        lowerMsg.includes('already generated') ||
+        lowerMsg.includes('irn already') ||
+        errorCode === 'DUPLICATE_IRN' ||
+        errorCode === '2150'
+    );
+    console.log(`[isTaxProDuplicate] Code: ${errorCode}, Msg: ${errorMessage}, Result: ${isDuplicate}`);
+    return isDuplicate;
+}
+
+/**
  * Map TaxPro error details to internal error codes and user-friendly messages
  */
 export function mapTaxProError(errorDetails: any): TaxProErrorMapping {
+    if (isTaxProDuplicate(errorDetails)) {
+        return {
+            code: 'IRN_ALREADY_GENERATED',
+            message: 'IRN has already been generated for this invoice.'
+        };
+    }
     const errorMessage = errorDetails?.ErrorDetails?.[0]?.ErrorMessage || '';
-    const errorCode = errorDetails?.ErrorDetails?.[0]?.ErrorCode || '';
-
+    const errorCode = String(errorDetails?.ErrorDetails?.[0]?.ErrorCode || '');
     const lowerMsg = errorMessage.toLowerCase();
 
     // Token/Authentication errors
@@ -20,15 +44,6 @@ export function mapTaxProError(errorDetails: any): TaxProErrorMapping {
         return {
             code: 'TAXPRO_TOKEN_INVALID',
             message: 'Authentication with GST provider failed. Please try again.'
-        };
-    }
-
-    // Duplicate IRN errors
-    if (lowerMsg.includes('duplicate') || lowerMsg.includes('already generated') ||
-        lowerMsg.includes('irn already') || errorCode === 'DUPLICATE_IRN') {
-        return {
-            code: 'IRN_ALREADY_GENERATED',
-            message: 'IRN has already been generated for this invoice.'
         };
     }
 

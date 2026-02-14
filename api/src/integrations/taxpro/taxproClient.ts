@@ -2,6 +2,7 @@
 import axios, { AxiosInstance } from "axios";
 import { taxproConfig } from "../../config/taxpro";
 import { TaxProAuthResponse, TaxProCancelResponse, TaxProError, TaxProGenerateResponse, TaxProGetIrnResponse } from "./types";
+import { isTaxProDuplicate } from "./errorMapper";
 
 interface TokenCacheEntry {
     token: string;
@@ -180,21 +181,9 @@ class TaxProClient {
 
             if (isTokenInvalid) {
                 // CHANGE 2: Tightened duplicate detection (no Status='0' check)
-                if (detectDuplicate && errorData) {
-                    const errorMsg = errorData.ErrorDetails?.[0]?.ErrorMessage || '';
-                    const errorCode = errorData.ErrorDetails?.[0]?.ErrorCode || '';
-
-                    // Only treat as duplicate based on specific error messages/codes
-                    const isDuplicate =
-                        errorMsg.toLowerCase().includes('duplicate') ||
-                        errorMsg.toLowerCase().includes('already generated') ||
-                        errorMsg.toLowerCase().includes('irn already') ||
-                        errorCode === 'DUPLICATE_IRN'; // Known duplicate error code
-
-                    if (isDuplicate) {
-                        console.log('[TaxPro] Duplicate/processed error detected, NOT retrying generate');
-                        throw { ...err, isDuplicateError: true }; // Flag for Get IRN recovery
-                    }
+                if (detectDuplicate && isTaxProDuplicate(errorData)) {
+                    console.log('[TaxPro] Duplicate/processed error detected, NOT retrying generate');
+                    throw { ...err, isDuplicateError: true }; // Flag for Get IRN recovery
                 }
 
                 console.log('[TaxPro] Token error detected, refreshing and retrying once...');

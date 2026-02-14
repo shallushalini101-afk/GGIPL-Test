@@ -8,7 +8,7 @@ import {
     buildTravelInvoiceIrnPayload
 } from "./irnPayloadBuilder";
 import { IrnStatus, Prisma } from "@prisma/client";
-import { mapTaxProError, createTaxProErrorDetails } from "../integrations/taxpro/errorMapper";
+import { mapTaxProError, createTaxProErrorDetails, isTaxProDuplicate } from "../integrations/taxpro/errorMapper";
 import { createErrorResponse } from "../utils/apiResponse";
 
 export type DocumentType = "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE" | "TRAVEL_INVOICE";
@@ -245,7 +245,7 @@ export class DocumentIrnService {
                 rawResponse = result.rawResponse;
             } catch (err: any) {
                 const errorCode = err.response?.data?.ErrorDetails?.[0]?.ErrorCode;
-                if (errorCode === "DUPLICATE_IRN" || err.isDuplicateError) {
+                if (isTaxProDuplicate(err.response?.data) || err.isDuplicateError) {
                     console.log(`[DocumentIrnService] Duplicate detected for ${docType} ${docId}. Attempting auto-sync...`);
                     try {
                         return await this.syncDocumentIrn(tx, docType, docId, userId);
@@ -265,9 +265,10 @@ export class DocumentIrnService {
 
             // Standard nic success is Status 1.
             if (response.Status === "0" || response.Status === 0) {
-                const errorCode = response.ErrorDetails?.[0]?.ErrorCode;
+                const isDup = isTaxProDuplicate(response);
+                console.log(`[DocumentIrnService] Status 0 body found. isDup: ${isDup}`);
                 // Check for duplicate in body (sometimes returned as 200 OK with Status 0)
-                if (errorCode === "DUPLICATE_IRN") {
+                if (isDup) {
                     console.log(`[DocumentIrnService] Duplicate detected in response body for ${docType} ${docId}. Triggering sync...`);
                     try {
                         return await this.syncDocumentIrn(tx, docType, docId, userId);
