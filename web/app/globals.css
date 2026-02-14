@@ -151,8 +151,9 @@ button:active,
 }
 
 /* Create/Add/New = Red (Primary) per user request */
-.btn-action-create {
-  @apply bg-primary text-white border-primary hover:bg-black hover:border-black;
+.btn-action-create,
+.auth-button {
+  @apply bg-[#E00000] text-white border-[#E00000] hover:bg-red-700 hover:border-red-700 rounded;
 }
 
 /* Delete/Void = Red (Destructive) */
@@ -351,7 +352,7 @@ button:active,
 }
 
 .auth-card-title {
-  @apply px-8 py-6 text-xl font-bold text-textPrimary border-b border-gray-50 bg-gray-50/50;
+  @apply px-4 py-3 text-sm text-textPrimary border-b border-gray-300 bg-white;
 }
 
 .auth-card-body {
@@ -363,12 +364,9 @@ button:active,
 }
 
 .auth-label {
-  @apply text-sm font-semibold text-textMuted text-right;
+  @apply text-sm font-normal text-textPrimary text-right;
 }
 
-.auth-input {
-  /* Inherits from regular input */
-}
 
 .auth-actions {
   @apply col-span-2 flex items-center gap-4 mt-2;

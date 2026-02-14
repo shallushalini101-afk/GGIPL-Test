@@ -1,8 +1,14 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api";
 
+let accessToken: string | null = null;
+let refreshPromise: Promise<string | null> | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
 export function getToken() {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("token");
+  return accessToken;
 }
 
 export function showToast(message: string, type: "success" | "error") {
@@ -11,49 +17,75 @@ export function showToast(message: string, type: "success" | "error") {
   }
 }
 
-// Clean up error messages to remove UUIDs and technical IDs
-function cleanErrorMessage(message: string): string {
-  if (!message) return message;
-
-  // Remove UUIDs (e.g., "123e4567-e89b-12d3-a456-426614174000")
-  let cleaned = message.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "the record");
-
-  // Remove "with id ..." phrases
-  cleaned = cleaned.replace(/\s+with id [^\s]+/gi, "");
-
-  // Remove "id: ..." patterns
-  cleaned = cleaned.replace(/\bid:\s*[^\s,;.]+/gi, "");
-
-  // Clean up double spaces
-  cleaned = cleaned.replace(/\s+/g, " ").trim();
-
-  return cleaned;
+async function performRefresh(): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error("Refresh failed");
+    const data = await res.json();
+    accessToken = data.accessToken;
+    return data.accessToken;
+  } catch (err) {
+    accessToken = null;
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
+    }
+    return null;
+  } finally {
+    refreshPromise = null;
+  }
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit & { silent?: boolean } = {}): Promise<T> {
-  const token = getToken();
   const headers = new Headers(options.headers || {});
   headers.set("Content-Type", "application/json");
+
+  let token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
+  const fetchOptions: RequestInit = {
+    ...options,
+    headers,
+    credentials: "include",
+  };
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers,
-    });
+    res = await fetch(`${API_BASE_URL}${path}`, fetchOptions);
   } catch (err) {
     const msg = "API unreachable. Ensure the backend is running.";
     if (!options.silent) showToast(msg, "error");
     throw new Error(msg);
   }
 
-  if (res.status === 401 && typeof window !== "undefined") {
-    localStorage.removeItem("token");
-    window.location.href = "/login";
-    throw new Error("Unauthorized");
+  // Handle 401 Unauthorized - Attempt Refresh
+  if (res.status === 401 && !path.includes("/auth/refresh") && !path.includes("/auth/login")) {
+    if (!refreshPromise) {
+      refreshPromise = performRefresh();
+    }
+
+    const newToken = await refreshPromise;
+    if (newToken) {
+      // Retry original request
+      const retryHeaders = new Headers(options.headers || {});
+      retryHeaders.set("Content-Type", "application/json");
+      retryHeaders.set("Authorization", `Bearer ${newToken}`);
+
+      const retryRes = await fetch(`${API_BASE_URL}${path}`, {
+        ...options,
+        headers: retryHeaders,
+        credentials: "include",
+      });
+
+      if (retryRes.ok) return retryRes.json();
+      res = retryRes; // If still failing, fall through to error handling
+    } else {
+      throw new Error("Unauthorized");
+    }
   }
+
   if (!res.ok) {
     const raw = await res.json().catch(() => ({}));
 
@@ -63,13 +95,7 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
     if (res.status === 401) {
       message = "Invalid email or password";
     } else if (raw.message && typeof raw.message === "string") {
-      // If backend provides a message, clean it and use it
-      if (raw.details && Array.isArray(raw.details) && raw.details.length > 0) {
-        const first = raw.details[0];
-        message = `${first.ErrorMessage} (Code: ${first.ErrorCode})`;
-      } else {
-        message = cleanErrorMessage(raw.message);
-      }
+      message = raw.message;
     } else if (res.status === 400) {
       message = "Invalid input. Please check your data and try again.";
     } else if (res.status === 403) {
@@ -77,22 +103,20 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
     } else if (res.status === 404) {
       message = "Resource not found.";
     } else if (res.status === 409) {
-      message = "This record already exists or conflicts with existing data.";
+      message = "This record already exists.";
     } else if (res.status >= 500) {
       message = "Server error. Please try again later.";
     }
 
-    // Only show toast for user-facing errors
     if (!options.silent) {
       showToast(message, "error");
     }
 
-    // Create error object with details for programmatic handling
     const err: any = new Error(message);
     err.status = res.status;
-    err.errors = raw.errors; // Keep validation errors for form handling
-    err.rawMessage = raw.message; // Keep raw message for debugging
+    err.rawMessage = raw.message;
     throw err;
   }
+
   return res.json();
 }
