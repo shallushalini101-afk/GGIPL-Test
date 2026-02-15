@@ -30,6 +30,7 @@ export default function EditPurchaseOrderPage() {
     total: 0,
     hsnSac: "",
     gstRate: 0,
+    billingType: "MONTHLY_FEE",
   });
   const [form, setForm] = useState<any>({
     items: [],

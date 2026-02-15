@@ -416,7 +416,12 @@ export default function PurchaseOrderDetailPage() {
                             </div>
                           </td>
                           <td>
-                            <span className={billingBadge(item.billingType)}>{item.billingType || "Monthly"}</span>
+                            <span className={billingBadge(item.billingType)}>
+                              {item.billingType === "MONTHLY_FEE" ? "Monthly Fee" :
+                                item.billingType === "ONE_TIME" ? "One Time" :
+                                  item.billingType === "REIMBURSEMENT_LIMIT" ? "Reimbursement Limit" :
+                                    (item.billingType || "Monthly")}
+                            </span>
                           </td>
                           <td>{formatCurrency(item.unitPrice || 0)}</td>
                           <td>{item.quantity}</td>

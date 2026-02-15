@@ -333,7 +333,18 @@ export async function createPurchaseOrder(req: Request, res: Response) {
       reimbursementLimit: data.reimbursementLimit ?? null,
       reportingManager: data.reportingManager ?? null,
       isActive: data.isActive ?? true,
-      items: { create: data.items },
+      items: {
+        create: data.items.map((i: any) => ({
+          serviceId: i.serviceId,
+          description: i.description,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          total: i.total,
+          hsnSac: i.hsnSac,
+          gstRate: i.gstRate || 0,
+          billingType: i.billingType || "MONTHLY_FEE",
+        })),
+      },
       employees: { create: data.employeeIds.map((id: string) => ({ employeeId: id })) },
     },
     include: { items: { include: { service: true } }, account: true, employees: { include: { employee: true } } },
@@ -383,7 +394,8 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
       return res.status(400).json({ message: "End date cannot be before start date" });
     }
   }
-  if (data.billingType === "REIMBURSEMENT_LIMIT" && (!data.reimbursementLimit || Number(data.reimbursementLimit) <= 0)) {
+  const items = data.items || existing.items || [];
+  if (items.some((i: any) => i.billingType === "REIMBURSEMENT_LIMIT") && (!data.reimbursementLimit || Number(data.reimbursementLimit) <= 0)) {
     return res.status(400).json({ message: "Reimbursement limit must be greater than 0" });
   }
 
@@ -441,7 +453,19 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
       reimbursementLimit: data.reimbursementLimit ?? existing.reimbursementLimit,
       reportingManager: data.reportingManager ?? existing.reportingManager,
       isActive: data.isActive ?? existing.isActive,
-      items: data.items ? { deleteMany: {}, create: data.items } : undefined,
+      items: data.items ? {
+        deleteMany: {},
+        create: data.items.map((i: any) => ({
+          serviceId: i.serviceId,
+          description: i.description,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          total: i.total,
+          hsnSac: i.hsnSac,
+          gstRate: i.gstRate || 0,
+          billingType: i.billingType || "MONTHLY_FEE",
+        })),
+      } : undefined,
       employees: data.employeeIds
         ? { deleteMany: {}, create: data.employeeIds.map((employeeId: string) => ({ employeeId })) }
         : undefined,
