@@ -77,7 +77,6 @@ model PurchaseOrder {
   totalAmount             Decimal?                @db.Decimal(12, 2)
   status                  POStatus                @default(ORIGINAL)
   serviceType             POServiceType           @default(SERVICES)
-  billingType             POBillingType           @default(ONE_TIME)
   reimbursementLimit      Decimal?                @db.Decimal(12, 2)
   isActive                Boolean                 @default(true)
   parentPoId              String?
