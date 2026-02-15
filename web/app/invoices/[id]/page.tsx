@@ -533,7 +533,7 @@ export default function InvoiceDetailPage() {
                 onClick={onSaveDraft}
                 disabled={saving}
                 ariaLabel="Save Draft"
-                className="bg-green-500 text-white border-green-500 hover:bg-green-600 hover:border-green-600"
+                className="btn-action-success"
               />
             )}
             <IconButton

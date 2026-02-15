@@ -150,6 +150,11 @@ button:active,
   @apply bg-primary text-white border-primary hover:bg-black hover:border-black;
 }
 
+/* Success = Green */
+.btn-action-success {
+  @apply bg-green-500 text-white border-green-500 hover:bg-green-600 hover:border-green-600;
+}
+
 /* Create/Add/New = Red (Primary) per user request */
 .btn-action-create,
 .auth-button {

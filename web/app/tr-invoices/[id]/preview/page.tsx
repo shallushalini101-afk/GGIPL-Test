@@ -151,7 +151,7 @@ export default function TravelInvoicePreviewPage() {
               <IconButton
                 icon={<Pencil className="h-4 w-4" />}
                 tooltip="Edit Invoice"
-                onClick={() => router.push(`/travel-invoices/${id}?edit=1`)}
+                onClick={() => router.push(`/tr-invoices/${id}?edit=1`)}
                 ariaLabel="Edit Invoice"
               />
               {/* <IconButton

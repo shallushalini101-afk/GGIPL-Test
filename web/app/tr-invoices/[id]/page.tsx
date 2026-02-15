@@ -555,9 +555,14 @@ export default function TravelInvoiceDetailPage() {
             ariaLabel="Download PDF"
           />
           {editMode && (
-            <button className="btn-success" type="button" onClick={onSaveDraft} disabled={saving || !dirty}>
-              <Save className="h-4 w-4" />
-            </button>
+            <IconButton
+              icon={<Save className="h-4 w-4" />}
+              tooltip="Save Draft"
+              onClick={onSaveDraft}
+              disabled={saving || !dirty}
+              ariaLabel="Save Draft"
+              className="btn-action-success"
+            />
           )}
           {statusChanged && !editMode && (
             <IconButton
