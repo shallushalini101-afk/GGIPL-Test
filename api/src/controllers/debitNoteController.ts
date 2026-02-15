@@ -44,9 +44,9 @@ export async function getDebitNote(req: Request, res: Response) {
     }
   });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
-  if (note.status === "CANCELLED") {
-    return res.status(400).json({ message: "This debit note is cancelled and cannot be modified or viewed" });
-  }
+  // if (note.status === "CANCELLED") {
+  //   return res.status(400).json({ message: "This debit note is cancelled and cannot be modified or viewed" });
+  // }
   return res.json(withTotals(note));
 }
 
@@ -149,9 +149,9 @@ export async function downloadDebitNotePdf(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.debitNote.findUnique({ where: { id } });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
-  if (note.status === "CANCELLED") {
-    return res.status(400).json({ message: "This debit note is cancelled and cannot be modified or viewed" });
-  }
+  // if (note.status === "CANCELLED") {
+  //   return res.status(400).json({ message: "This debit note is cancelled and cannot be modified or viewed" });
+  // }
   const pdfBuffer = await generateDebitNotePdf(id);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename=debit-note-${id}.pdf`);

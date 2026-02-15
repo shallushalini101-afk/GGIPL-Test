@@ -216,9 +216,9 @@ export async function downloadCreditNotePdf(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.creditNote.findUnique({ where: { id } });
   if (!note) return res.status(404).json({ message: "Credit note not found" });
-  if (note.status === "CANCELLED") {
-    return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
-  }
+  // if (note.status === "CANCELLED") {
+  //   return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  // }
   const pdfBuffer = await generateCreditNotePdf(id);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename=credit-note-${id}.pdf`);

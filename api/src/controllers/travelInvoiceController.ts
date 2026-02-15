@@ -279,9 +279,9 @@ export async function downloadTravelInvoicePdf(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
-  if (invoice.status === "CANCELLED") {
-    return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
-  }
+  // if (invoice.status === "CANCELLED") {
+  //   return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  // }
   const pdfBuffer = await generateTravelInvoicePdf(id);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename=travel-invoice-${id}.pdf`);
