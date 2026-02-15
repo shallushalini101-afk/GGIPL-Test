@@ -231,7 +231,7 @@ export default function PurchaseOrdersPage() {
                           </div>
                         )}
                         <div className="text-[11px] text-textMuted mt-1 uppercase font-medium border-t border-dashed border-gray-200 pt-1">
-                          Inv: <span className="text-red-600 font-bold">{formatCurrency(po.cumulativeInvoicedAmount || 0)}</span>
+                          Utilized: <span className="text-red-600 font-bold">{formatCurrency((Number(po.cumulativeInvoicedAmount || 0) + Number(po.cumulativeAdvanceIssued || 0) + Number(po.cumulativeTravelInvoicedAmount || 0)))}</span>
                         </div>
                       </div>
                     ),
@@ -259,20 +259,20 @@ export default function PurchaseOrdersPage() {
                             <span className="text-gray-500 uppercase font-medium">ES Inv:</span>
                             <span className="font-bold text-red-600">{formatCurrency(esInv).replace("₹", "₹ ")}</span>
                           </div>
-                          {(trInv > 0 || getServiceIcon((po.items || [])[0]?.service) === Plane) && (
-                            <div className="flex justify-between items-center border-b border-gray-100 pb-1">
-                              <span className="text-gray-500 uppercase font-medium">Travel Inv:</span>
-                              <span className="font-bold text-blue-600">{formatCurrency(trInv).replace("₹", "₹ ")}</span>
-                            </div>
-                          )}
-                          {adv > 0 && (
-                            <div className="flex justify-between items-center border-b border-gray-100 pb-1">
-                              <span className="text-gray-500 uppercase font-medium">Advance:</span>
-                              <span className="font-bold text-gray-900">{formatCurrency(adv).replace("₹", "₹ ")}</span>
-                            </div>
-                          )}
+                          <div className="flex justify-between items-center border-b border-gray-100 pb-1">
+                            <span className="text-gray-500 uppercase font-medium">Travel Inv:</span>
+                            <span className="font-bold text-blue-600">{formatCurrency(trInv).replace("₹", "₹ ")}</span>
+                          </div>
+                          <div className="flex justify-between items-center border-b border-gray-100 pb-1">
+                            <span className="text-gray-500 uppercase font-medium">Advance:</span>
+                            <span className="font-bold text-purple-600">{formatCurrency(adv).replace("₹", "₹ ")}</span>
+                          </div>
+                          <div className="flex justify-between items-center pt-1 border-t border-dashed border-gray-200 mt-1">
+                            <span className="text-gray-600 font-semibold uppercase">Total Util:</span>
+                            <span className="font-bold text-red-600">{formatCurrency(esInv + adv + trInv).replace("₹", "₹ ")}</span>
+                          </div>
                           <div className="flex justify-between items-center pt-1">
-                            <span className="text-gray-600 font-bold">Balance:</span>
+                            <span className="text-gray-600 font-bold uppercase">Balance:</span>
                             <span className="font-bold text-green-600">{formatCurrency(balance).replace("₹", "₹ ")}</span>
                           </div>
                           <button

@@ -108,6 +108,7 @@ export async function listPurchaseOrders(req: Request, res: Response) {
   const allParentMap = new Map<string, string | null>(allPos.map((po) => [po.id, po.parentPoId || null]));
   const allRootCache = new Map<string, string>();
   const allAmendCache = new Map<string, number>();
+
   const getAllRootId = (poId: string) => {
     if (allRootCache.has(poId)) return allRootCache.get(poId)!;
     let current = poId;
@@ -119,6 +120,7 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     allRootCache.set(poId, current);
     return current;
   };
+
   const getAllAmendmentNumber = (poId: string) => {
     if (allAmendCache.has(poId)) return allAmendCache.get(poId)!;
     let count = 0;
@@ -130,6 +132,7 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     allAmendCache.set(poId, count);
     return count;
   };
+
   const cumulativeByRoot = new Map<string, number>();
   const breakdownByRoot = new Map<string, Array<{ amendmentNumber: number; totalAmount: number }>>();
   allPos.forEach((po) => {
@@ -185,7 +188,10 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     const rootId = getRootId(po.id);
     const cumulativeAmount = cumulativeByRoot.get(rootId) || poAmount;
     const cumulativeInvoicedAmount = cumulativeInvoicedByRoot.get(rootId) || 0;
-    const cumulativeBalanceAmount = Math.max(0, cumulativeAmount - cumulativeInvoicedAmount);
+    const cumulativeAdv = cumulativeAdvanceByRoot.get(rootId) || 0;
+    const cumulativeTrInv = cumulativeTravelInvByRoot.get(rootId) || 0;
+    const totalUtilized = cumulativeInvoicedAmount + cumulativeAdv + cumulativeTrInv;
+    const cumulativeBalanceAmount = Math.max(0, cumulativeAmount - totalUtilized);
     return {
       ...po,
       poAmount,

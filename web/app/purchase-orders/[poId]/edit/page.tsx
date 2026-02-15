@@ -69,9 +69,9 @@ export default function EditPurchaseOrderPage() {
       validFrom: data.validFrom?.slice(0, 10),
       validTo: data.validTo?.slice(0, 10),
       totalAmount: Number(data.totalAmount || 0),
-      status: data.status,
       serviceType: data.serviceType || "SERVICES",
       reportingManager: data.reportingManager || "",
+      reimbursementLimit: Number(data.reimbursementLimit || 0),
 
       remarks: data.remarks || "",
       isActive: data.isActive,
@@ -250,6 +250,20 @@ export default function EditPurchaseOrderPage() {
                 />
                 {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
               </div>
+              {(form.items || []).some((i: any) => i.billingType === "REIMBURSEMENT_LIMIT") && (
+                <div>
+                  <label className="text-sm text-textMuted">Reimbursement Limit</label>
+                  <input
+                    type="number"
+                    className="input mt-2"
+                    value={form.reimbursementLimit || ""}
+                    placeholder="e.g., 5000"
+                    onChange={(e) => setForm({ ...form, reimbursementLimit: e.target.value ? Number(e.target.value) : 0 })}
+                    disabled={metadataOnly}
+                  />
+                  {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
+                </div>
+              )}
               <div>
                 <label className="text-sm text-textMuted">Account</label>
                 <select className="input mt-2" disabled={metadataOnly} value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
@@ -302,14 +316,12 @@ export default function EditPurchaseOrderPage() {
             </div>
           </div>
 
-
           <div className="space-y-4">
             <div className="form-section-title">PO Items</div>
             <button className="btn mt-2" disabled={itemsLocked} onClick={addItem} type="button">
               <Plus className="h-4 w-4" />
               Add Item
             </button>
-
             <div className="table-wrap">
               <table className="table">
                 <thead>
