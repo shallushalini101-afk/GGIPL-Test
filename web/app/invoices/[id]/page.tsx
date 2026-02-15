@@ -56,13 +56,31 @@ export default function InvoiceDetailPage() {
       sgstRate: Number(i.sgstRate || 0),
       igstRate: Number(i.igstRate || 0),
     }));
+
+    // Calculate initial totals
+    const initialItems = items.length > 0 ? items : [createEmptyItem()];
+    const defaults = resolveDefaults(taxType);
+    const mode: TaxCalculationMode = (invoiceSettings.taxCalculationMode || "TAX_EXCLUSIVE") as TaxCalculationMode;
+
+    // We can't trust the stored totals completely if they are 0, OR we just want consistent UI
+    // So let's recalc using the utility.
+    const totals = calculateInvoiceTotals(initialItems, mode, defaults, {
+      applyDefaultsOnZero: true,
+      useItemAmount: false,
+    });
+
     setForm({
       invoiceNumber: data.invoiceNumber || "",
       invoiceDate: data.invoiceDate?.slice(0, 10),
       employeeId: data.employeeId,
       poId: data.poId,
       taxType,
-      items: items.length > 0 ? items : [createEmptyItem()],
+      items: totals.items,
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      igst: totals.igst,
+      total: totals.total,
     });
     setDirty(false);
     setLoading(false);

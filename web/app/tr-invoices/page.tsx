@@ -106,7 +106,7 @@ export default function TravelInvoicesPage() {
                   <button
                     className="text-primary underline"
                     type="button"
-                    onClick={() => openDetails(inv.id)}
+                    onClick={() => openEdit(inv.id)}
                   >
                     {inv.trNumber}
                   </button>
