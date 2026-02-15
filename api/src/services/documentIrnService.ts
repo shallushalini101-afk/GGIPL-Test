@@ -468,25 +468,67 @@ export class DocumentIrnService {
                 }
             }
 
-            const { response, rawResponse } = await taxProClient.cancelEinvoice(
-                document.irnRecord.irnNumber,
-                normalizedReasonCode,
-                remark
-            );
+            try {
+                const { response, rawResponse } = await taxProClient.cancelEinvoice(
+                    document.irnRecord.irnNumber,
+                    normalizedReasonCode,
+                    remark
+                );
 
-            if (response.Status === "0" || response.Status === 0) {
-                throw { status: 400, message: `Cancellation Failed: ${response.ErrorDetails?.[0]?.ErrorMessage}`, details: response.ErrorDetails };
-            }
+                if (response.Status === "0" || response.Status === 0) {
+                    // Check for "Invoice is not active" error (already cancelled)
+                    const isAlreadyCancelled = response.ErrorDetails?.some((e: any) =>
+                        e.ErrorCode === '9999' ||
+                        e.ErrorMessage?.toLowerCase().includes('not active') ||
+                        e.ErrorMessage?.toLowerCase().includes('already cancelled')
+                    );
 
-            await tx.iRNRecord.update({
-                where: { id: document.irnRecord.id },
-                data: {
-                    status: "CANCELLED",
-                    cancelRequestJson: { reasonCode: normalizedReasonCode, remark },
-                    cancelResponseJson: rawResponse as any,
-                    cancelledAt: new Date(),
+                    if (isAlreadyCancelled) {
+                        console.log(`[DocumentIrnService] Invoice ${docId} reported as not active/cancelled. Syncing status...`);
+                        try {
+                            const getRes = await taxProClient.getIrn(document.irnRecord.irnNumber);
+                            const info = this.extractIrnInfo(getRes.response);
+
+                            if (info && (info.Status === 'CNL' || info.Status === 'CANCELLED')) {
+                                console.log(`[DocumentIrnService] Confirmed cancellation status from portal. Updating local DB.`);
+                                // Proceed to update DB as if cancellation succeeded
+                                await tx.iRNRecord.update({
+                                    where: { id: document.irnRecord.id },
+                                    data: {
+                                        status: "CANCELLED",
+                                        cancelRequestJson: { reasonCode: normalizedReasonCode, remark, note: "Synced from portal" },
+                                        cancelResponseJson: getRes.rawResponse as any,
+                                        cancelledAt: new Date(), // We don't have exact time, use now
+                                    }
+                                });
+                                // Fall through to document status update below
+                            } else {
+                                throw { status: 400, message: `Cancellation Failed: Invoice is not active but status on portal is ${info?.Status}`, details: response.ErrorDetails };
+                            }
+                        } catch (syncErr: any) {
+                            console.error("[DocumentIrnService] Failed to verify cancellation status:", syncErr);
+                            throw { status: 400, message: `Cancellation Failed: Invoice is not active and sync failed.`, details: response.ErrorDetails };
+                        }
+                    } else {
+                        throw { status: 400, message: `Cancellation Failed: ${response.ErrorDetails?.[0]?.ErrorMessage}`, details: response.ErrorDetails };
+                    }
+                } else {
+                    // Normal success path
+                    await tx.iRNRecord.update({
+                        where: { id: document.irnRecord.id },
+                        data: {
+                            status: "CANCELLED",
+                            cancelRequestJson: { reasonCode: normalizedReasonCode, remark },
+                            cancelResponseJson: rawResponse as any,
+                            cancelledAt: new Date(),
+                        }
+                    });
                 }
-            });
+            } catch (err: any) {
+                // Rethrow if it's the status 400 we just threw, otherwise wrap
+                if (err.status) throw err;
+                throw { status: 502, message: "Cancellation request failed", details: err.response?.data || err.message };
+            }
 
             const baseUpdate: any = { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN Cancelled" };
 
