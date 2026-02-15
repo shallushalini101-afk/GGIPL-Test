@@ -8,6 +8,8 @@ import { useToast } from "../../../../components/ToastProvider";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { ArrowLeft, Download, Eye, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
 
+import { CancellationModal } from "../../../../components/CancellationModal";
+
 export default function InvoicePreviewPage() {
   const params = useParams();
   const router = useRouter();
@@ -16,6 +18,7 @@ export default function InvoicePreviewPage() {
   const [loading, setLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [saving, setSaving] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const toast = useToast();
 
   const buildPdfUrl = () => {
@@ -78,11 +81,11 @@ export default function InvoicePreviewPage() {
     }
   }
 
-  async function onCancel() {
-    const reason = prompt("Enter cancellation reason:");
-    if (!reason) return;
+  function onCancelClick() {
+    setShowCancelModal(true);
+  }
 
-    if (!confirm("Are you sure you want to cancel this IRN? This action cannot be undone.")) return;
+  async function handleCancelSubmit(reason: string) {
     try {
       setSaving(true);
       await apiFetch(`/invoices/${id}/cancel-irn`, {
@@ -92,6 +95,7 @@ export default function InvoicePreviewPage() {
       await load();
       setPreviewUrl(buildPdfUrl()); // Refresh preview
       toast.push("IRN cancelled successfully.", "success");
+      setShowCancelModal(false);
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
@@ -177,7 +181,7 @@ export default function InvoicePreviewPage() {
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip={invoice.status === "CANCELLED" ? "Invoice is cancelled" : cancelInfo.message}
-                onClick={onCancel}
+                onClick={onCancelClick}
                 ariaLabel="Cancel IRN"
                 disabled={saving || !cancelInfo.isOpen || invoice.status === "CANCELLED"}
               />
@@ -205,6 +209,15 @@ export default function InvoicePreviewPage() {
           </div>
         </div>
       </div>
+
+      <CancellationModal
+        isOpen={showCancelModal}
+        onClose={() => setShowCancelModal(false)}
+        onSubmit={handleCancelSubmit}
+        isProcessing={saving}
+        title="Cancel Invoice IRN"
+        description="Are you sure you want to cancel this e-Invoice? This will mark the IRN as cancelled on the government portal. This action cannot be undone."
+      />
     </AppShell>
   );
 }

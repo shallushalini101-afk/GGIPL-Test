@@ -9,6 +9,8 @@ import { IconButton } from "../../../../components/ui/IconButton";
 import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
 import { formatDate } from "../../../../lib/dateUtils";
 
+import { CancellationModal } from "../../../../components/CancellationModal";
+
 export default function TravelInvoicePreviewPage() {
   const params = useParams();
   const router = useRouter();
@@ -17,6 +19,7 @@ export default function TravelInvoicePreviewPage() {
   const [loading, setLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [saving, setSaving] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const toast = useToast();
 
   const buildPdfUrl = () => {
@@ -69,13 +72,20 @@ export default function TravelInvoicePreviewPage() {
     }
   }
 
-  async function onCancel() {
-    if (!confirm("Cancel IRN for this travel invoice?")) return;
+  function onCancelClick() {
+    setShowCancelModal(true);
+  }
+
+  async function handleCancelSubmit(reason: string) {
     try {
       setSaving(true);
-      await apiFetch(`/travel-invoices/${id}/cancel`, { method: "POST" });
+      await apiFetch(`/travel-invoices/${id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reasonCode: "1", remark: reason }),
+      });
       await load();
       toast.push("IRN cancelled.", "success");
+      setShowCancelModal(false);
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
@@ -160,7 +170,7 @@ export default function TravelInvoicePreviewPage() {
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
                 tooltip={invoice.status === "CANCELLED" ? "Invoice is cancelled" : cancelInfo.message}
-                onClick={onCancel}
+                onClick={onCancelClick}
                 ariaLabel="Cancel IRN"
                 disabled={saving || !cancelInfo.isOpen || invoice.status === "CANCELLED"}
               />
@@ -188,6 +198,15 @@ export default function TravelInvoicePreviewPage() {
           </div>
         </div>
       </div>
+
+      <CancellationModal
+        isOpen={showCancelModal}
+        onClose={() => setShowCancelModal(false)}
+        onSubmit={handleCancelSubmit}
+        isProcessing={saving}
+        title="Cancel Travel Invoice IRN"
+        description="Are you sure you want to cancel this e-Invoice? This will mark the IRN as cancelled on the government portal. This action cannot be undone."
+      />
     </AppShell>
   );
 }
