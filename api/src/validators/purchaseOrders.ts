@@ -19,6 +19,7 @@ export const poItemSchema = z.object({
   gstRate: z.number({ required_error: "GST rate is required", invalid_type_error: "GST rate must be a number" })
     .nonnegative("GST rate cannot be negative")
     .refine(decimalTwoPlaces, "Max 2 decimal places"),
+  billingType: z.enum(["ONE_TIME", "MONTHLY_FEE", "REIMBURSEMENT_LIMIT"]).optional(),
 });
 
 const purchaseOrderBaseSchema = z.object({
@@ -40,7 +41,7 @@ const purchaseOrderBaseSchema = z.object({
     required_error: "Service type is required",
     invalid_type_error: "Invalid service type",
   }),
-  billingType: z.enum(["ONE_TIME", "MONTHLY_FEE", "REIMBURSEMENT_LIMIT"]).optional(),
+
   reimbursementLimit: z.number({ invalid_type_error: "Reimbursement limit must be a number" })
     .nonnegative("Reimbursement limit cannot be negative")
     .refine(decimalTwoPlaces, "Max 2 decimal places")
@@ -63,7 +64,7 @@ export const purchaseOrderSchema = purchaseOrderBaseSchema.extend({
   if (end < start) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "End date cannot be before start date" });
   }
-  if (val.billingType === "REIMBURSEMENT_LIMIT") {
+  if ((val.items || []).some((i) => i.billingType === "REIMBURSEMENT_LIMIT")) {
     if (val.reimbursementLimit == null || Number(val.reimbursementLimit) <= 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reimbursementLimit"], message: "Reimbursement limit must be greater than 0" });
     }
@@ -88,7 +89,7 @@ export const purchaseOrderUpdateSchema = purchaseOrderUpdateBase.superRefine((va
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "End date cannot be before start date" });
     }
   }
-  if (val.billingType === "REIMBURSEMENT_LIMIT") {
+  if ((val.items || []).some((i) => i.billingType === "REIMBURSEMENT_LIMIT")) {
     if (val.reimbursementLimit == null || Number(val.reimbursementLimit) <= 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reimbursementLimit"], message: "Reimbursement limit must be greater than 0" });
     }

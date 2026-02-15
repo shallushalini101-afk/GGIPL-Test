@@ -280,7 +280,7 @@ export default function PurchaseOrderDetailPage() {
                 </div>
               </div>
             </div>
-            {po.billingType === "REIMBURSEMENT_LIMIT" ? (
+            {(po.items || []).some((i: any) => i.billingType === "REIMBURSEMENT_LIMIT") ? (
               <div>
                 <div className="text-sm text-textMuted">Reimbursement Limit</div>
                 <div className="text-base">{formatCurrency(po.reimbursementLimit || 0)}</div>

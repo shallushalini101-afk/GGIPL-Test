@@ -102,6 +102,7 @@ export async function createTravelPOAmendment(params: {
           total: Number(i.total),
           hsnSac: i.hsnSac,
           gstRate: Number(i.gstRate ?? 0),
+          billingType: i.billingType || "MONTHLY_FEE",
         }));
     const employeeIds =
       params.employeeIds && params.employeeIds.length > 0
@@ -135,6 +136,7 @@ export async function createTravelPOAmendment(params: {
             total: i.total,
             hsnSac: i.hsnSac,
             gstRate: i.gstRate,
+            billingType: (i as any).billingType,
           })),
         },
         employees: {
