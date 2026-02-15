@@ -12,6 +12,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { SearchableSelect } from "../../../components/ui/SearchableSelect";
 import { MultiAutocomplete } from "../../../components/ui/MultiAutocomplete";
+import { DateInput } from "../../../components/ui/DateInput";
 
 export default function CreatePurchaseOrderPage() {
   const router = useRouter();
@@ -149,7 +150,12 @@ export default function CreatePurchaseOrderPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">PO Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                <DateInput
+                  placeholder="e.g., 11-FEB-2026"
+                  value={form.poDate || ""}
+                  onChange={(val: string) => setForm({ ...form, poDate: val })}
+                  error={!!fieldErrors.poDate}
+                />
                 {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
               </div>
               <div className="col-span-1 sm:col-span-2">
@@ -216,12 +222,22 @@ export default function CreatePurchaseOrderPage() {
 
               <div>
                 <label className="text-sm text-textMuted">Start Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.validFrom || ""} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
+                <DateInput
+                  placeholder="e.g., 11-FEB-2026"
+                  value={form.validFrom || ""}
+                  onChange={(val: string) => setForm({ ...form, validFrom: val })}
+                  error={!!fieldErrors.validFrom}
+                />
                 {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">End Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-12-31" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+                <DateInput
+                  placeholder="e.g., 31-DEC-2026"
+                  value={form.validTo || ""}
+                  onChange={(val: string) => setForm({ ...form, validTo: val })}
+                  error={!!fieldErrors.validTo}
+                />
                 {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
               </div>
             </div>

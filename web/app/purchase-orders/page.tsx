@@ -187,10 +187,10 @@ export default function PurchaseOrdersPage() {
                       </span>
                     ),
                     render: (po) => (
-                      <div className="cell-stack">
+                      <div className="flex flex-col items-start gap-0.5">
                         <span className="text-base font-bold text-gray-900">{formatDate(po.poDate)}</span>
                         {(po.validFrom || po.validTo) && (
-                          <span className="text-xs text-textMuted mt-0.5">
+                          <span className="text-xs text-textMuted block">
                             {po.validFrom ? formatDate(po.validFrom) : "N/A"} - {po.validTo ? formatDate(po.validTo) : "N/A"}
                           </span>
                         )}

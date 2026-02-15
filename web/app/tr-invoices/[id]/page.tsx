@@ -11,6 +11,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
+import { DateInput } from "../../../components/ui/DateInput";
 
 const statusBadge = (status: string) => {
   if (status === "PAID") return "badge badge-success";
@@ -308,13 +309,12 @@ export default function TravelInvoiceDetailPage() {
             <div>
               <div className="text-sm text-textMuted font-medium">Invoice Date</div>
               {editMode ? (
-                <input
-                  className="input mt-2"
-                  type="date"
-                  placeholder="e.g., 2026-02-11"
+                <DateInput
+                  className="mt-2"
+                  placeholder="e.g., 11-FEB-2026"
                   value={form.invoiceDate || ""}
-                  onChange={(e) => {
-                    setForm({ ...form, invoiceDate: e.target.value });
+                  onChange={(val: string) => {
+                    setForm({ ...form, invoiceDate: val });
                     setDirty(true);
                   }}
                   disabled={!!invoice.irnRecord}
@@ -402,25 +402,25 @@ export default function TravelInvoiceDetailPage() {
                   <tr key={idx}>
                     <td>
                       <div className="space-y-1">
-                        <input
-                          className="input h-8 text-xs p-1 px-2"
-                          type="date"
+                        <DateInput
+                          className="h-8 text-xs p-1 px-2"
+                          placeholder="From"
                           value={item.fromDate || ""}
-                          onChange={(e) => {
+                          onChange={(val: string) => {
                             const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, fromDate: e.target.value };
+                            nextItems[idx] = { ...item, fromDate: val };
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
                           disabled={!!invoice.irnRecord}
                         />
-                        <input
-                          className="input h-8 text-xs p-1 px-2"
-                          type="date"
+                        <DateInput
+                          className="h-8 text-xs p-1 px-2"
+                          placeholder="To"
                           value={item.toDate || ""}
-                          onChange={(e) => {
+                          onChange={(val: string) => {
                             const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, toDate: e.target.value };
+                            nextItems[idx] = { ...item, toDate: val };
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}

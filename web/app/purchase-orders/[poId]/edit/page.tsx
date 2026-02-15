@@ -11,6 +11,7 @@ import { formatCurrency } from "../../../../lib/formatCurrency";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { SearchableSelect } from "../../../../components/ui/SearchableSelect";
 import { MultiAutocomplete } from "../../../../components/ui/MultiAutocomplete";
+import { DateInput } from "../../../../components/ui/DateInput";
 
 export default function EditPurchaseOrderPage() {
   const router = useRouter();
@@ -29,7 +30,6 @@ export default function EditPurchaseOrderPage() {
     total: 0,
     hsnSac: "",
     gstRate: 0,
-    billingType: "MONTHLY_FEE",
   });
   const [form, setForm] = useState<any>({
     items: [],
@@ -208,7 +208,12 @@ export default function EditPurchaseOrderPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">PO Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.poDate || ""} onChange={(e) => setForm({ ...form, poDate: e.target.value })} />
+                <DateInput
+                  placeholder="e.g., 11-FEB-2026"
+                  value={form.poDate || ""}
+                  onChange={(val: string) => setForm({ ...form, poDate: val })}
+                  error={!!fieldErrors.poDate}
+                />
                 {fieldErrors.poDate && <div className="form-error mt-1">{fieldErrors.poDate}</div>}
               </div>
               <div>
@@ -277,19 +282,36 @@ export default function EditPurchaseOrderPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Start Date</label>
-                <input
-                  className="input mt-2"
-                  type="date"
-                  placeholder="e.g., 2026-02-11"
+                <DateInput
+                  placeholder="e.g., 11-FEB-2026"
                   value={form.validFrom || ""}
-                  onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
+                  onChange={(val: string) => setForm({ ...form, validFrom: val })}
+                  error={!!fieldErrors.validFrom}
                 />
                 {fieldErrors.validFrom && <div className="form-error mt-1">{fieldErrors.validFrom}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">End Date</label>
-                <input className="input mt-2" type="date" placeholder="e.g., 2026-12-31" value={form.validTo || ""} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+                <DateInput
+                  placeholder="e.g., 31-DEC-2026"
+                  value={form.validTo || ""}
+                  onChange={(val: string) => setForm({ ...form, validTo: val })}
+                  error={!!fieldErrors.validTo}
+                />
                 {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Billing Type</label>
+                <select
+                  className="input mt-2"
+                  value={form.billingType || "ONE_TIME"}
+                  onChange={(e) => setForm({ ...form, billingType: e.target.value })}
+                  disabled={metadataOnly}
+                >
+                  <option value="ONE_TIME">One Time</option>
+                  <option value="MONTHLY_FEE">Monthly Fee</option>
+                  <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
+                </select>
               </div>
             </div>
           </div>
@@ -308,7 +330,6 @@ export default function EditPurchaseOrderPage() {
                     <th className="w-16">#</th>
                     <th>Service</th>
                     <th>Description</th>
-                    <th>Billing Type</th>
                     <th>Rate</th>
                     <th>Qty</th>
                     <th className="amount-cell">Amount</th>
@@ -318,7 +339,7 @@ export default function EditPurchaseOrderPage() {
                 <tbody>
                   {(form.items || []).length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="text-center text-sm text-textMuted">No services added.</td>
+                      <td colSpan={6} className="text-center text-sm text-textMuted">No services added.</td>
                     </tr>
                   ) : (
                     (form.items || []).map((i: any, idx: number) => (
@@ -373,18 +394,6 @@ export default function EditPurchaseOrderPage() {
                           {fieldErrors[`items.${idx}.description`] && (
                             <div className="form-error mt-1 text-xs">{fieldErrors[`items.${idx}.description`]}</div>
                           )}
-                        </td>
-                        <td>
-                          <select
-                            className="input"
-                            disabled={itemsLocked}
-                            value={i.billingType || "MONTHLY_FEE"}
-                            onChange={(e) => updateItem(idx, { billingType: e.target.value })}
-                          >
-                            <option value="ONE_TIME">One Time</option>
-                            <option value="MONTHLY_FEE">Monthly Fee</option>
-                            <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
-                          </select>
                         </td>
                         <td>
                           <input

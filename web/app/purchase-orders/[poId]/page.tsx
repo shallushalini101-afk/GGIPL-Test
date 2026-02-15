@@ -157,6 +157,7 @@ export default function PurchaseOrderDetailPage() {
         <IconButton
           icon={<CircleDollarSign className="h-4 w-4" />}
           tooltip="Financials"
+          className="!bg-emerald-600 hover:!bg-emerald-700 !text-white !border-emerald-600 hover:!border-emerald-700"
           onClick={() => { router.push(`/purchase-orders/${po.id}/financials`); }}
           ariaLabel="Financials"
         />

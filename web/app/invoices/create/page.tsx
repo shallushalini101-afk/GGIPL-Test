@@ -12,6 +12,7 @@ import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
+import { DateInput } from "../../../components/ui/DateInput";
 
 function isTravelItem(item: any) {
   const text = `${item?.service?.name || ""} ${item?.description || ""}`.toLowerCase();
@@ -415,7 +416,12 @@ function CreateInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
-              <input className="input mt-2" type="date" placeholder="e.g., 2026-02-11" value={form.invoiceDate || ""} onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })} />
+              <DateInput
+                placeholder="e.g., 11-FEB-2026"
+                value={form.invoiceDate || ""}
+                onChange={(val: string) => setForm({ ...form, invoiceDate: val })}
+                error={!!fieldErrors.invoiceDate}
+              />
               {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
             </div>
             <div>

@@ -13,6 +13,7 @@ import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/pr
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
+import { DateInput } from "../../../components/ui/DateInput";
 
 const statusBadge = (status: string) => {
   if (status === "IRN_GENERATED") return "badge badge-success";
@@ -328,16 +329,15 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
-              <input
-                className="input mt-2"
-                type="date"
-                placeholder="e.g., 2026-02-11"
+              <DateInput
+                placeholder="e.g., 11-FEB-2026"
                 value={form.invoiceDate || ""}
-                disabled={!isEditable}
-                onChange={(e) => {
-                  setForm({ ...form, invoiceDate: e.target.value });
+                onChange={(val: string) => {
+                  setForm({ ...form, invoiceDate: val });
                   setDirty(true);
                 }}
+                disabled={!isEditable}
+                error={false} // Add error handling if needed, currently not in original code
               />
             </div>
             <div>

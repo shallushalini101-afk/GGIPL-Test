@@ -20,7 +20,44 @@ export async function listInvoices(req: Request, res: Response) {
   const filters: any = {};
   if (status) filters.status = status as InvoiceStatus;
   if (employeeId) filters.employeeId = employeeId;
-  if (poId) filters.poId = poId;
+  if (poId) {
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      select: { id: true, parentPoId: true },
+    });
+    if (po) {
+      let rootId = po.id;
+      let currentParent = po.parentPoId;
+      // Traverse up to root
+      while (currentParent) {
+        const parent = await prisma.purchaseOrder.findUnique({
+          where: { id: currentParent },
+          select: { id: true, parentPoId: true },
+        });
+        if (!parent) break;
+        rootId = parent.id;
+        currentParent = parent.parentPoId;
+      }
+
+      // Collect all family IDs (root + descendants)
+      const familyIds = new Set<string>();
+      familyIds.add(rootId);
+      let frontier = [rootId];
+      
+      while (frontier.length > 0) {
+        const children = await prisma.purchaseOrder.findMany({
+          where: { parentPoId: { in: frontier } },
+          select: { id: true },
+        });
+        const next = children.map((c) => c.id).filter((cid) => !familyIds.has(cid));
+        next.forEach((cid) => familyIds.add(cid));
+        frontier = next;
+      }
+      filters.poId = { in: Array.from(familyIds) };
+    } else {
+      filters.poId = poId;
+    }
+  }
   if (search) {
     const q = search.trim();
     const searchFilter = {
