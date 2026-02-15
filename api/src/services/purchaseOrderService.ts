@@ -95,14 +95,14 @@ export async function createTravelPOAmendment(params: {
       params.items && params.items.length > 0
         ? params.items
         : sourceItems.map((i) => ({
-            serviceId: i.serviceId,
-            description: i.description,
-            quantity: i.quantity,
-            unitPrice: Number(i.unitPrice),
-            total: Number(i.total),
-            hsnSac: i.hsnSac,
-            gstRate: Number(i.gstRate ?? 0),
-          }));
+          serviceId: i.serviceId,
+          description: i.description,
+          quantity: i.quantity,
+          unitPrice: Number(i.unitPrice),
+          total: Number(i.total),
+          hsnSac: i.hsnSac,
+          gstRate: Number(i.gstRate ?? 0),
+        }));
     const employeeIds =
       params.employeeIds && params.employeeIds.length > 0
         ? params.employeeIds
@@ -123,7 +123,6 @@ export async function createTravelPOAmendment(params: {
         totalAmount,
         status: "AMENDED_ACTIVE",
         serviceType: (params.serviceType as any) ?? source.serviceType,
-        billingType: (params.billingType as any) ?? source.billingType,
         reimbursementLimit: params.reimbursementLimit ?? source.reimbursementLimit,
         isActive: params.isActive ?? source.isActive,
         parentPoId: source.id,

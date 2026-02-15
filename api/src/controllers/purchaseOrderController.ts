@@ -598,7 +598,7 @@ export async function getPurchaseOrderAmendments(req: Request, res: Response) {
       parentPoId: entry.parentPoId ?? null,
       items: (entry.items || []).map((i) => ({
         serviceName: i.service?.name || i.description || "Service",
-        billingType: entry.billingType || null,
+        billingType: i.billingType || null,
         quantity: i.quantity,
         unitPrice: i.unitPrice,
         total: i.total,

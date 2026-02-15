@@ -1,4 +1,0 @@
-prisma/migrations/20260213045646_update_employee_constraints/migration.sql:    "billingType" "POBillingType" NOT NULL DEFAULT 'ONE_TIME',
-prisma/migrations/20260215094321_move_billing_type_to_items/migration.sql:  - You are about to drop the column `billingType` on the `PurchaseOrder` table. All the data in the column will be lost.
-prisma/migrations/20260215094321_move_billing_type_to_items/migration.sql:ALTER TABLE "POItem" ADD COLUMN     "billingType" "POBillingType" NOT NULL DEFAULT 'MONTHLY_FEE';
-prisma/migrations/20260215094321_move_billing_type_to_items/migration.sql:ALTER TABLE "PurchaseOrder" DROP COLUMN "billingType";

@@ -80,7 +80,7 @@ export async function createInvoiceWithSnapshot(input: {
       _sum: { total: true },
     });
     const remainingPo = Number(poAmount) - Number(invoicedSum._sum.total || 0);
-    if (po.billingType === "REIMBURSEMENT_LIMIT") {
+    if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
       const invoiceTotals = await tx.invoice.aggregate({
         where: { poId: input.poId, irnStatus: { not: "CANCELLED" } },
         _sum: { total: true },

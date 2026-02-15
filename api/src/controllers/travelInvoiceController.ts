@@ -56,7 +56,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
   if (!hasTravelService(po)) {
     return res.status(400).json({ message: "Travel invoices require Travel service items on the PO" });
   }
-  if (po.billingType === "REIMBURSEMENT_LIMIT") {
+  if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
     const used = await prisma.travelInvoice.aggregate({
       where: { poId: po.id, status: { not: "CANCELLED" } },
       _sum: { total: true },
@@ -214,7 +214,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   if (!employeeAssigned) {
     return res.status(400).json({ message: "Employee not assigned to this Purchase Order" });
   }
-  if (po.billingType === "REIMBURSEMENT_LIMIT") {
+  if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
     const used = await prisma.travelInvoice.aggregate({
       where: { poId: po.id, status: { not: "CANCELLED" }, id: { not: existing.id } },
       _sum: { total: true },
