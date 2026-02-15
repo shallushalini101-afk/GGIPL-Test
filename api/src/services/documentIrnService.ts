@@ -488,14 +488,33 @@ export class DocumentIrnService {
                 }
             });
 
-            const updateData: any = { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN Cancelled", cancellationReason: remark };
-            if (docType === "INVOICE") updateData.irnStatus = "CANCELLED";
+            const baseUpdate: any = { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN Cancelled" };
 
             switch (docType) {
-                case "INVOICE": return await tx.invoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
-                case "CREDIT_NOTE": return await tx.creditNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
-                case "TRAVEL_INVOICE": return await tx.travelInvoice.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
-                case "DEBIT_NOTE": return await tx.debitNote.update({ where: { id: docId }, data: updateData, include: { irnRecord: true } });
+                case "INVOICE":
+                    return await tx.invoice.update({
+                        where: { id: docId },
+                        data: { ...baseUpdate, cancellationReason: remark, irnStatus: "CANCELLED" },
+                        include: { irnRecord: true }
+                    });
+                case "CREDIT_NOTE":
+                    return await tx.creditNote.update({
+                        where: { id: docId },
+                        data: baseUpdate,
+                        include: { irnRecord: true }
+                    });
+                case "TRAVEL_INVOICE":
+                    return await tx.travelInvoice.update({
+                        where: { id: docId },
+                        data: baseUpdate,
+                        include: { irnRecord: true }
+                    });
+                case "DEBIT_NOTE":
+                    return await tx.debitNote.update({
+                        where: { id: docId },
+                        data: baseUpdate,
+                        include: { irnRecord: true }
+                    });
             }
         });
     }
