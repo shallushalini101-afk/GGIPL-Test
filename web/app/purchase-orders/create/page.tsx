@@ -33,7 +33,6 @@ export default function CreatePurchaseOrderPage() {
     items: [],
     employeeIds: [],
     serviceType: "SERVICES",
-    billingType: "MONTHLY_FEE",
     projectStatus: "ACTIVE",
     poTitles: [],
     projectName: "",

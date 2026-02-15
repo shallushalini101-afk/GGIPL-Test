@@ -8,7 +8,7 @@ import { apiFetch } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
-import { Plus, Trash2, IdCard, Eye } from "lucide-react";
+import { Plus, Trash2, IdCard, Eye, Edit2 } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
@@ -144,6 +144,13 @@ export default function EmployeesPage() {
                       onClick={() => openDetails(e.id)}
                       ariaLabel="View Details"
                       className="icon-button-eye"
+                    />
+                    <IconButton
+                      icon={<Edit2 className="h-4 w-4" />}
+                      tooltip="Edit Employee"
+                      className="!bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700 !text-white"
+                      onClick={() => router.push(`/employees/${e.id}/edit`)}
+                      ariaLabel="Edit Employee"
                     />
                     <IconButton
                       icon={<Trash2 className="h-4 w-4" />}

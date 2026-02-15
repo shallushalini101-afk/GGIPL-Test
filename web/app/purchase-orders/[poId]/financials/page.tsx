@@ -42,11 +42,8 @@ export default function PurchaseOrderFinancialsPage() {
     const chain = await apiFetch<any[]>(`/purchase-orders/${poId}/amendments`);
     const chainIds = new Set((chain || []).map((c) => c.poId).filter(Boolean));
     chainIds.add(poId);
-    const invLists = await Promise.all(
-      Array.from(chainIds).map((id) => apiFetch<any[]>(`/invoices?poId=${id}`))
-    );
-    const allInvoices = invLists.flat();
-    setInvoices(allInvoices || []);
+    const invLists = await apiFetch<any[]>(`/invoices?poId=${poId}`);
+    setInvoices(invLists || []);
     const travelInv = await apiFetch<any[]>(`/travel-invoices`);
     setTravelInvoices((travelInv || []).filter((t) => chainIds.has(t.poId)));
     const advLists = await Promise.all(

@@ -35,7 +35,6 @@ export default function EditPurchaseOrderPage() {
     items: [],
     employeeIds: [],
     serviceType: "SERVICES",
-    billingType: "ONE_TIME",
     projectStatus: "ACTIVE",
     projectName: "",
     poTitles: [],
@@ -71,7 +70,6 @@ export default function EditPurchaseOrderPage() {
       totalAmount: Number(data.totalAmount || 0),
       status: data.status,
       serviceType: data.serviceType || "SERVICES",
-      billingType: data.billingType || "ONE_TIME",
       reportingManager: data.reportingManager || "",
 
       remarks: data.remarks || "",
@@ -300,21 +298,9 @@ export default function EditPurchaseOrderPage() {
                 />
                 {fieldErrors.validTo && <div className="form-error mt-1">{fieldErrors.validTo}</div>}
               </div>
-              <div>
-                <label className="text-sm text-textMuted">Billing Type</label>
-                <select
-                  className="input mt-2"
-                  value={form.billingType || "ONE_TIME"}
-                  onChange={(e) => setForm({ ...form, billingType: e.target.value })}
-                  disabled={metadataOnly}
-                >
-                  <option value="ONE_TIME">One Time</option>
-                  <option value="MONTHLY_FEE">Monthly Fee</option>
-                  <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
-                </select>
-              </div>
             </div>
           </div>
+
 
           <div className="space-y-4">
             <div className="form-section-title">PO Items</div>
@@ -330,6 +316,7 @@ export default function EditPurchaseOrderPage() {
                     <th className="w-16">#</th>
                     <th>Service</th>
                     <th>Description</th>
+                    <th>Billing Type</th>
                     <th>Rate</th>
                     <th>Qty</th>
                     <th className="amount-cell">Amount</th>
@@ -461,7 +448,7 @@ export default function EditPurchaseOrderPage() {
           </div>
         </div>
       </PageShell>
-    </AppShell>
+    </AppShell >
   );
 }
 

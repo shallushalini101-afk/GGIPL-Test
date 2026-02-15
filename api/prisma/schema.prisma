@@ -129,6 +129,7 @@ model POItem {
   total         Decimal       @db.Decimal(12, 2)
   hsnSac        String
   gstRate       Decimal       @db.Decimal(5, 2)
+  billingType   POBillingType @default(MONTHLY_FEE)
   purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
   service       ServiceType   @relation(fields: [serviceId], references: [id])
 }

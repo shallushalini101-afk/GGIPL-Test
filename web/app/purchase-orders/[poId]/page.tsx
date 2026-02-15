@@ -134,80 +134,78 @@ export default function PurchaseOrderDetailPage() {
     }
   }
 
-  const PageShellActions = (
-    <div className="flex items-center gap-4">
-      <div className="text-right hidden sm:block">
-        <div className="text-xl font-semibold">{formatCurrency(totalContractValue)}</div>
-        <div className="text-[10px] text-textMuted uppercase tracking-wide">Total Value</div>
-      </div>
-      <div className="flex items-center gap-2">
-        <IconButton
-          icon={<Edit2 className="h-4 w-4" />}
-          tooltip={po.supersededByPoId ? "Superseded POs cannot be edited" : "Edit PO"}
-          onClick={() => { router.push(`/purchase-orders/${po.id}/edit`); }}
-          disabled={Boolean(po.supersededByPoId)}
-          ariaLabel="Edit PO"
-        />
-        <IconButton
-          icon={<Clock className="h-4 w-4" />}
-          tooltip="History"
-          onClick={() => { router.push(`/purchase-orders/${po.id}/history`); }}
-          ariaLabel="History"
-        />
-        <IconButton
-          icon={<CircleDollarSign className="h-4 w-4" />}
-          tooltip="Financials"
-          className="!bg-emerald-600 hover:!bg-emerald-700 !text-white !border-emerald-600 hover:!border-emerald-700"
-          onClick={() => { router.push(`/purchase-orders/${po.id}/financials`); }}
-          ariaLabel="Financials"
-        />
-        <IconButton
-          icon={<RotateCcw className="h-4 w-4" />}
-          tooltip="Create Amendment"
-          onClick={() => {
-            if (po.projectStatus === "CANCELLED") {
-              toast.push("Project is cancelled.", "error");
-              return;
-            }
-            if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
-              toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be amended.", "error");
-              return;
-            }
-            if (po.supersededByPoId) {
-              toast.push("This PO is superseded. Amend the latest PO.", "error");
-              return;
-            }
-            router.push(`/purchase-orders/${po.id}/edit?amend=1`);
-          }}
-          ariaLabel="Create Amendment"
-        />
-        {po.serviceType === "TRAVEL" && (
-          <IconButton
-            icon={<Wallet className="h-4 w-4" />}
-            tooltip={
-              canCreateAdvance(po)
-                ? "Create Travel Advance"
-                : po.projectStatus === "CANCELLED"
-                  ? "Project is cancelled"
-                  : "Cannot raise advance on superseded PO"
-            }
-            onClick={() => {
-              if (!canCreateAdvance(po)) return;
-              setShowAdvanceModal(true);
-            }}
-            disabled={!canCreateAdvance(po)}
-            ariaLabel="Create Travel Advance"
-          />
-        )}
-      </div>
-    </div>
-  );
-
   return (
     <AppShell>
       <PageShell
         title={<span className="text-red-700">{po.poNumber}</span>}
-        actions={PageShellActions}
+        actions={
+          <div className="flex items-center gap-4">
+            <div className="text-right hidden sm:block">
+              <div className="text-xl font-semibold">{formatCurrency(totalContractValue)}</div>
+              <div className="text-[10px] text-textMuted uppercase tracking-wide">Total Value</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <IconButton
+                icon={<Edit2 className="h-4 w-4" />}
+                tooltip={po.supersededByPoId ? "Superseded POs cannot be edited" : "Edit PO"}
+                onClick={() => { router.push(`/purchase-orders/${po.id}/edit`); }}
+                disabled={Boolean(po.supersededByPoId)}
+                ariaLabel="Edit PO"
+              />
+              <IconButton
+                icon={<Clock className="h-4 w-4" />}
+                tooltip="History"
+                onClick={() => { router.push(`/purchase-orders/${po.id}/history`); }}
+                ariaLabel="History"
+              />
+              <IconButton
+                icon={<CircleDollarSign className="h-4 w-4" />}
+                tooltip="Financials"
+                className="!bg-emerald-600 hover:!bg-emerald-700 !text-white !border-emerald-600 hover:!border-emerald-700"
+                onClick={() => { router.push(`/purchase-orders/${po.id}/financials`); }}
+                ariaLabel="Financials"
+              />
+              <IconButton
+                icon={<RotateCcw className="h-4 w-4" />}
+                tooltip="Create Amendment"
+                onClick={() => {
+                  if (po.projectStatus === "CANCELLED") {
+                    toast.push("Project is cancelled.", "error");
+                    return;
+                  }
+                  if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(po?.status)) {
+                    toast.push("Only ORIGINAL or AMENDED_ACTIVE POs can be amended.", "error");
+                    return;
+                  }
+                  if (po.supersededByPoId) {
+                    toast.push("This PO is superseded. Amend the latest PO.", "error");
+                    return;
+                  }
+                  router.push(`/purchase-orders/${po.id}/edit?amend=1`);
+                }}
+                ariaLabel="Create Amendment"
+              />
+              {po.serviceType === "TRAVEL" && (
+                <IconButton
+                  icon={<Wallet className="h-4 w-4" />}
+                  tooltip={
+                    canCreateAdvance(po)
+                      ? "Create Travel Advance"
+                      : po.projectStatus === "CANCELLED"
+                        ? "Project is cancelled"
+                        : "Cannot raise advance on superseded PO"
+                  }
+                  onClick={() => {
+                    if (!canCreateAdvance(po)) return;
+                    setShowAdvanceModal(true);
+                  }}
+                  disabled={!canCreateAdvance(po)}
+                  ariaLabel="Create Travel Advance"
+                />
+              )}
+            </div>
+          </div>
+        }
       >
         <div className="space-y-6">
           <div className="bg-white rounded-md border border-border p-4 sm:p-5 space-y-4">
@@ -280,305 +278,300 @@ export default function PurchaseOrderDetailPage() {
                     {formatDate(po.validFrom)} – {formatDate(po.validTo)}
                   </div>
                 </div>
-                <div>
-                  <div className="text-sm text-textMuted">Billing Type</div>
-                  <div className="text-base">
-                    <span className={billingBadge(po.billingType)}>{po.billingType || "-"}</span>
-                  </div>
-                </div>
-                {po.billingType === "REIMBURSEMENT_LIMIT" ? (
-                  <div>
-                    <div className="text-sm text-textMuted">Reimbursement Limit</div>
-                    <div className="text-base">{formatCurrency(po.reimbursementLimit || 0)}</div>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="text-sm text-textMuted">Balance Due</div>
-                    <div className="text-base">{formatCurrency(po.balanceAmount || 0)}</div>
-                  </div>
-                )}
               </div>
             </div>
+            {po.billingType === "REIMBURSEMENT_LIMIT" ? (
+              <div>
+                <div className="text-sm text-textMuted">Reimbursement Limit</div>
+                <div className="text-base">{formatCurrency(po.reimbursementLimit || 0)}</div>
+              </div>
+            ) : (
+              <div>
+                <div className="text-sm text-textMuted">Balance Due</div>
+                <div className="text-base">{formatCurrency(po.balanceAmount || 0)}</div>
+              </div>
+            )}
+          </div>
+        </div>
+
+
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 border-b border-border pb-1">
+            {[
+              { id: "overview", label: "Overview & Items" },
+              { id: "invoices", label: "Generated Invoices" },
+              { id: "claims", label: "Expense Claims (Bills)" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                className={`px-4 py-2 text-sm rounded-t-md border-b-2 font-medium transition-colors ${activeTab === tab.id
+                  ? "border-primary text-primary"
+                  : "border-transparent text-textMuted hover:text-textPrimary"
+                  }`}
+                type="button"
+                onClick={() => setActiveTab(tab.id as any)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2 border-b border-border pb-1">
-              {[
-                { id: "overview", label: "Overview & Items" },
-                { id: "invoices", label: "Generated Invoices" },
-                { id: "claims", label: "Expense Claims (Bills)" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  className={`px-4 py-2 text-sm rounded-t-md border-b-2 font-medium transition-colors ${activeTab === tab.id
-                    ? "border-primary text-primary"
-                    : "border-transparent text-textMuted hover:text-textPrimary"
-                    }`}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as any)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {activeTab === "overview" && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="section-card">
-                    <div className="text-sm font-semibold tracking-wide text-textMuted mb-3">ASSIGNMENT</div>
-                    {(po.employees || []).length === 0 ? (
-                      <div className="text-sm text-textMuted">No employees assigned.</div>
-                    ) : (
-                      <div className="space-y-3">
-                        {(po.employees || []).map((pe: any) => (
-                          <div key={pe.employeeId} className="flex items-center gap-3 rounded-md border border-border bg-white px-3 py-2">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--accent)] text-textPrimary">
-                              {(pe.employee?.name || "E").slice(0, 1).toUpperCase()}
-                            </span>
-                            <div>
-                              <button
-                                className="text-sm font-medium text-primary underline text-left"
-                                type="button"
-                                onClick={() => { router.push(`/employees/${pe.employeeId}`); }}
-                              >
-                                {pe.employee?.name || "Employee"}
-                              </button>
-                              <div className="text-xs text-textMuted">{formatDate(po.validFrom)} – {formatDate(po.validTo)}</div>
-                            </div>
+          {activeTab === "overview" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="section-card">
+                  <div className="text-sm font-semibold tracking-wide text-textMuted mb-3">ASSIGNMENT</div>
+                  {(po.employees || []).length === 0 ? (
+                    <div className="text-sm text-textMuted">No employees assigned.</div>
+                  ) : (
+                    <div className="space-y-3">
+                      {(po.employees || []).map((pe: any) => (
+                        <div key={pe.employeeId} className="flex items-center gap-3 rounded-md border border-border bg-white px-3 py-2">
+                          <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--accent)] text-textPrimary">
+                            {(pe.employee?.name || "E").slice(0, 1).toUpperCase()}
+                          </span>
+                          <div>
+                            <button
+                              className="text-sm font-medium text-primary underline text-left"
+                              type="button"
+                              onClick={() => { router.push(`/employees/${pe.employeeId}`); }}
+                            >
+                              {pe.employee?.name || "Employee"}
+                            </button>
+                            <div className="text-xs text-textMuted">{formatDate(po.validFrom)} – {formatDate(po.validTo)}</div>
                           </div>
-                        ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="section-card border border-blue-200 bg-blue-50/40">
+                  <div className="section-title text-primary">Travel Budget Utilization</div>
+                  {(() => {
+                    const allocated = Number(po.poAmount ?? po.totalAmount ?? 0);
+                    const invoiced = Number(po.invoicedAmount ?? 0);
+                    const remaining = Math.max(0, allocated - invoiced);
+                    const utilization = allocated > 0 ? Math.min(100, (invoiced / allocated) * 100) : 0;
+                    return (
+                      <div className="mt-4 space-y-3">
+                        <div className="grid grid-cols-3 gap-4 text-sm">
+                          <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
+                            <div className="text-textMuted text-xs">Allocated</div>
+                            <div className="text-sm font-semibold text-red-600">{formatCurrency(allocated)}</div>
+                          </div>
+                          <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
+                            <div className="text-textMuted text-xs">Invoiced</div>
+                            <div className="text-sm font-semibold text-emerald-600">{formatCurrency(invoiced)}</div>
+                          </div>
+                          <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
+                            <div className="text-textMuted text-xs">Remaining</div>
+                            <div className="text-sm font-semibold text-blue-600">{formatCurrency(remaining)}</div>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-textMuted">Utilization</span>
+                            <span className="font-semibold">{utilization.toFixed(1)}%</span>
+                          </div>
+                          <div className="mt-1 h-2 w-full rounded-full bg-gray-100">
+                            <div
+                              className="h-2 rounded-full bg-primary transition-all duration-300"
+                              style={{ width: `${utilization}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="section-card">
+                <div className="section-title">Service Items</div>
+                <div className="mt-3 table-wrap table-wrap-fit">
+                  <table className="table table-auto table-fit">
+                    <thead>
+                      <tr>
+                        <th>Service No</th>
+                        <th>Service / Item</th>
+                        <th>Billing Type</th>
+                        <th>Rate</th>
+                        <th>Qty</th>
+                        <th className="amount-cell">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(po.items || []).map((item: any, index: number) => (
+                        <tr key={item.id}>
+                          <td className="text-xs text-textMuted font-mono">{String(index + 1).padStart(4, "0")}</td>
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[color:var(--accent)] text-textPrimary">
+                                {(() => {
+                                  const Icon = getServiceIcon(item?.service, item?.description);
+                                  return <Icon className="h-3.5 w-3.5" />;
+                                })()}
+                              </span>
+                              <span>{item.description || item?.service?.name || "Service"}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={billingBadge(item.billingType)}>{item.billingType || "Monthly"}</span>
+                          </td>
+                          <td>{formatCurrency(item.unitPrice || 0)}</td>
+                          <td>{item.quantity}</td>
+                          <td className="amount-cell">{formatCurrency(item.total || 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={5} className="text-right font-semibold">Total</td>
+                        <td className="amount-cell font-semibold">{formatCurrency(serviceItemsTotal)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "invoices" && (
+            <div className="section-card">
+              <div className="section-header">
+                <h2 className="section-title">Generated Invoices</h2>
+              </div>
+              {invoices.length === 0 ? (
+                <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No invoices generated for this PO yet.</div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Invoice Number</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th className="text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoices.map((inv) => (
+                        <tr key={inv.id}>
+                          <td className="font-semibold">
+                            <button
+                              className="text-primary hover:underline"
+                              type="button"
+                              onClick={() => { router.push(`/invoices/${inv.id}`); }}
+                            >
+                              {inv.invoiceNumber}
+                            </button>
+                          </td>
+                          <td className="text-textMuted">{formatDate(inv.invoiceDate)}</td>
+                          <td>
+                            <span className={`badge ${inv.status === "PAID" ? "badge-success" : "badge-muted"}`}>
+                              {inv.status || "DRAFT"}
+                            </span>
+                          </td>
+                          <td className="text-right font-bold text-textPrimary">{formatCurrency(inv.total || 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "claims" && (
+            <div className="space-y-6">
+              {!hasTravelService(po) ? (
+                <div className="section-card text-sm text-textMuted">Expense claims are available only for Travel POs.</div>
+              ) : (
+                <>
+                  <div className="section-card">
+                    <div className="section-header">
+                      <h2 className="section-title">Expense Claims</h2>
+                    </div>
+                    {travelInvoices.length === 0 ? (
+                      <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No expense claims found.</div>
+                    ) : (
+                      <div className="table-responsive">
+                        <table className="table">
+                          <thead>
+                            <tr>
+                              <th>TR No</th>
+                              <th>Employee</th>
+                              <th>Date</th>
+                              <th className="text-right">Total Bills</th>
+                              <th className="text-right">Grand Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {travelInvoices.map((ti: any) => (
+                              <tr key={ti.id}>
+                                <td className="font-semibold">
+                                  <button
+                                    className="text-primary hover:underline"
+                                    type="button"
+                                    onClick={() => { router.push(`/tr-invoices/${ti.id}`); }}
+                                  >
+                                    {ti.trNumber}
+                                  </button>
+                                </td>
+                                <td>
+                                  <span className="font-medium text-textPrimary">{ti.employee?.name || "-"}</span>
+                                </td>
+                                <td className="text-textMuted">{ti.invoiceDate?.slice(0, 10) || "-"}</td>
+                                <td className="text-right text-emerald-600 font-medium">{formatCurrency(ti.billsSubmitted || 0)}</td>
+                                <td className="text-right font-bold text-textPrimary">{formatCurrency(ti.total || 0)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     )}
                   </div>
-                  <div className="section-card border border-blue-200 bg-blue-50/40">
-                    <div className="section-title text-primary">Travel Budget Utilization</div>
-                    {(() => {
-                      const allocated = Number(po.poAmount ?? po.totalAmount ?? 0);
-                      const invoiced = Number(po.invoicedAmount ?? 0);
-                      const remaining = Math.max(0, allocated - invoiced);
-                      const utilization = allocated > 0 ? Math.min(100, (invoiced / allocated) * 100) : 0;
-                      return (
-                        <div className="mt-4 space-y-3">
-                          <div className="grid grid-cols-3 gap-4 text-sm">
-                            <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
-                              <div className="text-textMuted text-xs">Allocated</div>
-                              <div className="text-sm font-semibold text-red-600">{formatCurrency(allocated)}</div>
-                            </div>
-                            <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
-                              <div className="text-textMuted text-xs">Invoiced</div>
-                              <div className="text-sm font-semibold text-emerald-600">{formatCurrency(invoiced)}</div>
-                            </div>
-                            <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
-                              <div className="text-textMuted text-xs">Remaining</div>
-                              <div className="text-sm font-semibold text-blue-600">{formatCurrency(remaining)}</div>
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-textMuted">Utilization</span>
-                              <span className="font-semibold">{utilization.toFixed(1)}%</span>
-                            </div>
-                            <div className="mt-1 h-2 w-full rounded-full bg-gray-100">
-                              <div
-                                className="h-2 rounded-full bg-primary transition-all duration-300"
-                                style={{ width: `${utilization}%` }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
 
-                <div className="section-card">
-                  <div className="section-title">Service Items</div>
-                  <div className="mt-3 table-wrap table-wrap-fit">
-                    <table className="table table-auto table-fit">
-                      <thead>
-                        <tr>
-                          <th>Service No</th>
-                          <th>Service / Item</th>
-                          <th>Billing Type</th>
-                          <th>Rate</th>
-                          <th>Qty</th>
-                          <th className="amount-cell">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(po.items || []).map((item: any, index: number) => (
-                          <tr key={item.id}>
-                            <td className="text-xs text-textMuted font-mono">{String(index + 1).padStart(4, "0")}</td>
-                            <td>
-                              <div className="flex items-center gap-3">
-                                <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[color:var(--accent)] text-textPrimary">
-                                  {(() => {
-                                    const Icon = getServiceIcon(item?.service, item?.description);
-                                    return <Icon className="h-3.5 w-3.5" />;
-                                  })()}
-                                </span>
-                                <span>{item.description || item?.service?.name || "Service"}</span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className={billingBadge(item.billingType || po.billingType)}>{item.billingType || po.billingType || "Monthly"}</span>
-                            </td>
-                            <td>{formatCurrency(item.unitPrice || 0)}</td>
-                            <td>{item.quantity}</td>
-                            <td className="amount-cell">{formatCurrency(item.total || 0)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colSpan={5} className="text-right font-semibold">Total</td>
-                          <td className="amount-cell font-semibold">{formatCurrency(serviceItemsTotal)}</td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === "invoices" && (
-              <div className="section-card">
-                <div className="section-header">
-                  <h2 className="section-title">Generated Invoices</h2>
-                </div>
-                {invoices.length === 0 ? (
-                  <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No invoices generated for this PO yet.</div>
-                ) : (
-                  <div className="table-responsive">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Invoice Number</th>
-                          <th>Date</th>
-                          <th>Status</th>
-                          <th className="text-right">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {invoices.map((inv) => (
-                          <tr key={inv.id}>
-                            <td className="font-semibold">
-                              <button
-                                className="text-primary hover:underline"
-                                type="button"
-                                onClick={() => { router.push(`/invoices/${inv.id}`); }}
-                              >
-                                {inv.invoiceNumber}
-                              </button>
-                            </td>
-                            <td className="text-textMuted">{formatDate(inv.invoiceDate)}</td>
-                            <td>
-                              <span className={`badge ${inv.status === "PAID" ? "badge-success" : "badge-muted"}`}>
-                                {inv.status || "DRAFT"}
-                              </span>
-                            </td>
-                            <td className="text-right font-bold text-textPrimary">{formatCurrency(inv.total || 0)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === "claims" && (
-              <div className="space-y-6">
-                {!hasTravelService(po) ? (
-                  <div className="section-card text-sm text-textMuted">Expense claims are available only for Travel POs.</div>
-                ) : (
-                  <>
-                    <div className="section-card">
-                      <div className="section-header">
-                        <h2 className="section-title">Expense Claims</h2>
-                      </div>
-                      {travelInvoices.length === 0 ? (
-                        <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No expense claims found.</div>
-                      ) : (
-                        <div className="table-responsive">
-                          <table className="table">
-                            <thead>
-                              <tr>
-                                <th>TR No</th>
-                                <th>Employee</th>
-                                <th>Date</th>
-                                <th className="text-right">Total Bills</th>
-                                <th className="text-right">Grand Total</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {travelInvoices.map((ti: any) => (
-                                <tr key={ti.id}>
-                                  <td className="font-semibold">
-                                    <button
-                                      className="text-primary hover:underline"
-                                      type="button"
-                                      onClick={() => { router.push(`/tr-invoices/${ti.id}`); }}
-                                    >
-                                      {ti.trNumber}
-                                    </button>
-                                  </td>
-                                  <td>
-                                    <span className="font-medium text-textPrimary">{ti.employee?.name || "-"}</span>
-                                  </td>
-                                  <td className="text-textMuted">{ti.invoiceDate?.slice(0, 10) || "-"}</td>
-                                  <td className="text-right text-emerald-600 font-medium">{formatCurrency(ti.billsSubmitted || 0)}</td>
-                                  <td className="text-right font-bold text-textPrimary">{formatCurrency(ti.total || 0)}</td>
+                  <div className="section-card">
+                    <div className="section-header">
+                      <h2 className="section-title">Travel Advances</h2>
+                    </div>
+                    {advances.length === 0 ? (
+                      <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No advances recorded.</div>
+                    ) : (
+                      <div className="table-responsive">
+                        <table className="table">
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Employee</th>
+                              <th className="text-right">Amount</th>
+                              <th className="text-right">Used</th>
+                              <th className="text-right">Remaining</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {advances.map((adv) => {
+                              const remaining = Number(adv.amount || 0) - Number(adv.usedAmount || 0);
+                              return (
+                                <tr key={adv.id}>
+                                  <td className="text-textMuted">{formatDate(adv.createdAt)}</td>
+                                  <td className="font-medium text-textPrimary">{adv.employee?.name || "-"}</td>
+                                  <td className="text-right font-semibold text-emerald-600">{formatCurrency(adv.amount || 0)}</td>
+                                  <td className="text-right text-textMuted">{formatCurrency(adv.usedAmount || 0)}</td>
+                                  <td className="text-right font-bold text-red-600">{formatCurrency(remaining)}</td>
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="section-card">
-                      <div className="section-header">
-                        <h2 className="section-title">Travel Advances</h2>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
-                      {advances.length === 0 ? (
-                        <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No advances recorded.</div>
-                      ) : (
-                        <div className="table-responsive">
-                          <table className="table">
-                            <thead>
-                              <tr>
-                                <th>Date</th>
-                                <th>Employee</th>
-                                <th className="text-right">Amount</th>
-                                <th className="text-right">Used</th>
-                                <th className="text-right">Remaining</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {advances.map((adv) => {
-                                const remaining = Number(adv.amount || 0) - Number(adv.usedAmount || 0);
-                                return (
-                                  <tr key={adv.id}>
-                                    <td className="text-textMuted">{formatDate(adv.createdAt)}</td>
-                                    <td className="font-medium text-textPrimary">{adv.employee?.name || "-"}</td>
-                                    <td className="text-right font-semibold text-emerald-600">{formatCurrency(adv.amount || 0)}</td>
-                                    <td className="text-right text-textMuted">{formatCurrency(adv.usedAmount || 0)}</td>
-                                    <td className="text-right font-bold text-red-600">{formatCurrency(remaining)}</td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </PageShell>
     </AppShell>

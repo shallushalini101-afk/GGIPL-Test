@@ -259,16 +259,16 @@ export default function PurchaseOrdersPage() {
                             <span className="text-gray-500 uppercase font-medium">ES Inv:</span>
                             <span className="font-bold text-red-600">{formatCurrency(esInv).replace("₹", "₹ ")}</span>
                           </div>
-                          {adv > 0 && (
+                          {(trInv > 0 || getServiceIcon((po.items || [])[0]?.service) === Plane) && (
                             <div className="flex justify-between items-center border-b border-gray-100 pb-1">
-                              <span className="text-gray-500 uppercase font-medium">Adv:</span>
-                              <span className="font-bold text-gray-900">{formatCurrency(adv).replace("₹", "₹ ")}</span>
+                              <span className="text-gray-500 uppercase font-medium">Travel Inv:</span>
+                              <span className="font-bold text-blue-600">{formatCurrency(trInv).replace("₹", "₹ ")}</span>
                             </div>
                           )}
-                          {trInv > 0 && (
+                          {adv > 0 && (
                             <div className="flex justify-between items-center border-b border-gray-100 pb-1">
-                              <span className="text-gray-500 uppercase font-medium">TR Inv:</span>
-                              <span className="font-bold text-blue-600">{formatCurrency(trInv).replace("₹", "₹ ")}</span>
+                              <span className="text-gray-500 uppercase font-medium">Advance:</span>
+                              <span className="font-bold text-gray-900">{formatCurrency(adv).replace("₹", "₹ ")}</span>
                             </div>
                           )}
                           <div className="flex justify-between items-center pt-1">

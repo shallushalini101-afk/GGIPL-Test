@@ -6,7 +6,6 @@ import { AppShell } from "../../../components/AppShell";
 import { PageShell } from "../../../components/PageShell";
 import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { formatCurrency } from "../../../lib/formatCurrency";
 import { Edit2, Eye } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
@@ -19,9 +18,6 @@ export default function EmployeeDetailPage() {
   const [pos, setPos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [showEdit, setShowEdit] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<any>({});
   const toast = useToast();
 
   async function load() {
@@ -33,22 +29,6 @@ export default function EmployeeDetailPage() {
         apiFetch<any[]>("/purchase-orders"),
       ]);
       setEmployee(data);
-      setForm({
-        name: data.name,
-        contact: data.contact,
-        address: data.address || "",
-        email: data.email || "",
-        bankName: data.bankName || "",
-        ifscCode: data.ifscCode || "",
-        accountNumber: data.accountNumber || "",
-        branchName: data.branchName || "",
-        aadharNumber: data.aadharNumber || "",
-        panNumber: data.panNumber || "",
-        pfAccountNumber: data.pfAccountNumber || "",
-        uanNumber: data.uanNumber || "",
-        esiNumber: data.esiNumber || "",
-        isActive: data.isActive,
-      });
       setPos(poData || []);
     } catch (err: any) {
       setLoadError(err.message || "Failed to load employee details.");
@@ -68,20 +48,6 @@ export default function EmployeeDetailPage() {
       (po.employees || []).some((pe: any) => pe.employeeId === employee.id)
     );
   }, [pos, employee]);
-
-  async function onSave() {
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/employees/${id}`, { method: "PUT", body: JSON.stringify(form) });
-      setEmployee(updated);
-      toast.push("Employee updated.", "success");
-      setShowEdit(false);
-    } catch (err: any) {
-      toast.push(err.message || "Failed to update employee.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (loading || (!employee && !loadError)) {
     return (
@@ -108,14 +74,13 @@ export default function EmployeeDetailPage() {
   const initials = (employee.name || "E").slice(0, 1).toUpperCase();
 
   const PageShellActions = (
-    <button
-      className="btn-edit"
-      type="button"
-      onClick={() => setShowEdit(true)}
-    >
-      <Edit2 className="h-4 w-4" />
-      <span>Edit Profile</span>
-    </button>
+    <IconButton
+      icon={<Edit2 className="h-4 w-4" />}
+      tooltip="Edit Profile"
+      className="!bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700 !text-white"
+      onClick={() => router.push(`/employees/${id}/edit`)}
+      ariaLabel="Edit Profile"
+    />
   );
 
   return (
@@ -239,86 +204,6 @@ export default function EmployeeDetailPage() {
             )}
           </div>
         </div>
-
-        {showEdit && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-            onClick={() => setShowEdit(false)}
-          >
-            <div
-              className="w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="text-lg font-semibold">Edit Profile</div>
-                <button
-                  className="btn-ghost"
-                  type="button"
-                  onClick={() => setShowEdit(false)}
-                  disabled={saving}
-                >
-                  Close
-                </button>
-              </div>
-              <div className="space-y-4">
-                <div className="form-grid">
-                  <div>
-                    <label className="text-sm text-textMuted">Employee Name</label>
-                    <input className="input mt-2" placeholder="e.g., Arjun Nair" value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Contact Number</label>
-                    <input className="input mt-2" placeholder="e.g., 9876543210" value={form.contact || ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
-                  </div>
-                  <div className="col-span-1 sm:col-span-2">
-                    <label className="text-sm text-textMuted">Address</label>
-                    <input className="input mt-2" placeholder="e.g., 12 MG Road, Bengaluru" value={form.address || ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Email</label>
-                    <input className="input mt-2" placeholder="e.g., arjun@company.com" value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Bank Name</label>
-                    <input className="input mt-2" placeholder="e.g., HDFC Bank" value={form.bankName || ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">IFSC Code</label>
-                    <input className="input mt-2" placeholder="e.g., HDFC0001234" value={form.ifscCode || ""} onChange={(e) => setForm({ ...form, ifscCode: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Account Number</label>
-                    <input className="input mt-2" placeholder="e.g., 12345678901" value={form.accountNumber || ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Branch Name</label>
-                    <input className="input mt-2" placeholder="e.g., MG Road" value={form.branchName || ""} onChange={(e) => setForm({ ...form, branchName: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-sm text-textMuted">Status</label>
-                    <select
-                      className="input mt-2"
-                      value={String(form.isActive ?? true)}
-                      onChange={(e) => setForm({ ...form, isActive: e.target.value === "true" })}
-                    >
-                      <option value="true">Active</option>
-                      <option value="false">Inactive</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button className="btn-icon" type="button" onClick={onSave} disabled={saving}>
-                    {saving ? <div className="spinner" /> : null}
-                    <span>{saving ? "Saving..." : "Save Profile"}</span>
-                  </button>
-                  <button className="btn-ghost" type="button" onClick={() => setShowEdit(false)} disabled={saving}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </PageShell>
     </AppShell>
   );
