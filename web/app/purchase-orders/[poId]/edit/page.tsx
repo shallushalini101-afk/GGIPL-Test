@@ -326,7 +326,7 @@ export default function EditPurchaseOrderPage() {
                 <tbody>
                   {(form.items || []).length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center text-sm text-textMuted">No services added.</td>
+                      <td colSpan={8} className="text-center text-sm text-textMuted">No services added.</td>
                     </tr>
                   ) : (
                     (form.items || []).map((i: any, idx: number) => (
@@ -381,6 +381,18 @@ export default function EditPurchaseOrderPage() {
                           {fieldErrors[`items.${idx}.description`] && (
                             <div className="form-error mt-1 text-xs">{fieldErrors[`items.${idx}.description`]}</div>
                           )}
+                        </td>
+                        <td>
+                          <select
+                            className="input"
+                            value={i.billingType || "MONTHLY_FEE"}
+                            disabled={itemsLocked}
+                            onChange={(e) => updateItem(idx, { billingType: e.target.value })}
+                          >
+                            <option value="ONE_TIME">One Time</option>
+                            <option value="MONTHLY_FEE">Monthly Fee</option>
+                            <option value="REIMBURSEMENT_LIMIT">Reimbursement Limit</option>
+                          </select>
                         </td>
                         <td>
                           <input

@@ -266,7 +266,7 @@ export default function CreatePurchaseOrderPage() {
                 <tbody>
                   {(form.items || []).length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="text-center text-sm text-textMuted">No services added.</td>
+                      <td colSpan={8} className="text-center text-sm text-textMuted">No services added.</td>
                     </tr>
                   ) : (
                     (form.items || []).map((i: any, idx: number) => (
