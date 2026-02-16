@@ -45,7 +45,7 @@ function CreateInvoicePage() {
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
-  const createEmptyItem = () => ({ description: "", quantity: 1, rate: 0, hsnSac: "", unit: "NOS" });
+  const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS" });
   const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [message, setMessage] = useState<string | null>(null);
@@ -586,7 +586,7 @@ function CreateInvoicePage() {
               </div>
             )}
 
-            <button className="btn-icon mt-2" onClick={addItem} type="button" disabled={Boolean(form.poId)}>
+            <button className="btn-action btn-action-create mt-2 h-8 px-3" onClick={addItem} type="button" disabled={Boolean(form.poId)}>
               <Plus className="h-4 w-4" />
               Add Item
             </button>
@@ -650,7 +650,7 @@ function CreateInvoicePage() {
                             type="number"
                             step="0.01"
                             placeholder="e.g., 5000"
-                            value={i.rate ?? ""}
+                            value={i.rate === 0 || i.rate == null ? "" : i.rate}
                             onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
                         </td>

@@ -223,11 +223,11 @@ export default function TravelInvoiceDetailPage() {
 
   async function onSaveDraft() {
     if (!form) return;
-    if (invoice?.irnRecord || invoice?.status === "CANCELLED") {
+    if (invoice?.irnRecord) {
       await onSaveBillsOnly();
       return;
     }
-    if (invoice?.status !== "DRAFT") {
+    if (invoice?.status !== "DRAFT" && invoice?.status !== "CANCELLED") {
       await onSaveStatus();
       return;
     }
@@ -313,8 +313,9 @@ export default function TravelInvoiceDetailPage() {
 
   const canEditStatus = true;
   const statusChanged = form?.status && form.status !== normalizeWorkflowStatus(invoice.status);
-  const isDraft = normalizeWorkflowStatus(invoice.status) === "DRAFT";
-  const billsEditableOnly = !!invoice.irnRecord || invoice.status === "CANCELLED";
+  const statusValue = normalizeWorkflowStatus(invoice.status);
+  const isDraft = statusValue === "DRAFT" || statusValue === "CANCELLED";
+  const billsEditableOnly = !!invoice.irnRecord;
 
   const poOptions: AutocompleteOption[] = pos.map((p) => {
     const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
@@ -689,7 +690,7 @@ export default function TravelInvoiceDetailPage() {
           <div className="section-header">
             <h3 className="section-title text-sm">Expense Items</h3>
             <button
-              className="btn-black h-8 px-3 flex items-center gap-1"
+              className="btn-action btn-action-create h-8 px-3 flex items-center gap-1"
               type="button"
               disabled={billsEditableOnly}
               onClick={() => {
@@ -702,9 +703,9 @@ export default function TravelInvoiceDetailPage() {
                     toDate: "",
                     receiptNumber: "",
                     quantity: 1,
-                    rate: 0,
+                    rate: undefined,
                     gstRate: 0,
-                    amount: 0,
+                    amount: undefined,
                   },
                 ];
                 const totals = recalcTotals(nextItems);
@@ -820,7 +821,7 @@ export default function TravelInvoiceDetailPage() {
                           type="number"
                           step="0.01"
                           placeholder="Amount"
-                          value={item.amount ?? ""}
+                          value={item.amount === 0 || item.amount == null ? "" : item.amount}
                           onChange={(e) => {
                             const amount = e.target.value === "" ? undefined : Number(e.target.value);
                             const nextItems = [...form.items];
@@ -965,21 +966,15 @@ export default function TravelInvoiceDetailPage() {
             <Download className="h-4 w-4" />
             Print / Save as PDF
           </button>
-          {editMode && (isDraft || billsEditableOnly) && (
+          {editMode && (isDraft || billsEditableOnly || statusChanged) && (
             <button
               className="btn-action btn-action-save"
               type="button"
-              onClick={billsEditableOnly ? onSaveBillsOnly : onSaveDraft}
-              disabled={saving || !dirty}
+              onClick={billsEditableOnly ? onSaveBillsOnly : isDraft ? onSaveDraft : onSaveStatus}
+              disabled={saving || (!billsEditableOnly && !statusChanged && !dirty)}
             >
               <Save className="h-4 w-4" />
-              {billsEditableOnly ? "Save Bills" : "Save Draft"}
-            </button>
-          )}
-          {statusChanged && (
-            <button className="btn-action btn-action-save" type="button" onClick={onSaveStatus} disabled={saving}>
-              <Save className="h-4 w-4" />
-              Save Status
+              {billsEditableOnly ? "Save Bills" : isDraft ? "Save Draft" : "Save Status"}
             </button>
           )}
         </div>

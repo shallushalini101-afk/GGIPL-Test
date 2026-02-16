@@ -35,7 +35,7 @@ const statusBadge = (status: string) => {
   return "badge badge-muted";
 };
 
-const createEmptyItem = () => ({ description: "", quantity: 1, rate: 0, hsnSac: "", unit: "NOS" });
+const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS" });
 
 export default function InvoiceDetailPage() {
   const params = useParams();
@@ -378,7 +378,7 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const isDraft = invoice.status === "DRAFT";
+  const isDraft = invoice.status === "DRAFT" || (invoice.status === "CANCELLED" && !invoice.irnRecord);
   const isEditable = isDraft;
 
   return (
@@ -470,7 +470,7 @@ export default function InvoiceDetailPage() {
             <div className="mt-6">
               <div className="section-header">
                 <h3 className="section-title text-sm">Invoice Items</h3>
-                <button className="btn-black h-8 px-3" onClick={addItem} disabled={!isEditable} type="button">
+                <button className="btn-action btn-action-create h-8 px-3" onClick={addItem} disabled={!isEditable} type="button">
                   <Plus className="h-3.5 w-3.5" />
                   Add Item
                 </button>
@@ -540,7 +540,7 @@ export default function InvoiceDetailPage() {
                             className="input h-9 text-right text-sm font-medium"
                             type="number"
                             step="0.01"
-                            value={i.rate ?? ""}
+                            value={i.rate === 0 || i.rate == null ? "" : i.rate}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />

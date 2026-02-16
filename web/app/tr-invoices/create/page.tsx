@@ -110,7 +110,11 @@ export default function CreateTravelInvoicePage() {
       handlingDiscountPercent: discountEnabled ? handlingDiscountPercent : "",
       handlingDiscountAmount,
       total,
-      items: items.map((it) => ({ ...it, gstRate, amount: round2(it.amount || 0) })),
+      items: items.map((it) => ({
+        ...it,
+        gstRate,
+        amount: it.amount == null || it.amount === "" ? undefined : round2(Number(it.amount)),
+      })),
     }));
   }
 
@@ -160,9 +164,9 @@ export default function CreateTravelInvoicePage() {
         toDate: "",
         receiptNumber: "",
         quantity: 1,
-        rate: 0,
+        rate: undefined,
         gstRate,
-        amount: 0,
+        amount: undefined,
       },
     ];
     recalcTotals(nextItems);
@@ -566,7 +570,7 @@ export default function CreateTravelInvoicePage() {
           <div className="mt-6">
             <div className="section-header">
               <h3 className="section-title text-sm">Expense Items</h3>
-              <button className="btn-black h-8 px-3 flex items-center gap-1" type="button" onClick={addItem}>
+              <button className="btn-action btn-action-create h-8 px-3 flex items-center gap-1" type="button" onClick={addItem}>
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Item</span>
               </button>
@@ -671,7 +675,7 @@ export default function CreateTravelInvoicePage() {
                               type="number"
                               step="0.01"
                               placeholder="Amount"
-                              value={i.amount ?? ""}
+                              value={i.amount === 0 || i.amount == null ? "" : i.amount}
                               onChange={(e) => {
                                 const amount = e.target.value === "" ? undefined : Number(e.target.value);
                                 const nextItems = [...form.items];

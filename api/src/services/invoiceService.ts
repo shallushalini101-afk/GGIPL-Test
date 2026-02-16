@@ -210,10 +210,10 @@ function computeTotals(
 export async function updateInvoiceWithGuard(id: string, data: any) {
   const existing = await prisma.invoice.findUnique({
     where: { id },
-    include: { items: true, purchaseOrder: true, noteApplications: true },
+    include: { items: true, purchaseOrder: true, noteApplications: true, irnRecord: true },
   });
   if (!existing) return "NOT_FOUND" as const;
-  if (existing.status === "CANCELLED") {
+  if (existing.status === "CANCELLED" && existing.irnRecord) {
     throw new Error("This document has been cancelled and is legally immutable.");
   }
   if (data.poId !== undefined) {
@@ -222,7 +222,7 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
   if (data.status !== undefined) {
     throw new Error("Invoice status can only be changed via system actions");
   }
-  if (existing.status !== "DRAFT" || Boolean(existing.immutableAt)) {
+  if ((existing.status !== "DRAFT" && existing.status !== "CANCELLED") || Boolean(existing.immutableAt && existing.irnRecord)) {
     return "IMMUTABLE" as const;
   }
   if (data.invoiceDate) {

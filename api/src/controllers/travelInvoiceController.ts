@@ -235,7 +235,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
     return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
   }
-  if (existing.irnRecord || existing.status === "CANCELLED") {
+  if (existing.irnRecord) {
     const billsOnlyWhitelist = new Set(["billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
     const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
@@ -264,7 +264,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     return res.json(invoice);
   }
 
-  if (existing.status !== "DRAFT") {
+  if (existing.status !== "DRAFT" && existing.status !== "CANCELLED") {
     const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
     if (hasDisallowed) {
