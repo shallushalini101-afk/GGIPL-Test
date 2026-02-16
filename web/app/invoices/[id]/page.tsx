@@ -31,6 +31,10 @@ export default function InvoiceDetailPage() {
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
   const [employees, setEmployees] = useState<any[]>([]);
+  const [creditNotes, setCreditNotes] = useState<any[]>([]);
+  const [debitNotes, setDebitNotes] = useState<any[]>([]);
+  const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
+  const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [poEmployeeIds, setPoEmployeeIds] = useState<string[]>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [loading, setLoading] = useState(true);
@@ -42,10 +46,16 @@ export default function InvoiceDetailPage() {
   async function load() {
     setLoading(true);
     const data = await apiFetch<any>(`/invoices/${id}`);
-    const emp = await apiFetch<any[]>("/employees");
-    const po = await apiFetch<any>(`/purchase-orders/${data.poId}`);
+    const [emp, po, noteData, debitData] = await Promise.all([
+      apiFetch<any[]>("/employees"),
+      apiFetch<any>(`/purchase-orders/${data.poId}`),
+      apiFetch<any[]>("/credit-notes"),
+      apiFetch<any[]>("/debit-notes"),
+    ]);
     setInvoice(data);
     setEmployees(emp || []);
+    setCreditNotes(noteData || []);
+    setDebitNotes(debitData || []);
     setPoEmployeeIds(
       (po?.employees || [])
         .map((pe: any) => pe.employeeId || pe.employee?.id)
@@ -89,6 +99,18 @@ export default function InvoiceDetailPage() {
       igst: totals.igst,
       total: totals.total,
     });
+    const nextCredit: Record<string, { selected: boolean; applyTaxable: number }> = {};
+    const nextDebit: Record<string, { selected: boolean; applyTaxable: number }> = {};
+    (data.noteApplications || []).forEach((app: any) => {
+      if (app.creditNoteId) {
+        nextCredit[app.creditNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
+      }
+      if (app.debitNoteId) {
+        nextDebit[app.debitNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
+      }
+    });
+    setCreditNoteSelections(nextCredit);
+    setDebitNoteSelections(nextDebit);
     setDirty(false);
     setLoading(false);
   }
@@ -189,6 +211,26 @@ export default function InvoiceDetailPage() {
     setDirty(true);
   }
 
+  function remainingBalances(note: any) {
+    const remainingTaxable =
+      note.remainingTaxable != null
+        ? Number(note.remainingTaxable || 0)
+        : Math.max(0, Number(note.taxableAmount || 0) - Number(note.adjustedTaxableAmount || 0));
+    const remainingCgst =
+      note.remainingCgst != null
+        ? Number(note.remainingCgst || 0)
+        : Math.max(0, Number(note.cgst || 0) - Number(note.adjustedCgst || 0));
+    const remainingSgst =
+      note.remainingSgst != null
+        ? Number(note.remainingSgst || 0)
+        : Math.max(0, Number(note.sgst || 0) - Number(note.adjustedSgst || 0));
+    const remainingIgst =
+      note.remainingIgst != null
+        ? Number(note.remainingIgst || 0)
+        : Math.max(0, Number(note.igst || 0) - Number(note.adjustedIgst || 0));
+    return { remainingTaxable, remainingCgst, remainingSgst, remainingIgst };
+  }
+
   function openPdf() {
     const token = getToken();
     const url = `${API_BASE_URL}/invoices/${id}/pdf`;
@@ -253,6 +295,20 @@ export default function InvoiceDetailPage() {
         employeeId: form.employeeId,
         taxType: form.taxType,
         items: isTravel ? undefined : items,
+        creditNoteApplications: filteredCreditNotes
+          .filter((note) => creditNoteSelections[note.id]?.selected)
+          .map((note) => ({
+            creditNoteId: note.id,
+            applyTaxable: Number(creditNoteSelections[note.id]?.applyTaxable || 0),
+          }))
+          .filter((app) => app.applyTaxable > 0),
+        debitNoteApplications: filteredDebitNotes
+          .filter((note) => debitNoteSelections[note.id]?.selected)
+          .map((note) => ({
+            debitNoteId: note.id,
+            applyTaxable: Number(debitNoteSelections[note.id]?.applyTaxable || 0),
+          }))
+          .filter((app) => app.applyTaxable > 0),
       };
       await apiFetch(`/invoices/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       await load();
@@ -272,6 +328,27 @@ export default function InvoiceDetailPage() {
       label: e.name,
       subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
     }));
+
+  const filteredCreditNotes = creditNotes.filter(
+    (note) => note.poId === form.poId && (note.status === "ISSUED" || !!creditNoteSelections[note.id]?.selected)
+  );
+  const filteredDebitNotes = debitNotes.filter(
+    (note) => note.poId === form.poId && (note.status === "ISSUED" || !!debitNoteSelections[note.id]?.selected)
+  );
+  const creditGstApplied = filteredCreditNotes.reduce((sum, note) => {
+    const sel = creditNoteSelections[note.id];
+    if (!sel?.selected) return sum;
+    const rate = Number(note.taxableAmount || 0) > 0 ? (Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0)) / Number(note.taxableAmount || 0) : 0;
+    return sum + Number(sel.applyTaxable || 0) * rate;
+  }, 0);
+  const debitGstApplied = filteredDebitNotes.reduce((sum, note) => {
+    const sel = debitNoteSelections[note.id];
+    if (!sel?.selected) return sum;
+    const rate = Number(note.taxableAmount || 0) > 0 ? (Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0)) / Number(note.taxableAmount || 0) : 0;
+    return sum + Number(sel.applyTaxable || 0) * rate;
+  }, 0);
+  const adjustedGst = Math.max(0, Number((Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0) - creditGstApplied + debitGstApplied).toFixed(2)));
+  const adjustedTotal = Number((Number(form.subtotal || 0) + adjustedGst).toFixed(2));
 
   if (loading || !invoice || !form) {
     return (
@@ -493,6 +570,110 @@ export default function InvoiceDetailPage() {
               </div>
             </div>
           )}
+
+          <div className="mt-6">
+            <div className="form-section-title">Apply Credit / Debit Notes</div>
+            <div className="text-sm text-textMuted mb-2">
+              Apply note taxable amounts. Credit notes reduce payable, debit notes increase payable.
+            </div>
+            <div className="text-sm text-textMuted mb-2">
+              Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatCurrency(adjustedTotal)}
+            </div>
+            {isEditable ? (
+              <div className="space-y-4">
+                <div>
+                  <div className="text-sm font-medium mb-2">Credit Notes</div>
+                  {filteredCreditNotes.length === 0 && <div className="text-sm text-textMuted">No issued credit notes for this PO.</div>}
+                  {filteredCreditNotes.length > 0 && (
+                    <div className="space-y-2">
+                      {filteredCreditNotes.map((note) => {
+                        const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                        const { remainingTaxable } = remainingBalances(note);
+                        return (
+                          <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
+                            <input
+                              type="checkbox"
+                              checked={selection.selected}
+                              onChange={(e) => {
+                                setCreditNoteSelections({
+                                  ...creditNoteSelections,
+                                  [note.id]: { ...selection, selected: e.target.checked },
+                                });
+                                setDirty(true);
+                              }}
+                            />
+                            <div className="flex-1 text-sm">{note.creditNoteNumber}</div>
+                            <input
+                              className="input w-40"
+                              type="number"
+                              min={0}
+                              max={remainingTaxable}
+                              value={selection.applyTaxable}
+                              disabled={!selection.selected}
+                              onChange={(e) => {
+                                const nextValue = Math.min(Number(e.target.value || 0), remainingTaxable);
+                                setCreditNoteSelections({
+                                  ...creditNoteSelections,
+                                  [note.id]: { ...selection, applyTaxable: nextValue },
+                                });
+                                setDirty(true);
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="text-sm font-medium mb-2">Debit Notes</div>
+                  {filteredDebitNotes.length === 0 && <div className="text-sm text-textMuted">No issued debit notes for this PO.</div>}
+                  {filteredDebitNotes.length > 0 && (
+                    <div className="space-y-2">
+                      {filteredDebitNotes.map((note) => {
+                        const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                        const { remainingTaxable } = remainingBalances(note);
+                        return (
+                          <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
+                            <input
+                              type="checkbox"
+                              checked={selection.selected}
+                              onChange={(e) => {
+                                setDebitNoteSelections({
+                                  ...debitNoteSelections,
+                                  [note.id]: { ...selection, selected: e.target.checked },
+                                });
+                                setDirty(true);
+                              }}
+                            />
+                            <div className="flex-1 text-sm">{note.debitNoteNumber}</div>
+                            <input
+                              className="input w-40"
+                              type="number"
+                              min={0}
+                              max={remainingTaxable}
+                              value={selection.applyTaxable}
+                              disabled={!selection.selected}
+                              onChange={(e) => {
+                                const nextValue = Math.min(Number(e.target.value || 0), remainingTaxable);
+                                setDebitNoteSelections({
+                                  ...debitNoteSelections,
+                                  [note.id]: { ...selection, applyTaxable: nextValue },
+                                });
+                                setDirty(true);
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="text-sm text-textMuted">Note application can be changed only in draft mode.</div>
+            )}
+          </div>
 
 
           <div className="table-actions flex-wrap">

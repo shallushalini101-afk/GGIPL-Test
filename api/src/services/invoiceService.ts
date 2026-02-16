@@ -2,6 +2,7 @@ import { prisma } from "../config/prisma";
 import type { Prisma } from "@prisma/client";
 import { InvoiceStatus, TaxCalculationMode } from "@prisma/client";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES } from "../utils/gstCalculator";
+import { replaceDocumentNoteApplications } from "./noteApplicationService";
 
 type InvoiceItemInput = {
   description: string;
@@ -17,6 +18,11 @@ type InvoiceItemInput = {
 
 type CreditNoteApplicationInput = {
   creditNoteId: string;
+  applyTaxable: number;
+};
+
+type DebitNoteApplicationInput = {
+  debitNoteId: string;
   applyTaxable: number;
 };
 
@@ -40,6 +46,7 @@ export async function createInvoiceWithSnapshot(input: {
   taxType?: "CGST_SGST" | "IGST";
   servicePeriodFrom?: string;
   creditNoteApplications?: CreditNoteApplicationInput[];
+  debitNoteApplications?: DebitNoteApplicationInput[];
 }) {
   // FINANCIAL IMMUTABILITY: Do not modify without accounting approval.
   if (!input.items || input.items.length < 1) {
@@ -96,134 +103,11 @@ export async function createInvoiceWithSnapshot(input: {
       }
     }
 
-    const adjustedCreditNotes: Array<{
-      before: any;
-      after: any;
-      appliedTaxable: number;
-      appliedCgst: number;
-      appliedSgst: number;
-      appliedIgst: number;
-    }> = [];
-    let totalAppliedCgst = 0;
-    let totalAppliedSgst = 0;
-    let totalAppliedIgst = 0;
-
-    if (input.creditNoteApplications && input.creditNoteApplications.length > 0) {
-      const invoiceCgstRate = computed.subtotal > 0 ? computed.cgst / computed.subtotal : 0;
-      const invoiceSgstRate = computed.subtotal > 0 ? computed.sgst / computed.subtotal : 0;
-      const invoiceIgstRate = computed.subtotal > 0 ? computed.igst / computed.subtotal : 0;
-      const invoiceUsesIgst = computed.igst > 0;
-
-      for (const app of input.creditNoteApplications) {
-        await tx.$queryRaw`SELECT "id" FROM "CreditNote" WHERE "id" = ${app.creditNoteId} FOR UPDATE`;
-        const note = await tx.creditNote.findUnique({ where: { id: app.creditNoteId } });
-        if (!note) {
-          throw new Error("Credit note not found or not issuable");
-        }
-        if (note.status !== "ISSUED") {
-          throw new Error("Credit note not found or not issuable");
-        }
-        if (!input.invoiceId || note.invoiceId !== input.invoiceId) {
-          throw new Error("Credit Note does not belong to this Invoice");
-        }
-
-        const noteCgstRate = Number(note.taxableAmount) > 0 ? Number(note.cgst) / Number(note.taxableAmount) : 0;
-        const noteSgstRate = Number(note.taxableAmount) > 0 ? Number(note.sgst) / Number(note.taxableAmount) : 0;
-        const noteIgstRate = Number(note.taxableAmount) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount) : 0;
-
-        if (invoiceUsesIgst) {
-          if (Number(note.cgst || 0) > 0 || Number(note.sgst || 0) > 0) {
-            throw new Error("Credit note tax type must match invoice tax type (IGST).");
-          }
-          if (!rateMatch(invoiceIgstRate, noteIgstRate)) {
-            throw new Error("Credit Note GST rates do not match Invoice GST rates. Adjustment not allowed.");
-          }
-        } else {
-          if (!rateMatch(invoiceCgstRate, noteCgstRate) || !rateMatch(invoiceSgstRate, noteSgstRate) || Number(note.igst || 0) > 0) {
-            throw new Error("Credit note tax type must match invoice tax type (CGST+SGST).");
-          }
-        }
-
-        const remainingTaxable = Number(note.taxableAmount) - Number(note.adjustedTaxableAmount || 0);
-        const remainingCgst = Number(note.cgst) - Number(note.adjustedCgst || 0);
-        const remainingSgst = Number(note.sgst) - Number(note.adjustedSgst || 0);
-        const remainingIgst = Number(note.igst || 0) - Number(note.adjustedIgst || 0);
-        if (remainingTaxable <= 0) {
-          throw new Error("Credit note has no remaining taxable amount to apply");
-        }
-        const applyTaxable = Number(app.applyTaxable || 0);
-        if (applyTaxable <= 0) continue;
-        if (applyTaxable > remainingTaxable) {
-          throw new Error("Applied taxable amount exceeds remaining credit note balance");
-        }
-
-        const cgstRate = noteCgstRate;
-        const sgstRate = noteSgstRate;
-        const igstRate = noteIgstRate;
-        const appliedCgst = Number((applyTaxable * cgstRate).toFixed(2));
-        const appliedSgst = Number((applyTaxable * sgstRate).toFixed(2));
-        const appliedIgst = Number((applyTaxable * igstRate).toFixed(2));
-        if (appliedCgst > remainingCgst || appliedSgst > remainingSgst || appliedIgst > remainingIgst) {
-          throw new Error("Applied GST exceeds remaining credit note GST");
-        }
-        const nextAdjustedTaxable = Number(note.adjustedTaxableAmount || 0) + applyTaxable;
-        const nextAdjustedCgst = Number(note.adjustedCgst || 0) + appliedCgst;
-        const nextAdjustedSgst = Number(note.adjustedSgst || 0) + appliedSgst;
-        const nextAdjustedIgst = Number(note.adjustedIgst || 0) + appliedIgst;
-        if (
-          nextAdjustedTaxable > Number(note.taxableAmount) ||
-          nextAdjustedCgst > Number(note.cgst) ||
-          nextAdjustedSgst > Number(note.sgst) ||
-          nextAdjustedIgst > Number(note.igst || 0)
-        ) {
-          throw new Error("Credit note remaining balance is insufficient for adjustment");
-        }
-
-        const updated = await tx.creditNote.update({
-          where: { id: note.id },
-          data: {
-            adjustedTaxableAmount: { increment: applyTaxable },
-            adjustedCgst: { increment: appliedCgst },
-            adjustedSgst: { increment: appliedSgst },
-            adjustedIgst: { increment: appliedIgst },
-            status:
-              Number(note.taxableAmount) - (Number(note.adjustedTaxableAmount) + applyTaxable) <= 0
-                ? "ADJUSTED"
-                : "ISSUED",
-          },
-        });
-
-        adjustedCreditNotes.push({ before: note, after: updated, appliedTaxable: applyTaxable, appliedCgst, appliedSgst, appliedIgst });
-        totalAppliedCgst += appliedCgst;
-        totalAppliedSgst += appliedSgst;
-        totalAppliedIgst += appliedIgst;
-      }
-
-      if (invoiceUsesIgst) {
-        if (totalAppliedIgst > computed.igst) {
-          throw new Error("Applied credit note GST exceeds invoice GST");
-        }
-      } else {
-        const maxGst = computed.cgst + computed.sgst;
-        if (totalAppliedCgst + totalAppliedSgst > maxGst) {
-          throw new Error("Applied credit note GST exceeds invoice GST");
-        }
-      }
-    }
-
     if (computed.total > remainingPo) {
       throw new Error("Invoice amount exceeds remaining PO balance");
     }
-
-    const adjustedCgst = Number((computed.cgst - totalAppliedCgst).toFixed(2));
-    const adjustedSgst = Number((computed.sgst - totalAppliedSgst).toFixed(2));
-    const adjustedIgst = Number((computed.igst - totalAppliedIgst).toFixed(2));
-    if (adjustedCgst < 0 || adjustedSgst < 0 || adjustedIgst < 0) {
-      throw new Error("Adjusted GST cannot be negative");
-    }
-    const adjustedTotal = Number((computed.subtotal + adjustedCgst + adjustedSgst + adjustedIgst).toFixed(2));
-
-    const invoice = await tx.invoice.create({
+    const targetTaxType = computed.igst > 0 ? "IGST" : "CGST_SGST";
+    let invoice = await tx.invoice.create({
       data: {
         invoiceNumber: input.invoiceNumber,
         invoiceDate: new Date(input.invoiceDate),
@@ -231,10 +115,10 @@ export async function createInvoiceWithSnapshot(input: {
         employeeId: input.employeeId,
         accountId: input.accountId,
         subtotal: computed.subtotal,
-        cgst: adjustedCgst,
-        sgst: adjustedSgst,
-        igst: adjustedIgst,
-        total: adjustedTotal,
+        cgst: computed.cgst,
+        sgst: computed.sgst,
+        igst: computed.igst,
+        total: computed.total,
         status: input.status ?? "DRAFT",
         items: { create: computed.items },
       },
@@ -273,7 +157,45 @@ export async function createInvoiceWithSnapshot(input: {
       },
     });
 
-    return { invoice, adjustedCreditNotes, poUpdate };
+    const adjustmentTotals = await replaceDocumentNoteApplications(tx, {
+      invoiceId: invoice.id,
+      poId: input.poId,
+      targetTaxType,
+      creditNoteApplications: (input.creditNoteApplications || []).map((a) => ({
+        noteId: a.creditNoteId,
+        applyTaxable: a.applyTaxable,
+      })),
+      debitNoteApplications: (input.debitNoteApplications || []).map((a) => ({
+        noteId: a.debitNoteId,
+        applyTaxable: a.applyTaxable,
+      })),
+    });
+
+    const adjustedCgst = Number(
+      (computed.cgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2)
+    );
+    const adjustedSgst = Number(
+      (computed.sgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2)
+    );
+    const adjustedIgst = Number(
+      (computed.igst - adjustmentTotals.creditIgst + adjustmentTotals.debitIgst).toFixed(2)
+    );
+    if (adjustedCgst < 0 || adjustedSgst < 0 || adjustedIgst < 0) {
+      throw new Error("Adjusted GST cannot be negative");
+    }
+    const adjustedTotal = Number((computed.subtotal + adjustedCgst + adjustedSgst + adjustedIgst).toFixed(2));
+    invoice = await tx.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        cgst: adjustedCgst,
+        sgst: adjustedSgst,
+        igst: adjustedIgst,
+        total: adjustedTotal,
+      },
+      include: { items: true },
+    });
+
+    return { invoice, adjustedCreditNotes: [], poUpdate };
   });
 }
 
@@ -288,7 +210,7 @@ function computeTotals(
 export async function updateInvoiceWithGuard(id: string, data: any) {
   const existing = await prisma.invoice.findUnique({
     where: { id },
-    include: { items: true, purchaseOrder: true },
+    include: { items: true, purchaseOrder: true, noteApplications: true },
   });
   if (!existing) return "NOT_FOUND" as const;
   if (existing.status === "CANCELLED") {
@@ -339,21 +261,58 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
     throw new Error("Invoice must contain at least one item");
   }
 
-  const updated = await prisma.invoice.update({
-    where: { id },
-    data: {
-      invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
-      invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
-      employeeId: data.employeeId ?? existing.employeeId,
-      subtotal: totalsOverride?.subtotal ?? data.subtotal ?? existing.subtotal,
-      cgst: totalsOverride?.cgst ?? data.cgst ?? existing.cgst,
-      sgst: totalsOverride?.sgst ?? data.sgst ?? existing.sgst,
-      igst: totalsOverride?.igst ?? data.igst ?? existing.igst,
-      total: totalsOverride?.total ?? data.total ?? existing.total,
-      status: data.status ?? existing.status,
-      items: data.items ? { deleteMany: {}, create: totalsOverride?.items ?? data.items } : undefined,
-    },
-    include: { items: true },
+  const updated = await prisma.$transaction(async (tx) => {
+    const prevCreditCgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedCgst) : 0), 0);
+    const prevCreditSgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedSgst) : 0), 0);
+    const prevCreditIgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedIgst) : 0), 0);
+    const prevDebitCgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedCgst) : 0), 0);
+    const prevDebitSgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedSgst) : 0), 0);
+    const prevDebitIgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedIgst) : 0), 0);
+
+    const baseSubtotal = totalsOverride?.subtotal ?? toNumber(existing.subtotal);
+    const baseCgst = totalsOverride?.cgst ?? Number((toNumber(existing.cgst) + prevCreditCgst - prevDebitCgst).toFixed(2));
+    const baseSgst = totalsOverride?.sgst ?? Number((toNumber(existing.sgst) + prevCreditSgst - prevDebitSgst).toFixed(2));
+    const baseIgst = totalsOverride?.igst ?? Number((toNumber(existing.igst) + prevCreditIgst - prevDebitIgst).toFixed(2));
+    const targetTaxType = baseIgst > 0 ? "IGST" : "CGST_SGST";
+
+    const adjustmentTotals = await replaceDocumentNoteApplications(tx, {
+      invoiceId: id,
+      poId: existing.poId,
+      targetTaxType,
+      creditNoteApplications: (data.creditNoteApplications || []).map((a: any) => ({
+        noteId: a.creditNoteId,
+        applyTaxable: a.applyTaxable,
+      })),
+      debitNoteApplications: (data.debitNoteApplications || []).map((a: any) => ({
+        noteId: a.debitNoteId,
+        applyTaxable: a.applyTaxable,
+      })),
+    });
+
+    const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
+    const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
+    const finalIgst = Number((baseIgst - adjustmentTotals.creditIgst + adjustmentTotals.debitIgst).toFixed(2));
+    if (finalCgst < 0 || finalSgst < 0 || finalIgst < 0) {
+      throw new Error("Adjusted GST cannot be negative");
+    }
+    const finalTotal = Number((baseSubtotal + finalCgst + finalSgst + finalIgst).toFixed(2));
+
+    return tx.invoice.update({
+      where: { id },
+      data: {
+        invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
+        invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+        employeeId: data.employeeId ?? existing.employeeId,
+        subtotal: baseSubtotal,
+        cgst: finalCgst,
+        sgst: finalSgst,
+        igst: finalIgst,
+        total: finalTotal,
+        status: data.status ?? existing.status,
+        items: data.items ? { deleteMany: {}, create: totalsOverride?.items ?? data.items } : undefined,
+      },
+      include: { items: true },
+    });
   });
 
   return { before: existing, updated, metadataOnly: false } as const;

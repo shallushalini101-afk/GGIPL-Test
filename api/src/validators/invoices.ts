@@ -49,6 +49,14 @@ export const invoiceSchema = z.object({
       })
     )
     .optional(),
+  debitNoteApplications: z
+    .array(
+      z.object({
+        debitNoteId: z.string().uuid(),
+        applyTaxable: z.number().positive(),
+      })
+    )
+    .optional(),
 });
 
 export const invoiceUpdateSchema = invoiceSchema.partial().extend({

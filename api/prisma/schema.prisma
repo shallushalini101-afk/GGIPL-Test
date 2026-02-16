@@ -154,6 +154,7 @@ model Invoice {
   cancellationReason String?
   creditNotes        CreditNote[]
   debitNotes         DebitNote[]
+  noteApplications   NoteApplication[]
   irnRecord          IRNRecord?
   account            Account                 @relation(fields: [accountId], references: [id])
   employee           Employee                @relation(fields: [employeeId], references: [id])
@@ -175,6 +176,10 @@ model DebitNote {
   cgst                Decimal         @db.Decimal(12, 2)
   sgst                Decimal         @db.Decimal(12, 2)
   igst                Decimal         @db.Decimal(12, 2)
+  adjustedTaxableAmount Decimal       @default(0) @db.Decimal(12, 2)
+  adjustedCgst       Decimal          @default(0) @db.Decimal(12, 2)
+  adjustedSgst       Decimal          @default(0) @db.Decimal(12, 2)
+  adjustedIgst       Decimal          @default(0) @db.Decimal(12, 2)
   status              DebitNoteStatus @default(DRAFT)
   immutableAt         DateTime?
   immutableReason     String?
@@ -182,6 +187,7 @@ model DebitNote {
   updatedAt           DateTime        @updatedAt
   referenceInvoice    Invoice         @relation(fields: [referenceInvoiceId], references: [id], onDelete: Cascade)
   irnRecord           IRNRecord?
+  noteApplications    NoteApplication[]
 
   @@index([referenceInvoiceId])
   @@index([status])
@@ -247,6 +253,7 @@ model CreditNote {
   invoice               Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   items                 CreditNoteItem[]
   irnRecord             IRNRecord?
+  noteApplications      NoteApplication[]
 
   @@index([creditNoteDate])
   @@index([status])
@@ -290,10 +297,34 @@ model TravelInvoice {
   updatedAt              DateTime            @updatedAt
   irnRecord              IRNRecord?
   items                  TravelExpenseItem[]
+  noteApplications       NoteApplication[]
   employee               Employee            @relation(fields: [employeeId], references: [id])
   purchaseOrder          PurchaseOrder       @relation(fields: [poId], references: [id])
 
   @@index([invoiceDate])
+}
+
+model NoteApplication {
+  id             String        @id @default(uuid())
+  creditNoteId   String?
+  debitNoteId    String?
+  invoiceId      String?
+  travelInvoiceId String?
+  applyTaxable   Decimal       @db.Decimal(12, 2)
+  appliedCgst    Decimal       @default(0) @db.Decimal(12, 2)
+  appliedSgst    Decimal       @default(0) @db.Decimal(12, 2)
+  appliedIgst    Decimal       @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  creditNote     CreditNote?   @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  debitNote      DebitNote?    @relation(fields: [debitNoteId], references: [id], onDelete: Cascade)
+  invoice        Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  travelInvoice  TravelInvoice? @relation(fields: [travelInvoiceId], references: [id], onDelete: Cascade)
+
+  @@index([creditNoteId])
+  @@index([debitNoteId])
+  @@index([invoiceId])
+  @@index([travelInvoiceId])
 }
 
 model TravelRecord {

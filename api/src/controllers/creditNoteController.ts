@@ -46,7 +46,7 @@ export async function listCreditNotes(req: Request, res: Response) {
     include: {
       items: true,
       irnRecord: true,
-      invoice: { select: { id: true, invoiceNumber: true, purchaseOrder: { select: { poNumber: true } } } },
+      invoice: { select: { id: true, invoiceNumber: true, poId: true, purchaseOrder: { select: { id: true, poNumber: true } } } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -54,7 +54,8 @@ export async function listCreditNotes(req: Request, res: Response) {
     const decorated = withRemaining(withTotals(note));
     const invoiceNumber = note.invoice?.invoiceNumber || null;
     const poNumber = note.poNumber || note.invoice?.purchaseOrder?.poNumber || null;
-    return { ...decorated, invoiceNumber, poNumber };
+    const poId = note.invoice?.purchaseOrder?.id || note.invoice?.poId || null;
+    return { ...decorated, invoiceNumber, poNumber, poId };
   }));
 }
 

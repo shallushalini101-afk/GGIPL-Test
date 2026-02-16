@@ -14,7 +14,19 @@ import { documentIrnService } from "../services/documentIrnService";
 
 function withTotals(note: any) {
   const total = Number(note.taxableAmount || 0) + Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0);
-  return { ...note, total: Number(total.toFixed(2)) };
+  const remainingTaxable = Number(note.taxableAmount || 0) - Number(note.adjustedTaxableAmount || 0);
+  const remainingCgst = Number(note.cgst || 0) - Number(note.adjustedCgst || 0);
+  const remainingSgst = Number(note.sgst || 0) - Number(note.adjustedSgst || 0);
+  const remainingIgst = Number(note.igst || 0) - Number(note.adjustedIgst || 0);
+  return {
+    ...note,
+    total: Number(total.toFixed(2)),
+    remainingTaxable: Number(remainingTaxable.toFixed(2)),
+    remainingCgst: Number(remainingCgst.toFixed(2)),
+    remainingSgst: Number(remainingSgst.toFixed(2)),
+    remainingIgst: Number(remainingIgst.toFixed(2)),
+    poId: note.referenceInvoice?.poId || null,
+  };
 }
 
 export async function listDebitNotes(req: Request, res: Response) {

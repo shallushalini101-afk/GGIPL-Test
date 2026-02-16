@@ -23,15 +23,20 @@ function hasTravelService(po: any) {
 }
 
 export default function CreateTravelInvoicePage() {
+  type BillType = "billsSubmitted" | "billsPaid" | "billsNotYetInvoiced";
   const router = useRouter();
   const [employees, setEmployees] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
+  const [creditNotes, setCreditNotes] = useState<any[]>([]);
+  const [debitNotes, setDebitNotes] = useState<any[]>([]);
+  const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
+  const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [form, setForm] = useState<any>({ items: [], status: "DRAFT", trNumber: "" });
   const [billsEnabled, setBillsEnabled] = useState(false);
-  const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission">("billsSubmitted");
+  const [billType, setBillType] = useState<BillType>("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
-  const [bills, setBills] = useState<Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }>>([]);
+  const [bills, setBills] = useState<Array<{ type: BillType; amount: number }>>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -85,27 +90,34 @@ export default function CreateTravelInvoicePage() {
     }));
   }
 
-  function recalcBills(nextBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }>) {
+  function recalcBills(nextBills: Array<{ type: BillType; amount: number }>) {
     const submitted = nextBills.filter((b) => b.type === "billsSubmitted").reduce((sum, b) => sum + b.amount, 0);
-    const pending = nextBills.filter((b) => b.type === "billsPendingSubmission").reduce((sum, b) => sum + b.amount, 0);
+    const paid = nextBills.filter((b) => b.type === "billsPaid").reduce((sum, b) => sum + b.amount, 0);
+    const notYetInvoiced = nextBills.filter((b) => b.type === "billsNotYetInvoiced").reduce((sum, b) => sum + b.amount, 0);
     setForm((prev: any) => ({
       ...prev,
       billsSubmitted: submitted,
-      billsPendingSubmission: pending,
-      billsNotYetInvoiced: 0,
+      billsPendingSubmission: paid,
+      billsNotYetInvoiced: notYetInvoiced,
     }));
   }
 
   async function load() {
     setLoading(true);
-    const emp = await apiFetch<any[]>("/employees");
+    const [emp, settings, poData, creditData, debitData] = await Promise.all([
+      apiFetch<any[]>("/employees"),
+      apiFetch<any>("/invoice-settings").catch(() => null),
+      apiFetch<any[]>("/purchase-orders"),
+      apiFetch<any[]>("/credit-notes?status=ISSUED"),
+      apiFetch<any[]>("/debit-notes?status=ISSUED"),
+    ]);
     setEmployees(emp);
-    const settings = await apiFetch<any>("/invoice-settings").catch(() => null);
     if (settings) {
       setInvoiceSettings(settings);
     }
-    const poData = await apiFetch<any[]>("/purchase-orders");
     setPos((poData || []).filter((po) => hasTravelService(po)));
+    setCreditNotes(creditData || []);
+    setDebitNotes(debitData || []);
     setLoading(false);
   }
 
@@ -166,7 +178,18 @@ export default function CreateTravelInvoicePage() {
         return;
       }
       setSaving(true);
-      await apiFetch("/travel-invoices", { method: "POST", body: JSON.stringify({ ...form, trNumber }) });
+      const creditNoteApplications = (creditNotes || [])
+        .filter((note) => note.poId === form.poId && creditNoteSelections[note.id]?.selected)
+        .map((note) => ({ creditNoteId: note.id, applyTaxable: Number(creditNoteSelections[note.id]?.applyTaxable || 0) }))
+        .filter((a) => a.applyTaxable > 0);
+      const debitNoteApplications = (debitNotes || [])
+        .filter((note) => note.poId === form.poId && debitNoteSelections[note.id]?.selected)
+        .map((note) => ({ debitNoteId: note.id, applyTaxable: Number(debitNoteSelections[note.id]?.applyTaxable || 0) }))
+        .filter((a) => a.applyTaxable > 0);
+      await apiFetch("/travel-invoices", {
+        method: "POST",
+        body: JSON.stringify({ ...form, trNumber, creditNoteApplications, debitNoteApplications }),
+      });
       toast.push("Travel invoice created.", "success");
       router.push("/tr-invoices");
     } catch (err: any) {
@@ -214,6 +237,23 @@ export default function CreateTravelInvoicePage() {
       label: e.name,
       subLabel: e.employeeId ? `ID: ${e.employeeId}` : undefined,
     }));
+
+  const filteredCreditNotes = creditNotes.filter((note) => !form.poId || note.poId === form.poId);
+  const filteredDebitNotes = debitNotes.filter((note) => !form.poId || note.poId === form.poId);
+  const creditGstApplied = filteredCreditNotes.reduce((sum, note) => {
+    const sel = creditNoteSelections[note.id];
+    if (!sel?.selected) return sum;
+    const rate = Number(note.taxableAmount || 0) > 0 ? (Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0)) / Number(note.taxableAmount || 0) : 0;
+    return sum + Number(sel.applyTaxable || 0) * rate;
+  }, 0);
+  const debitGstApplied = filteredDebitNotes.reduce((sum, note) => {
+    const sel = debitNoteSelections[note.id];
+    if (!sel?.selected) return sum;
+    const rate = Number(note.taxableAmount || 0) > 0 ? (Number(note.cgst || 0) + Number(note.sgst || 0) + Number(note.igst || 0)) / Number(note.taxableAmount || 0) : 0;
+    return sum + Number(sel.applyTaxable || 0) * rate;
+  }, 0);
+  const adjustedGst = Math.max(0, Number((Number(form.cgst || 0) + Number(form.sgst || 0) - creditGstApplied + debitGstApplied).toFixed(2)));
+  const adjustedTotal = Number((Number(form.subtotal || 0) + adjustedGst).toFixed(2));
 
   if (loading) {
     return (
@@ -304,14 +344,15 @@ export default function CreateTravelInvoicePage() {
             {billsEnabled && (
               <div className="mt-3 grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-sm text-textMuted">Bills Submitted (optional)</label>
+                  <label className="text-sm text-textMuted">Bills (optional)</label>
                   <select
                     className="input mt-2"
                     value={billType}
-                    onChange={(e) => setBillType(e.target.value as any)}
+                    onChange={(e) => setBillType(e.target.value as BillType)}
                   >
                     <option value="billsSubmitted">Bills Submitted</option>
-                    <option value="billsPendingSubmission">Bills Pending Invoicing</option>
+                    <option value="billsPaid">Bills Paid</option>
+                    <option value="billsNotYetInvoiced">Bills Not Yet Invoiced</option>
                   </select>
                 </div>
                 <div>
@@ -341,7 +382,7 @@ export default function CreateTravelInvoicePage() {
                   </button>
                 </div>
                 <div className="col-span-3 text-xs text-textMuted">
-                  Current: Submitted {form.billsSubmitted || 0} - Pending Invoicing {form.billsPendingSubmission || 0}
+                  Current: Submitted {form.billsSubmitted || 0} - Paid {form.billsPendingSubmission || 0} - Not Yet Invoiced {form.billsNotYetInvoiced || 0}
                 </div>
                 {bills.length > 0 && (
                   <div className="col-span-3">
@@ -365,7 +406,9 @@ export default function CreateTravelInvoicePage() {
                               <td>
                                 {b.type === "billsSubmitted"
                                   ? "Bills Submitted"
-                                  : "Bills Pending Invoicing"}
+                                  : b.type === "billsPaid"
+                                    ? "Bills Paid"
+                                    : "Bills Not Yet Invoiced"}
                               </td>
                               <td className="amount-cell text-center">{b.amount}</td>
                               <td className="text-center">
@@ -389,6 +432,98 @@ export default function CreateTravelInvoicePage() {
                 )}
               </div>
             )}
+          </div>
+
+          <div className="mt-6 space-y-4">
+            <div className="form-section-title">Apply Credit / Debit Notes</div>
+            <div className="text-sm text-textMuted">Credit reduces GST payable, debit increases GST payable.</div>
+            <div className="text-sm text-textMuted">
+              Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatCurrency(adjustedTotal)}
+            </div>
+            <div>
+              <div className="text-sm font-medium mb-2">Credit Notes</div>
+              {filteredCreditNotes.length === 0 && <div className="text-sm text-textMuted">No issued credit notes for selected PO.</div>}
+              {filteredCreditNotes.length > 0 && (
+                <div className="space-y-2">
+                  {filteredCreditNotes.map((note) => {
+                    const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                    const maxAmount = Number(note.remainingTaxable ?? note.taxableAmount ?? 0);
+                    return (
+                      <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
+                        <input
+                          type="checkbox"
+                          checked={selection.selected}
+                          onChange={(e) =>
+                            setCreditNoteSelections({
+                              ...creditNoteSelections,
+                              [note.id]: { ...selection, selected: e.target.checked },
+                            })
+                          }
+                        />
+                        <div className="flex-1 text-sm">{note.creditNoteNumber}</div>
+                        <input
+                          className="input w-40"
+                          type="number"
+                          min={0}
+                          max={maxAmount}
+                          value={selection.applyTaxable}
+                          disabled={!selection.selected}
+                          onChange={(e) => {
+                            const nextValue = Math.min(Number(e.target.value || 0), maxAmount);
+                            setCreditNoteSelections({
+                              ...creditNoteSelections,
+                              [note.id]: { ...selection, applyTaxable: nextValue },
+                            });
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="text-sm font-medium mb-2">Debit Notes</div>
+              {filteredDebitNotes.length === 0 && <div className="text-sm text-textMuted">No issued debit notes for selected PO.</div>}
+              {filteredDebitNotes.length > 0 && (
+                <div className="space-y-2">
+                  {filteredDebitNotes.map((note) => {
+                    const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                    const maxAmount = Number(note.remainingTaxable ?? note.taxableAmount ?? 0);
+                    return (
+                      <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
+                        <input
+                          type="checkbox"
+                          checked={selection.selected}
+                          onChange={(e) =>
+                            setDebitNoteSelections({
+                              ...debitNoteSelections,
+                              [note.id]: { ...selection, selected: e.target.checked },
+                            })
+                          }
+                        />
+                        <div className="flex-1 text-sm">{note.debitNoteNumber}</div>
+                        <input
+                          className="input w-40"
+                          type="number"
+                          min={0}
+                          max={maxAmount}
+                          value={selection.applyTaxable}
+                          disabled={!selection.selected}
+                          onChange={(e) => {
+                            const nextValue = Math.min(Number(e.target.value || 0), maxAmount);
+                            setDebitNoteSelections({
+                              ...debitNoteSelections,
+                              [note.id]: { ...selection, applyTaxable: nextValue },
+                            });
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="mt-6">

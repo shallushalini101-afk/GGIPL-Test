@@ -30,6 +30,22 @@ export const travelInvoiceSchema = z.object({
   invoicesRaised: moneyField.optional(),
   billsNotYetInvoiced: moneyField.optional(),
   poBalanceRemaining: moneyField.optional(),
+  creditNoteApplications: z
+    .array(
+      z.object({
+        creditNoteId: z.string().uuid(),
+        applyTaxable: z.number().positive(),
+      })
+    )
+    .optional(),
+  debitNoteApplications: z
+    .array(
+      z.object({
+        debitNoteId: z.string().uuid(),
+        applyTaxable: z.number().positive(),
+      })
+    )
+    .optional(),
   items: z.array(travelExpenseSchema).min(1),
 });
 

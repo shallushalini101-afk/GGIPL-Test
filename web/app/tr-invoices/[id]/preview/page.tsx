@@ -52,7 +52,7 @@ export default function TravelInvoicePreviewPage() {
 
   function openEdit() {
     const targetId = invoice?.id || id;
-    window.location.href = `/tr-invoices/${targetId}?edit=1`;
+    router.push(`/tr-invoices/${targetId}?edit=1`);
   }
 
   async function onDelete() {

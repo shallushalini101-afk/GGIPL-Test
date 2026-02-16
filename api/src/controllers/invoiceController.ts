@@ -88,15 +88,33 @@ export async function getInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { items: true, travelItems: true, employee: true, purchaseOrder: true, irnRecord: true, creditNotes: true, debitNotes: true, account: true },
+    include: {
+      items: true,
+      travelItems: true,
+      employee: true,
+      purchaseOrder: true,
+      irnRecord: true,
+      creditNotes: true,
+      debitNotes: true,
+      account: true,
+      noteApplications: {
+        include: {
+          creditNote: true,
+          debitNote: true,
+        },
+      },
+    },
   });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
   const creditNoteTotal = (invoice.creditNotes || [])
     .filter((note) => ["DRAFT", "ISSUED", "ADJUSTED"].includes(note.status))
     .reduce((sum, note) => sum + Number(note.total || 0), 0);
+  const debitNoteTotal = (invoice.debitNotes || [])
+    .filter((note) => ["DRAFT", "ISSUED"].includes(note.status))
+    .reduce((sum, note) => sum + Number((note as any).total || 0), 0);
   const originalTotal = Number(invoice.total || 0);
-  const netPayable = Number((originalTotal - creditNoteTotal).toFixed(2));
-  return res.json({ ...invoice, originalTotal, creditNoteTotal, netPayable });
+  const netPayable = Number((originalTotal - creditNoteTotal + debitNoteTotal).toFixed(2));
+  return res.json({ ...invoice, originalTotal, creditNoteTotal, debitNoteTotal, netPayable });
 }
 
 export async function addInvoiceTravelItem(req: Request, res: Response) {
@@ -208,24 +226,6 @@ export async function createInvoice(req: Request, res: Response) {
     userId: req.user!.id,
     after: invoice,
   });
-
-  for (const adj of result.adjustedCreditNotes || []) {
-    await logAudit({
-      entityType: "CreditNote",
-      entityId: adj.after.id,
-      action: AuditAction.UPDATE,
-      userId: req.user!.id,
-      before: adj.before,
-      after: {
-        ...adj.after,
-        appliedTaxable: adj.appliedTaxable,
-        appliedCgst: adj.appliedCgst,
-        appliedSgst: adj.appliedSgst,
-        appliedIgst: adj.appliedIgst,
-        appliedInvoiceId: invoice.id,
-      },
-    });
-  }
 
   if (result.poUpdate) {
     await logAudit({

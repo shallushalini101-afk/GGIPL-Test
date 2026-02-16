@@ -48,7 +48,13 @@ export default function CreateDebitNotePage() {
 
   const availableInvoices = invoices.filter((inv) => {
     if (!form.poId) return false;
-    const matchesPo = inv.purchaseOrder?.id === form.poId || inv.poId === form.poId;
+    const selectedPo = pos.find((po) => po.id === form.poId);
+    const selectedPoNumber = String(selectedPo?.poNumber || "").trim().toUpperCase();
+    const invoicePoNumber = String(inv.purchaseOrder?.poNumber || "").trim().toUpperCase();
+    const matchesPo =
+      inv.purchaseOrder?.id === form.poId ||
+      inv.poId === form.poId ||
+      (selectedPoNumber && invoicePoNumber === selectedPoNumber);
     if (!matchesPo) return false;
     if (!inv.irnRecord) return false;
     return inv.status !== "DRAFT";

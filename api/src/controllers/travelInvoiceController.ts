@@ -6,6 +6,7 @@ import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTo
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
 import { documentIrnService } from "../services/documentIrnService";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
+import { replaceDocumentNoteApplications } from "../services/noteApplicationService";
 
 const INTERNAL_WORKFLOW_STATUSES = new Set(["DRAFT", "SUBMITTED", "PAID"]);
 
@@ -31,7 +32,18 @@ export async function getTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.travelInvoice.findUnique({
     where: { id },
-    include: { items: true, employee: true, purchaseOrder: true, irnRecord: true },
+    include: {
+      items: true,
+      employee: true,
+      purchaseOrder: true,
+      irnRecord: true,
+      noteApplications: {
+        include: {
+          creditNote: true,
+          debitNote: true,
+        },
+      },
+    },
   });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
   return res.json(invoice);
@@ -87,27 +99,62 @@ export async function createTravelInvoice(req: Request, res: Response) {
     };
   });
 
-  const invoice = await prisma.travelInvoice.create({
-    data: {
-      trNumber,
+  const invoice = await prisma.$transaction(async (tx) => {
+    let created = await tx.travelInvoice.create({
+      data: {
+        trNumber,
+        poId: data.poId,
+        employeeId: data.employeeId,
+        invoiceDate: new Date(data.invoiceDate),
+        subtotal: data.subtotal,
+        cgst: data.cgst,
+        sgst: data.sgst,
+        total: data.total,
+        status: data.status ?? "DRAFT",
+        advancePaid: data.advancePaid ?? 0,
+        billsSubmitted: data.billsSubmitted ?? 0,
+        billsPendingSubmission: data.billsPendingSubmission ?? 0,
+        amendmentNeeded: data.amendmentNeeded ?? 0,
+        invoicesRaised: data.invoicesRaised ?? 0,
+        billsNotYetInvoiced: data.billsNotYetInvoiced ?? 0,
+        poBalanceRemaining: data.poBalanceRemaining ?? 0,
+        items: { create: normalizedItems },
+      },
+      include: { items: true, purchaseOrder: true, employee: true },
+    });
+
+    const adjustmentTotals = await replaceDocumentNoteApplications(tx, {
+      travelInvoiceId: created.id,
       poId: data.poId,
-      employeeId: data.employeeId,
-      invoiceDate: new Date(data.invoiceDate),
-      subtotal: data.subtotal,
-      cgst: data.cgst,
-      sgst: data.sgst,
-      total: data.total,
-      status: data.status ?? "DRAFT",
-      advancePaid: data.advancePaid ?? 0,
-      billsSubmitted: data.billsSubmitted ?? 0,
-      billsPendingSubmission: data.billsPendingSubmission ?? 0,
-      amendmentNeeded: data.amendmentNeeded ?? 0,
-      invoicesRaised: data.invoicesRaised ?? 0,
-      billsNotYetInvoiced: data.billsNotYetInvoiced ?? 0,
-      poBalanceRemaining: data.poBalanceRemaining ?? 0,
-      items: { create: normalizedItems },
-    },
-    include: { items: true, purchaseOrder: true, employee: true },
+      targetTaxType: "CGST_SGST",
+      creditNoteApplications: (data.creditNoteApplications || []).map((a: any) => ({
+        noteId: a.creditNoteId,
+        applyTaxable: Number(a.applyTaxable || 0),
+      })),
+      debitNoteApplications: (data.debitNoteApplications || []).map((a: any) => ({
+        noteId: a.debitNoteId,
+        applyTaxable: Number(a.applyTaxable || 0),
+      })),
+    });
+    const baseCgst = Number(data.cgst ?? created.cgst ?? 0);
+    const baseSgst = Number(data.sgst ?? created.sgst ?? 0);
+    const baseSubtotal = Number(data.subtotal ?? created.subtotal ?? 0);
+    const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
+    const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
+    if (finalCgst < 0 || finalSgst < 0) {
+      throw new Error("Adjusted GST cannot be negative");
+    }
+    const finalTotal = Number((baseSubtotal + finalCgst + finalSgst).toFixed(2));
+    created = await tx.travelInvoice.update({
+      where: { id: created.id },
+      data: {
+        cgst: finalCgst,
+        sgst: finalSgst,
+        total: finalTotal,
+      },
+      include: { items: true, purchaseOrder: true, employee: true },
+    });
+    return created;
   });
 
   const travelItems = filterTravelItems(po.items || [], po.serviceType);
@@ -145,7 +192,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
 
 export async function updateTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
-  const existing = await prisma.travelInvoice.findUnique({ where: { id }, include: { items: true, irnRecord: true } });
+  const existing = await prisma.travelInvoice.findUnique({ where: { id }, include: { items: true, irnRecord: true, noteApplications: true } });
   if (!existing) return res.status(404).json({ message: "Travel invoice not found" });
 
   const data = req.body as any;
@@ -153,10 +200,10 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID" });
   }
   if (existing.irnRecord || existing.status === "CANCELLED") {
-    const billsOnlyWhitelist = new Set(["billsSubmitted", "billsPendingSubmission"]);
+    const billsOnlyWhitelist = new Set(["billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
     const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
-      return res.status(400).json({ message: "Only billsSubmitted and billsPendingSubmission can be edited after IRN generation or cancellation." });
+      return res.status(400).json({ message: "Only billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
     }
 
     const invoice = await prisma.travelInvoice.update({
@@ -164,6 +211,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       data: {
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
+        billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
       },
       include: { items: true },
     });
@@ -181,7 +229,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   }
 
   if (existing.status !== "DRAFT") {
-    const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status", "billsSubmitted", "billsPendingSubmission"]);
+    const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
     if (hasDisallowed) {
       return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
@@ -219,6 +267,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         status: data.status ?? existing.status,
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
+        billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
       },
       include: { items: true },
     });
@@ -271,31 +320,61 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     };
   });
 
-  const invoice = await prisma.travelInvoice.update({
-    where: { id },
-    data: {
-      trNumber: data.trNumber ?? existing.trNumber,
+  const invoice = await prisma.$transaction(async (tx) => {
+    const adjustmentTotals = await replaceDocumentNoteApplications(tx, {
+      travelInvoiceId: id,
       poId,
-      employeeId,
-      invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
-      status: data.status ?? existing.status,
-      subtotal: data.subtotal ?? existing.subtotal,
-      cgst: data.cgst ?? existing.cgst,
-      sgst: data.sgst ?? existing.sgst,
-      total: data.total ?? existing.total,
-      advancePaid: data.advancePaid ?? existing.advancePaid,
-      billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
-      billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
-      amendmentNeeded: data.amendmentNeeded ?? existing.amendmentNeeded,
-      invoicesRaised: data.invoicesRaised ?? existing.invoicesRaised,
-      billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
-      poBalanceRemaining: data.poBalanceRemaining ?? existing.poBalanceRemaining,
-      items: {
-        deleteMany: {},
-        create: normalizedItems,
+      targetTaxType: "CGST_SGST",
+      creditNoteApplications: (data.creditNoteApplications || []).map((a: any) => ({
+        noteId: a.creditNoteId,
+        applyTaxable: Number(a.applyTaxable || 0),
+      })),
+      debitNoteApplications: (data.debitNoteApplications || []).map((a: any) => ({
+        noteId: a.debitNoteId,
+        applyTaxable: Number(a.applyTaxable || 0),
+      })),
+    });
+
+    const prevCreditCgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.creditNoteId ? Number(a.appliedCgst || 0) : 0), 0);
+    const prevCreditSgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.creditNoteId ? Number(a.appliedSgst || 0) : 0), 0);
+    const prevDebitCgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.debitNoteId ? Number(a.appliedCgst || 0) : 0), 0);
+    const prevDebitSgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.debitNoteId ? Number(a.appliedSgst || 0) : 0), 0);
+    const baseCgst = Number((Number(data.cgst ?? existing.cgst ?? 0) + prevCreditCgst - prevDebitCgst).toFixed(2));
+    const baseSgst = Number((Number(data.sgst ?? existing.sgst ?? 0) + prevCreditSgst - prevDebitSgst).toFixed(2));
+    const baseSubtotal = Number(data.subtotal ?? existing.subtotal ?? 0);
+    const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
+    const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
+    if (finalCgst < 0 || finalSgst < 0) {
+      throw new Error("Adjusted GST cannot be negative");
+    }
+    const finalTotal = Number((baseSubtotal + finalCgst + finalSgst).toFixed(2));
+
+    return tx.travelInvoice.update({
+      where: { id },
+      data: {
+        trNumber: data.trNumber ?? existing.trNumber,
+        poId,
+        employeeId,
+        invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+        status: data.status ?? existing.status,
+        subtotal: baseSubtotal,
+        cgst: finalCgst,
+        sgst: finalSgst,
+        total: finalTotal,
+        advancePaid: data.advancePaid ?? existing.advancePaid,
+        billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
+        billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
+        amendmentNeeded: data.amendmentNeeded ?? existing.amendmentNeeded,
+        invoicesRaised: data.invoicesRaised ?? existing.invoicesRaised,
+        billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
+        poBalanceRemaining: data.poBalanceRemaining ?? existing.poBalanceRemaining,
+        items: {
+          deleteMany: {},
+          create: normalizedItems,
+        },
       },
-    },
-    include: { items: true },
+      include: { items: true },
+    });
   });
 
   await logAudit({

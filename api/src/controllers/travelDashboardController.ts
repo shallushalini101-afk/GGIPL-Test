@@ -80,14 +80,12 @@ export async function travelDashboard(_req: Request, res: Response) {
     if (inv.status === "CANCELLED") continue;
     const entry = ensureEntry(inv.poId, inv.employeeId, inv.purchaseOrder.poNumber, inv.purchaseOrder.poDate, inv.employee.name);
     const submittedAmount = Number(inv.billsSubmitted || 0);
-    const pendingSubmissionAmount = Number(inv.billsPendingSubmission || 0);
-    if (inv.status === "PAID") {
-      entry.billsPaid += submittedAmount;
-    } else {
-      entry.billsSubmitted += submittedAmount;
-    }
+    const paidAmount = Number(inv.billsPendingSubmission || 0);
+    const notYetInvoicedAmount = Number(inv.billsNotYetInvoiced || 0);
+    entry.billsSubmitted += submittedAmount;
+    entry.billsPaid += paidAmount;
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
-    entry.billsPendingSubmission += pendingSubmissionAmount;
+    entry.billsPendingSubmission += notYetInvoicedAmount;
     if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
 

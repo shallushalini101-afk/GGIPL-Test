@@ -29,7 +29,9 @@ function CreateInvoicePage() {
   const [pos, setPos] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
+  const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
+  const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const createEmptyItem = () => ({ description: "", quantity: 1, rate: 0, hsnSac: "", unit: "NOS" });
   const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
@@ -83,10 +85,21 @@ function CreateInvoicePage() {
     const emp = await apiFetch<any[]>("/employees");
     setEmployees(emp);
     const noteData = await apiFetch<any[]>("/credit-notes?status=ISSUED");
+    const debitData = await apiFetch<any[]>("/debit-notes?status=ISSUED");
     setCreditNotes(noteData);
+    setDebitNotes(debitData || []);
     setCreditNoteSelections((prev) => {
       const next: Record<string, { selected: boolean; applyTaxable: number }> = { ...prev };
       noteData.forEach((note) => {
+        if (!next[note.id]) {
+          next[note.id] = { selected: false, applyTaxable: 0 };
+        }
+      });
+      return next;
+    });
+    setDebitNoteSelections((prev) => {
+      const next: Record<string, { selected: boolean; applyTaxable: number }> = { ...prev };
+      (debitData || []).forEach((note) => {
         if (!next[note.id]) {
           next[note.id] = { selected: false, applyTaxable: 0 };
         }
@@ -250,6 +263,26 @@ function CreateInvoicePage() {
     return { remainingTaxable, remainingCgst, remainingSgst, remainingIgst };
   }
 
+  function remainingDebitBalances(note: any) {
+    const remainingTaxable =
+      note.remainingTaxable != null
+        ? Number(note.remainingTaxable || 0)
+        : Math.max(0, Number(note.taxableAmount || 0) - Number(note.adjustedTaxableAmount || 0));
+    const remainingCgst =
+      note.remainingCgst != null
+        ? Number(note.remainingCgst || 0)
+        : Math.max(0, Number(note.cgst || 0) - Number(note.adjustedCgst || 0));
+    const remainingSgst =
+      note.remainingSgst != null
+        ? Number(note.remainingSgst || 0)
+        : Math.max(0, Number(note.sgst || 0) - Number(note.adjustedSgst || 0));
+    const remainingIgst =
+      note.remainingIgst != null
+        ? Number(note.remainingIgst || 0)
+        : Math.max(0, Number(note.igst || 0) - Number(note.adjustedIgst || 0));
+    return { remainingTaxable, remainingCgst, remainingSgst, remainingIgst };
+  }
+
   async function onCreate() {
     setMessage(null);
     setFieldErrors({});
@@ -281,7 +314,7 @@ function CreateInvoicePage() {
         return;
       }
       setSaving(true);
-      for (const note of creditNotes) {
+      for (const note of filteredCreditNotes) {
         const selection = creditNoteSelections[note.id];
         if (!selection?.selected) continue;
         const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
@@ -299,8 +332,26 @@ function CreateInvoicePage() {
           throw new Error("Applied GST exceeds remaining credit note GST.");
         }
       }
+      for (const note of filteredDebitNotes) {
+        const selection = debitNoteSelections[note.id];
+        if (!selection?.selected) continue;
+        const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
+        const applyTaxable = Number(selection.applyTaxable || 0);
+        if (applyTaxable > remainingTaxable) {
+          throw new Error("Applied taxable amount exceeds remaining debit note balance.");
+        }
+        const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+        const appliedCgst = applyTaxable * cgstRate;
+        const appliedSgst = applyTaxable * sgstRate;
+        const appliedIgst = applyTaxable * igstRate;
+        if (appliedCgst > remainingCgst || appliedSgst > remainingSgst || appliedIgst > remainingIgst) {
+          throw new Error("Applied GST exceeds remaining debit note GST.");
+        }
+      }
       const totalGst = Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0);
-      const totalAppliedGst = creditNotes.reduce((sum, note) => {
+      const totalAppliedCreditGst = filteredCreditNotes.reduce((sum, note) => {
         const selection = creditNoteSelections[note.id];
         if (!selection?.selected) return sum;
         const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
@@ -309,18 +360,42 @@ function CreateInvoicePage() {
         const appliedTaxable = Number(selection.applyTaxable || 0);
         return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
       }, 0);
-      if (totalAppliedGst > totalGst) {
+      const totalAppliedDebitGst = filteredDebitNotes.reduce((sum, note) => {
+        const selection = debitNoteSelections[note.id];
+        if (!selection?.selected) return sum;
+        const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+        const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+        const appliedTaxable = Number(selection.applyTaxable || 0);
+        return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
+      }, 0);
+      if (totalAppliedCreditGst > totalGst + totalAppliedDebitGst) {
         throw new Error("Applied credit note GST exceeds invoice GST.");
       }
-      const applications = creditNotes
+      const applications = filteredCreditNotes
         .filter((note) => creditNoteSelections[note.id]?.selected)
         .map((note) => ({
           creditNoteId: note.id,
           applyTaxable: Number(creditNoteSelections[note.id]?.applyTaxable || 0),
         }))
         .filter((app) => app.applyTaxable > 0);
+      const debitApplications = filteredDebitNotes
+        .filter((note) => debitNoteSelections[note.id]?.selected)
+        .map((note) => ({
+          debitNoteId: note.id,
+          applyTaxable: Number(debitNoteSelections[note.id]?.applyTaxable || 0),
+        }))
+        .filter((app) => app.applyTaxable > 0);
 
-      await apiFetch("/invoices", { method: "POST", body: JSON.stringify({ ...form, invoiceNumber, creditNoteApplications: applications }) });
+      await apiFetch("/invoices", {
+        method: "POST",
+        body: JSON.stringify({
+          ...form,
+          invoiceNumber,
+          creditNoteApplications: applications,
+          debitNoteApplications: debitApplications,
+        }),
+      });
       toast.push("Invoice created successfully.", "success");
       router.push("/invoices");
     } catch (err: any) {
@@ -337,7 +412,10 @@ function CreateInvoicePage() {
     }
   }
 
-  const totalAppliedGst = creditNotes.reduce((sum, note) => {
+  const filteredCreditNotes = creditNotes.filter((note) => !form.poId || note.poId === form.poId);
+  const filteredDebitNotes = debitNotes.filter((note) => !form.poId || note.poId === form.poId);
+
+  const totalAppliedCreditGst = filteredCreditNotes.reduce((sum, note) => {
     const selection = creditNoteSelections[note.id];
     if (!selection?.selected) return sum;
     const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
@@ -346,10 +424,20 @@ function CreateInvoicePage() {
     const appliedTaxable = Number(selection.applyTaxable || 0);
     return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
   }, 0);
+  const totalAppliedDebitGst = filteredDebitNotes.reduce((sum, note) => {
+    const selection = debitNoteSelections[note.id];
+    if (!selection?.selected) return sum;
+    const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+    const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+    const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+    const appliedTaxable = Number(selection.applyTaxable || 0);
+    return sum + appliedTaxable * (cgstRate + sgstRate + igstRate);
+  }, 0);
   const totalGst = Number(form.cgst || 0) + Number(form.sgst || 0) + Number(form.igst || 0);
-  const finalGst = Math.max(0, Number((totalGst - totalAppliedGst).toFixed(2)));
+  const finalGst = Math.max(0, Number((totalGst - totalAppliedCreditGst + totalAppliedDebitGst).toFixed(2)));
   const netPayable = Math.max(0, Number((Number(form.subtotal || 0) + finalGst).toFixed(2)));
-  const hasCreditAdjustments = creditNotes.some((note) => creditNoteSelections[note.id]?.selected && Number(creditNoteSelections[note.id]?.applyTaxable || 0) > 0);
+  const hasCreditAdjustments = filteredCreditNotes.some((note) => creditNoteSelections[note.id]?.selected && Number(creditNoteSelections[note.id]?.applyTaxable || 0) > 0);
+  const hasDebitAdjustments = filteredDebitNotes.some((note) => debitNoteSelections[note.id]?.selected && Number(debitNoteSelections[note.id]?.applyTaxable || 0) > 0);
 
   const poOptions: AutocompleteOption[] = pos.map((p) => {
     const isSuperseded = Boolean(p.supersededByPoId);
@@ -595,14 +683,14 @@ function CreateInvoicePage() {
                   <span>Grand Total</span>
                   <span>{formatCurrency(form.total || 0)}</span>
                 </div>
-                {hasCreditAdjustments && (
+                {(hasCreditAdjustments || hasDebitAdjustments) && (
                   <>
                     <div className="border-t border-border pt-2 flex items-center justify-between text-sm">
-                      <span className="text-textMuted">GST Payable (After Credit Notes)</span>
+                      <span className="text-textMuted">GST Payable (After Credit/Debit Notes)</span>
                       <span>{formatCurrency(finalGst)}</span>
                     </div>
                     <div className="flex items-center justify-between text-base font-semibold">
-                      <span>Net Payable (After GST Adjustment)</span>
+                      <span>Net Payable (After Note Adjustment)</span>
                       <span>{formatCurrency(netPayable)}</span>
                     </div>
                   </>
@@ -612,27 +700,27 @@ function CreateInvoicePage() {
           </div>
 
           <div className="mt-6">
-            <div className="form-section-title">Apply Credit Notes</div>
+            <div className="form-section-title">Apply Credit / Debit Notes</div>
             <div className="text-sm text-textMuted mb-2">
-              Select credit notes to reduce GST payable. Enter taxable amount to apply.
+              Select notes and apply taxable amount. Credit notes reduce payable, debit notes increase payable.
             </div>
-            {creditNotes.length > 0 && (
+            {filteredCreditNotes.length > 0 && (
               <div className="text-sm text-textMuted mb-2">
                 Total Available Credit:{" "}
                 {formatCurrency(
-                  creditNotes.reduce((sum, note) => {
+                  filteredCreditNotes.reduce((sum, note) => {
                     const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
                     return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
                   }, 0)
                 )}
               </div>
             )}
-            {creditNotes.length === 0 && (
-              <div className="text-sm text-textMuted">No issued credit notes available.</div>
+            {filteredCreditNotes.length === 0 && (
+              <div className="text-sm text-textMuted">No issued credit notes available for selected PO.</div>
             )}
-            {creditNotes.length > 0 && (
+            {filteredCreditNotes.length > 0 && (
               <div className="space-y-3">
-                {creditNotes.map((note) => {
+                {filteredCreditNotes.map((note) => {
                   const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
                   const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
                   const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
@@ -690,6 +778,82 @@ function CreateInvoicePage() {
                 })}
               </div>
             )}
+            <div className="mt-4">
+              {filteredDebitNotes.length > 0 && (
+                <div className="text-sm text-textMuted mb-2">
+                  Total Available Debit:{" "}
+                  {formatCurrency(
+                    filteredDebitNotes.reduce((sum, note) => {
+                      const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
+                      return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                    }, 0)
+                  )}
+                </div>
+              )}
+              {filteredDebitNotes.length === 0 && (
+                <div className="text-sm text-textMuted">No issued debit notes available for selected PO.</div>
+              )}
+              {filteredDebitNotes.length > 0 && (
+                <div className="space-y-3">
+                  {filteredDebitNotes.map((note) => {
+                    const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
+                    const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                    const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+                    const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+                    const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+                    const appliedTaxable = Number(selection.applyTaxable || 0);
+                    const appliedCgst = appliedTaxable * cgstRate;
+                    const appliedSgst = appliedTaxable * sgstRate;
+                    const appliedIgst = appliedTaxable * igstRate;
+                    const availableTotal = remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                    return (
+                      <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
+                        <input
+                          type="checkbox"
+                          checked={selection.selected}
+                          onChange={(e) =>
+                            setDebitNoteSelections({
+                              ...debitNoteSelections,
+                              [note.id]: { ...selection, selected: e.target.checked },
+                            })
+                          }
+                        />
+                        <div className="flex-1">
+                          <div className="text-sm font-semibold">{note.debitNoteNumber}</div>
+                          <div className="text-xs text-textMuted">
+                            Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
+                          </div>
+                          <div className="text-xs text-textMuted">
+                            Available Debit: {formatCurrency(availableTotal)}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-2">
+                          <input
+                            className="input w-40"
+                            type="number"
+                            placeholder="e.g., 10000"
+                            min={0}
+                            max={remainingTaxable}
+                            value={selection.applyTaxable}
+                            disabled={!selection.selected}
+                            onChange={(e) => {
+                              const nextValue = Math.min(Number(e.target.value || 0), remainingTaxable);
+                              setDebitNoteSelections({
+                                ...debitNoteSelections,
+                                [note.id]: { ...selection, applyTaxable: nextValue },
+                              });
+                            }}
+                          />
+                          <div className="text-xs text-textMuted">
+                            CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)} | IGST: {formatCurrency(appliedIgst)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
           {message && <div className="form-error mt-2">{message}</div>}
           <div className="mt-4 flex gap-3">
