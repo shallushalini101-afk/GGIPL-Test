@@ -104,6 +104,12 @@ export default function TravelInvoicesPage() {
           <DataTable
             columns={[
               {
+                key: "sr",
+                header: "#",
+                sortable: false,
+                render: (_inv, idx) => <span className="text-textMuted font-mono text-sm">{(idx + 1).toString().padStart(2, "0")}</span>,
+              },
+              {
                 key: "tr",
                 header: "Invoices",
                 sortable: true,

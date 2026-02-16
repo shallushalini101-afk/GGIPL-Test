@@ -34,7 +34,7 @@ export default function DashboardPage() {
               icon={<Icon className="h-10 w-10" strokeWidth={2} />}
               href={card.href}
               iconColor={card.color}
-              cardClassName="min-h-[235px] rounded-md border border-[#E7E7E7] bg-[#FBFBFB] hover:border-[#DFDFDF] hover:shadow-sm hover:-translate-y-0"
+              cardClassName="min-h-[180px] sm:min-h-[210px] rounded-md border border-[#E7E7E7] bg-[#FBFBFB] hover:border-[#DFDFDF] hover:shadow-sm hover:-translate-y-0"
               titleClassName="text-base font-medium text-[#1F2937]"
               iconClassName="mb-2"
             />

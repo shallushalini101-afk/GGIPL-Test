@@ -17,14 +17,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="app-main flex-1">
-        <div className="max-w-[1600px] mx-auto w-full">
+        <div className="w-full">
           <Breadcrumbs />
           {children}
         </div>
       </main>
       <footer className="px-6 py-6 text-center text-xs text-textMuted border-t border-border bg-white mt-auto">
-        Â© 2026 GG Instruments Pvt Ltd. All rights reserved.
+        © 2026 GG Instruments Pvt Ltd. All rights reserved.
       </footer>
     </div>
   );
 }
+

@@ -278,7 +278,7 @@ export default function PurchaseOrdersPage() {
                           <button
                             type="button"
                             onClick={() => router.push(`/purchase-orders/${po.id}/financials`)}
-                            className="mt-2 btn-action btn-action-view text-xs py-1 px-2 w-full justify-center group"
+                            className="mt-2 btn-action text-xs py-1 px-2 w-full justify-center group bg-gray-200 text-gray-800 border-gray-300 hover:bg-gray-300 hover:border-gray-400"
                           >
                             View Details
                             <span className="group-hover:translate-x-0.5 transition-transform">→</span>

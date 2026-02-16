@@ -7,7 +7,7 @@ type CardGridProps = {
 
 export function CardGrid({ children, className = "" }: CardGridProps) {
     return (
-        <div className={`grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${className}`}>
+        <div className={`grid gap-4 sm:gap-6 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] ${className}`}>
             {children}
         </div>
     );

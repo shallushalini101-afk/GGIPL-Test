@@ -152,7 +152,7 @@ button:active,
 .btn-action-submit,
 .btn-action-approve,
 .btn-action-generate {
-  @apply bg-green-400 text-white border-green-400 hover:bg-green-500 hover:border-green-500;
+  @apply bg-[#E00000] text-white border-[#E00000] hover:bg-red-700 hover:border-red-700;
 }
 
 /* IRN Submit/Generate = Mid Dark Green */
@@ -162,7 +162,7 @@ button:active,
 
 /* Success = Green */
 .btn-action-success {
-  @apply bg-green-400 text-white border-green-400 hover:bg-green-500 hover:border-green-500;
+  @apply bg-[#E00000] text-white border-[#E00000] hover:bg-red-700 hover:border-red-700;
 }
 
 /* Create/Add/New = Red (Primary) per user request */
@@ -189,17 +189,17 @@ button:active,
 .btn-action-cancel,
 .btn-action-back,
 .btn-action-close {
-  @apply bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200 hover:border-blue-300;
+  @apply bg-black text-white border-black hover:bg-gray-900 hover:border-gray-900;
 }
 
 .btn-black,
 .btn-save,
 .btn-icon {
-  @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-white border border-primary hover:bg-black hover:border-black transition duration-150 cursor-pointer text-sm font-medium;
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-black text-white border border-black hover:bg-gray-900 hover:border-gray-900 transition duration-150 cursor-pointer text-sm font-medium;
 }
 
 .btn-save {
-  @apply bg-green-400 border-green-400 hover:bg-green-500 hover:border-green-500 text-white;
+  @apply bg-[#E00000] border-[#E00000] hover:bg-red-700 hover:border-red-700 text-white;
 }
 
 
@@ -218,7 +218,7 @@ button:active,
 }
 
 .app-main {
-  @apply w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1 min-w-0;
+  @apply w-full px-3 sm:px-5 lg:px-7 py-5 sm:py-6 space-y-6 flex-1 min-w-0;
 }
 
 /* Dashboard */
@@ -242,7 +242,8 @@ button:active,
 
 .table {
   @apply w-full text-sm border-collapse;
-  min-width: 800px;
+  min-width: 0;
+  table-layout: auto;
 }
 
 /* Use when column alignment is preferred over wide-table stretching */
@@ -252,11 +253,20 @@ button:active,
 }
 
 .table th {
-  @apply bg-gray-50 text-left text-[11px] font-bold text-gray-500 uppercase tracking-wider px-4 py-3 border-b border-border whitespace-nowrap align-middle;
+  @apply bg-gray-50 text-left text-[11px] font-bold text-gray-500 uppercase tracking-wider px-4 py-3 border-b border-border align-middle;
 }
 
 .table td {
   @apply px-4 py-3 border-b border-border text-textPrimary align-middle;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Keep actions/last column compact so other columns can adapt first */
+.table th:last-child,
+.table td:last-child {
+  width: 1%;
+  white-space: nowrap;
 }
 
 .table tr:last-child td {
@@ -294,7 +304,7 @@ button:active,
 
 .breadcrumb-link,
 .breadcrumb-dashboard {
-  @apply text-primary font-semibold hover:text-red-700 hover:underline transition-colors;
+  @apply text-red-600 font-bold underline underline-offset-2 hover:text-red-700 transition-colors;
 }
 
 .breadcrumb-separator {
@@ -302,7 +312,7 @@ button:active,
 }
 
 .breadcrumb-current {
-  @apply font-semibold text-gray-900 break-all;
+  @apply font-bold text-black break-all;
 }
 
 /* --- UTILITIES --- */
