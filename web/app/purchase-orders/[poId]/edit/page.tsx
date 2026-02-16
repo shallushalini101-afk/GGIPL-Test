@@ -71,7 +71,6 @@ export default function EditPurchaseOrderPage() {
       totalAmount: Number(data.totalAmount || 0),
       serviceType: data.serviceType || "SERVICES",
       reportingManager: data.reportingManager || "",
-      reimbursementLimit: Number(data.reimbursementLimit || 0),
 
       remarks: data.remarks || "",
       isActive: data.isActive,
@@ -250,20 +249,6 @@ export default function EditPurchaseOrderPage() {
                 />
                 {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
               </div>
-              {(form.items || []).some((i: any) => i.billingType === "REIMBURSEMENT_LIMIT") && (
-                <div>
-                  <label className="text-sm text-textMuted">Reimbursement Limit</label>
-                  <input
-                    type="number"
-                    className="input mt-2"
-                    value={form.reimbursementLimit || ""}
-                    placeholder="e.g., 5000"
-                    onChange={(e) => setForm({ ...form, reimbursementLimit: e.target.value ? Number(e.target.value) : 0 })}
-                    disabled={metadataOnly}
-                  />
-                  {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
-                </div>
-              )}
               <div>
                 <label className="text-sm text-textMuted">Account</label>
                 <select className="input mt-2" disabled={metadataOnly} value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
@@ -476,4 +461,3 @@ export default function EditPurchaseOrderPage() {
     </AppShell >
   );
 }
-

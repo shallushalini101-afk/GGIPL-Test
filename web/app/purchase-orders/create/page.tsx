@@ -37,7 +37,6 @@ export default function CreatePurchaseOrderPage() {
     poTitles: [],
     projectName: "",
     reportingManager: "",
-    reimbursementLimit: 0,
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -178,19 +177,6 @@ export default function CreatePurchaseOrderPage() {
                 />
                 {fieldErrors.reportingManager && <div className="form-error mt-1">{fieldErrors.reportingManager}</div>}
               </div>
-              {form.items.some((i: any) => i.billingType === "REIMBURSEMENT_LIMIT") && (
-                <div>
-                  <label className="text-sm text-textMuted">Reimbursement Limit</label>
-                  <input
-                    type="number"
-                    className="input mt-2"
-                    value={form.reimbursementLimit || ""}
-                    placeholder="e.g., 5000"
-                    onChange={(e) => setForm({ ...form, reimbursementLimit: e.target.value ? Number(e.target.value) : 0 })}
-                  />
-                  {fieldErrors.reimbursementLimit && <div className="form-error mt-1">{fieldErrors.reimbursementLimit}</div>}
-                </div>
-              )}
               <div>
                 <label className="text-sm text-textMuted">Client Account</label>
                 <select className="input mt-2" value={form.accountId || ""} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
@@ -411,4 +397,3 @@ export default function CreatePurchaseOrderPage() {
     </AppShell>
   );
 }
-

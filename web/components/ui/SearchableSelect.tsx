@@ -32,6 +32,16 @@ export function SearchableSelect({
     const containerRef = useRef<HTMLDivElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
+    const updateDropdownPosition = () => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        setCoords({
+            top: rect.bottom,
+            left: rect.left,
+            width: rect.width,
+        });
+    };
+
     // Close on escape key
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -57,12 +67,22 @@ export function SearchableSelect({
             }
         };
 
-        const handleScroll = () => {
-            if (isOpen) setIsOpen(false);
+        const handleScroll = (event: Event) => {
+            if (!isOpen) return;
+            const target = event.target;
+            if (
+                target instanceof Node &&
+                dropdownRef.current &&
+                dropdownRef.current.contains(target)
+            ) {
+                return;
+            }
+            // Keep dropdown open and anchored while parent/page scrolls.
+            requestAnimationFrame(updateDropdownPosition);
         };
 
         const handleResize = () => {
-            if (isOpen) setIsOpen(false);
+            if (isOpen) updateDropdownPosition();
         };
 
         // Use capture for scroll to detect scrolling in any parent container
@@ -79,12 +99,7 @@ export function SearchableSelect({
 
     useEffect(() => {
         if (isOpen && containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect();
-            setCoords({
-                top: rect.bottom,
-                left: rect.left,
-                width: rect.width,
-            });
+            updateDropdownPosition();
             setSearch("");
         }
     }, [isOpen]);

@@ -64,11 +64,6 @@ export const purchaseOrderSchema = purchaseOrderBaseSchema.extend({
   if (end < start) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "End date cannot be before start date" });
   }
-  if ((val.items || []).some((i) => i.billingType === "REIMBURSEMENT_LIMIT")) {
-    if (val.reimbursementLimit == null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reimbursementLimit"], message: "Reimbursement limit is required for this billing type" });
-    }
-  }
 });
 
 const purchaseOrderUpdateBase = purchaseOrderBaseSchema.partial().extend({
@@ -87,11 +82,6 @@ export const purchaseOrderUpdateSchema = purchaseOrderUpdateBase.superRefine((va
     }
     if (end < start) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["validTo"], message: "End date cannot be before start date" });
-    }
-  }
-  if ((val.items || []).some((i) => i.billingType === "REIMBURSEMENT_LIMIT")) {
-    if (val.reimbursementLimit == null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reimbursementLimit"], message: "Reimbursement limit is required for this billing type" });
     }
   }
 });

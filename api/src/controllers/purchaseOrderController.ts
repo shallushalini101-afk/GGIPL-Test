@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma";
 import { AuditAction, POStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { calculatePoTotal, createTravelRecordsFromPO } from "../services/travelRecordService";
-import { hasTravelService } from "../utils/travelService";
+import { hasTravelService, isTravelItem } from "../utils/travelService";
 import { mapPurchaseOrderItemsToInvoiceItems } from "../services/invoiceItemMapper";
 import { approvePurchaseOrder, createTravelPOAmendment, ensureNoOverlappingTravelPo } from "../services/purchaseOrderService";
 
@@ -297,9 +297,6 @@ export async function createPurchaseOrder(req: Request, res: Response) {
   if (validTo < validFrom) {
     return res.status(400).json({ message: "End date cannot be before start date" });
   }
-  if (data.billingType === "REIMBURSEMENT_LIMIT" && (!data.reimbursementLimit || Number(data.reimbursementLimit) <= 0)) {
-    return res.status(400).json({ message: "Reimbursement limit must be greater than 0" });
-  }
   const account = await prisma.account.findUnique({ where: { id: data.accountId } });
   if (!account || !account.isActive) {
     return res.status(400).json({ message: "Account not found or inactive" });
@@ -312,6 +309,15 @@ export async function createPurchaseOrder(req: Request, res: Response) {
   const inactive = services.find((s) => !s.isActive);
   if (inactive) {
     return res.status(400).json({ message: "Inactive service cannot be used in PO" });
+  }
+  const serviceMap = new Map(services.map((s) => [s.id, s]));
+  const hasNonTravelReimbursementItem = (data.items || []).some((item: any) => {
+    if (item.billingType !== "REIMBURSEMENT_LIMIT") return false;
+    const service = serviceMap.get(item.serviceId);
+    return !isTravelItem({ service: { name: service?.name }, description: item.description });
+  });
+  if (hasNonTravelReimbursementItem) {
+    return res.status(400).json({ message: "Reimbursement Limit billing type is allowed only for Travel services." });
   }
   const targetStatus = (data.status ?? "ORIGINAL") as POStatus;
   if (data.serviceType === "TRAVEL" && ["ORIGINAL", "AMENDED_ACTIVE"].includes(targetStatus)) {
@@ -400,11 +406,6 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
       return res.status(400).json({ message: "End date cannot be before start date" });
     }
   }
-  const items = data.items || existing.items || [];
-  if (items.some((i: any) => i.billingType === "REIMBURSEMENT_LIMIT") && (!data.reimbursementLimit || Number(data.reimbursementLimit) <= 0)) {
-    return res.status(400).json({ message: "Reimbursement limit must be greater than 0" });
-  }
-
   const poTotal = calculatePoTotal(data.items || existing.items || []);
   if (data.accountId) {
     const account = await prisma.account.findUnique({ where: { id: data.accountId } });
@@ -423,6 +424,15 @@ export async function updatePurchaseOrder(req: Request, res: Response) {
     const inactive = services.find((s) => !s.isActive);
     if (inactive) {
       return res.status(400).json({ message: "Inactive service cannot be used in PO" });
+    }
+    const serviceMap = new Map(services.map((s) => [s.id, s]));
+    const hasNonTravelReimbursementItem = (data.items || []).some((item: any) => {
+      if (item.billingType !== "REIMBURSEMENT_LIMIT") return false;
+      const service = serviceMap.get(item.serviceId);
+      return !isTravelItem({ service: { name: service?.name }, description: item.description });
+    });
+    if (hasNonTravelReimbursementItem) {
+      return res.status(400).json({ message: "Reimbursement Limit billing type is allowed only for Travel services." });
     }
   }
   const nextServiceType = data.serviceType ?? existing.serviceType;
