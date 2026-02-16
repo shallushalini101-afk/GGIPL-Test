@@ -79,13 +79,17 @@ export async function travelDashboard(_req: Request, res: Response) {
   for (const inv of invoices) {
     if (inv.status === "CANCELLED") continue;
     const entry = ensureEntry(inv.poId, inv.employeeId, inv.purchaseOrder.poNumber, inv.purchaseOrder.poDate, inv.employee.name);
-    // Bills Submitted should exactly reflect invoice-level bills data (including edits).
-    entry.billsSubmitted += Number(inv.billsSubmitted || 0);
+    // Show bill amounts directly from travel invoices:
+    // prefer explicit billsSubmitted, fallback to invoice total when bills section wasn't filled.
+    const explicitBills = Number(inv.billsSubmitted || 0);
+    const billAmount = explicitBills > 0 ? explicitBills : Number(inv.total || 0);
+    if (inv.status === "PAID") {
+      entry.billsPaid += billAmount;
+    } else if (inv.status === "SUBMITTED") {
+      entry.billsSubmitted += billAmount;
+    }
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
     entry.billsPendingSubmission += Number(inv.billsPendingSubmission || 0);
-    if (inv.status === "PAID") {
-      entry.billsPaid += Number(inv.billsSubmitted || 0);
-    }
     if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
 
