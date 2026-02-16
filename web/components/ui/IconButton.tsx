@@ -27,7 +27,14 @@ export function IconButton({
 
   if (normalized.includes("delete") || normalized.includes("remove") || normalized.includes("void") || normalized.includes("reject")) {
     variant += " btn-action-delete";
-  } else if (normalized.includes("edit") || normalized.includes("amend") || normalized.includes("modify")) {
+  } else if (normalized.includes("amend")) {
+    variant += " btn-action-amend";
+  } else if (
+    normalized.includes("irn") &&
+    (normalized.includes("generate") || normalized.includes("submit") || normalized.includes("send") || normalized.includes("issue"))
+  ) {
+    variant += " btn-action-irn";
+  } else if (normalized.includes("edit") || normalized.includes("modify")) {
     variant += " btn-action-edit";
   } else if (normalized.includes("view") || normalized.includes("preview") || normalized.includes("details") || normalized.includes("history") || normalized.includes("eye")) {
     variant += " btn-action-view";

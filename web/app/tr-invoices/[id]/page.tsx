@@ -5,7 +5,7 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Send, XCircle, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
+import { Download, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
@@ -37,6 +37,10 @@ export default function TravelInvoiceDetailPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
   const [poEmployeeIds, setPoEmployeeIds] = useState<string[]>([]);
+  const [billsEnabled, setBillsEnabled] = useState(false);
+  const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced">("billsSubmitted");
+  const [billAmount, setBillAmount] = useState<number | "">("");
+  const [bills, setBills] = useState<Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }>>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -101,6 +105,14 @@ export default function TravelInvoiceDetailPage() {
         amount: Number(item.amount || 0),
       })),
     });
+    const initialBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }> = [];
+    if (Number(data.billsSubmitted || 0) > 0) initialBills.push({ type: "billsSubmitted", amount: Number(data.billsSubmitted) });
+    if (Number(data.billsPendingSubmission || 0) > 0) initialBills.push({ type: "billsPendingSubmission", amount: Number(data.billsPendingSubmission) });
+    if (Number(data.billsNotYetInvoiced || 0) > 0) initialBills.push({ type: "billsNotYetInvoiced", amount: Number(data.billsNotYetInvoiced) });
+    setBills(initialBills);
+    setBillsEnabled(initialBills.length > 0);
+    setBillType("billsSubmitted");
+    setBillAmount("");
     setDirty(false);
     const wantsEdit = searchParams?.get("edit") === "1";
     setEditMode(Boolean(wantsEdit));
@@ -131,40 +143,18 @@ export default function TravelInvoiceDetailPage() {
     return { subtotal, total, cgst, sgst };
   }
 
-  async function onIssue() {
-    if (!confirm("Issue this travel invoice? This will generate IRN.")) return;
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/travel-invoices/${id}/submit-irn`, { method: "POST" });
-      setInvoice(updated);
-      toast.push("Travel invoice issued.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to issue travel invoice.", "error");
-    } finally {
-      setSaving(false);
-    }
+  function recalcBills(nextBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }>) {
+    const submitted = nextBills.filter((b) => b.type === "billsSubmitted").reduce((sum, b) => sum + b.amount, 0);
+    const pending = nextBills.filter((b) => b.type === "billsPendingSubmission").reduce((sum, b) => sum + b.amount, 0);
+    const notInvoiced = nextBills.filter((b) => b.type === "billsNotYetInvoiced").reduce((sum, b) => sum + b.amount, 0);
+    setForm((prev: any) => ({
+      ...prev,
+      billsSubmitted: submitted,
+      billsPendingSubmission: pending,
+      billsNotYetInvoiced: notInvoiced,
+    }));
   }
 
-  async function onCancel() {
-    const reasonCode = prompt("Enter Cancellation Reason Code (1: Duplicate, 2: Data Entry Mistake, 3: Order Cancelled, 4: Others):", "3");
-    if (!reasonCode) return;
-    const remark = prompt("Enter Cancellation Remark:", "Cancelled by user");
-    if (!remark) return;
-
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/travel-invoices/${id}/cancel-irn`, {
-        method: "POST",
-        body: JSON.stringify({ reasonCode, remark })
-      });
-      setInvoice(updated);
-      toast.push("IRN cancelled.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to cancel IRN.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function onSaveDraft() {
     if (!form) return;
@@ -388,6 +378,123 @@ export default function TravelInvoiceDetailPage() {
               <div className="text-base font-bold text-red-600">{formatCurrency(form.total || 0)}</div>
             </div>
           </div>
+
+          <div className="mt-4">
+            <label className="flex items-center gap-2 text-sm text-textMuted">
+              <input
+                type="checkbox"
+                checked={billsEnabled}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setBillsEnabled(checked);
+                  if (!checked) {
+                    setBills([]);
+                    recalcBills([]);
+                    setDirty(true);
+                  }
+                }}
+                disabled={!editMode || !isDraft || !!invoice.irnRecord}
+              />
+              Add Bills (optional)
+            </label>
+            {billsEnabled && (
+              <div className="mt-3 grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-sm text-textMuted">Bills Submitted (optional)</label>
+                  <select
+                    className="input mt-2"
+                    value={billType}
+                    onChange={(e) => setBillType(e.target.value as any)}
+                    disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                  >
+                    <option value="billsSubmitted">Bills Submitted</option>
+                    <option value="billsPendingSubmission">Bills Pending Submission</option>
+                    <option value="billsNotYetInvoiced">Bills Not Yet Invoiced</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm text-textMuted">Amount</label>
+                  <input
+                    className="input mt-2"
+                    type="number"
+                    placeholder="e.g., 5000"
+                    value={billAmount}
+                    onChange={(e) => setBillAmount(e.target.value === "" ? "" : Number(e.target.value))}
+                    disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    className="btn w-full"
+                    type="button"
+                    disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                    onClick={() => {
+                      const amount = Number(billAmount || 0);
+                      if (!amount) return;
+                      const nextBills = [...bills, { type: billType, amount }];
+                      setBills(nextBills);
+                      recalcBills(nextBills);
+                      setBillAmount("");
+                      setDirty(true);
+                    }}
+                  >
+                    Add Bill
+                  </button>
+                </div>
+                <div className="col-span-3 text-xs text-textMuted">
+                  Current: Submitted {form.billsSubmitted || 0} - Pending {form.billsPendingSubmission || 0} - Not Yet Invoiced {form.billsNotYetInvoiced || 0}
+                </div>
+                {bills.length > 0 && (
+                  <div className="col-span-3">
+                    <div className="table-wrap">
+                      <table className="table table-fixed">
+                        <colgroup>
+                          <col />
+                          <col style={{ width: "8rem" }} />
+                          <col style={{ width: "6rem" }} />
+                        </colgroup>
+                        <thead>
+                          <tr>
+                            <th>Type</th>
+                            <th className="amount-cell text-center">Amount</th>
+                            <th className="text-center">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bills.map((b, idx) => (
+                            <tr key={`${b.type}-${idx}`}>
+                              <td>
+                                {b.type === "billsSubmitted"
+                                  ? "Bills Submitted"
+                                  : b.type === "billsPendingSubmission"
+                                    ? "Bills Pending Submission"
+                                    : "Bills Not Yet Invoiced"}
+                              </td>
+                              <td className="amount-cell text-center">{b.amount}</td>
+                              <td className="text-center">
+                                <IconButton
+                                  icon={<Trash2 className="h-4 w-4" />}
+                                  tooltip="Delete"
+                                  onClick={() => {
+                                    const nextBills = bills.filter((_, i) => i !== idx);
+                                    setBills(nextBills);
+                                    recalcBills(nextBills);
+                                    setDirty(true);
+                                  }}
+                                  ariaLabel="Delete"
+                                  disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="section-card">
@@ -608,22 +715,6 @@ export default function TravelInvoiceDetailPage() {
               onClick={onSaveStatus}
               disabled={saving}
               ariaLabel="Save Status"
-            />
-          )}
-          <IconButton
-            icon={<Send className="h-4 w-4" />}
-            tooltip={invoice.irnRecord ? "IRN already generated" : "Generate IRN"}
-            onClick={onIssue}
-            disabled={saving || !!invoice.irnRecord || invoice.status === "CANCELLED"}
-            ariaLabel="Generate IRN"
-          />
-          {invoice.irnRecord?.status === "ACTIVE" && (
-            <IconButton
-              icon={<XCircle className="h-4 w-4" />}
-              tooltip="Cancel IRN"
-              onClick={onCancel}
-              disabled={saving}
-              ariaLabel="Cancel IRN"
             />
           )}
         </div>

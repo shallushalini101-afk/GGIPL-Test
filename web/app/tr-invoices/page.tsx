@@ -107,15 +107,7 @@ export default function TravelInvoicesPage() {
                 key: "tr",
                 header: "Invoices",
                 sortable: true,
-                render: (inv) => (
-                  <button
-                    className="text-primary underline"
-                    type="button"
-                    onClick={() => openEdit(inv.id)}
-                  >
-                    {inv.trNumber}
-                  </button>
-                ),
+                render: (inv) => <span>{inv.trNumber}</span>,
               },
               {
                 key: "po",

@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Save, Send, XCircle, Eye, Plus, Trash2 } from "lucide-react";
+import { Download, Save, Eye, Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { TravelItemsTable } from "../components/TravelItemsTable";
@@ -199,25 +199,6 @@ export default function InvoiceDetailPage() {
     router.push(`/invoices/${id}/preview`);
   }
 
-  async function onCancel() {
-    const reason = prompt("Enter cancellation reason:");
-    if (!reason) return;
-
-    if (!confirm("Are you sure you want to cancel this IRN? This action cannot be undone.")) return;
-    try {
-      setSaving(true);
-      await apiFetch(`/invoices/${id}/cancel-irn`, {
-        method: "POST",
-        body: JSON.stringify({ reasonCode: "1", remark: reason })
-      });
-      await load();
-      toast.push("IRN cancelled successfully.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to cancel IRN.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function onDelete() {
     if (!invoice) return;
@@ -236,26 +217,6 @@ export default function InvoiceDetailPage() {
     }
   }
 
-  async function onSubmitIrn() {
-    if (invoice?.status !== "DRAFT") {
-      toast.push("Cannot issue: not in draft.", "error");
-      return;
-    }
-    if (dirty) {
-      toast.push("Please save the draft before submitting IRN.", "error");
-      return;
-    }
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/invoices/${id}/submit-irn`, { method: "POST" });
-      await load(); // Reload to get IRN record
-      toast.push("IRN generated successfully.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to submit IRN.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
   async function onSaveDraft() {
     if (invoice?.status !== "DRAFT") return;
     try {
@@ -320,7 +281,6 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const canCancel = invoice.status === "IRN_GENERATED" && invoice.irnRecord?.irnNumber;
   const isDraft = invoice.status === "DRAFT";
   const isEditable = isDraft;
 
@@ -567,22 +527,6 @@ export default function InvoiceDetailPage() {
                 disabled={saving}
                 ariaLabel="Save Draft"
                 className="btn-action-success"
-              />
-            )}
-            <IconButton
-              icon={<Send className="h-4 w-4" />}
-              tooltip={isDraft ? "Submit IRN" : "Only draft invoices can be submitted"}
-              onClick={onSubmitIrn}
-              disabled={saving || !isDraft}
-              ariaLabel="Submit IRN"
-            />
-            {canCancel && (
-              <IconButton
-                icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
-                onClick={onCancel}
-                disabled={saving}
-                ariaLabel="Cancel IRN"
               />
             )}
           </div>

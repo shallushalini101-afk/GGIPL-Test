@@ -448,7 +448,7 @@ export default function EditPurchaseOrderPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border">
-            <button className={`btn-action ${isAmendmentMode ? "btn-action-create" : "btn-action-save"} w-full sm:w-auto justify-center`} onClick={onSave} disabled={saving}>
+            <button className={`btn-action ${isAmendmentMode ? "btn-action-amend" : "btn-action-save"} w-full sm:w-auto justify-center`} onClick={onSave} disabled={saving}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Saving..." : (isAmendmentMode ? "Create Amendment" : "Update PO")}</span>
             </button>

@@ -139,7 +139,12 @@ button:active,
 
 /* Edit = Amber */
 .btn-action-edit {
-  @apply bg-amber-400 text-gray-900 border-amber-400 hover:bg-amber-500 hover:border-amber-500;
+  @apply bg-yellow-400 text-gray-900 border-yellow-400 hover:bg-yellow-500 hover:border-yellow-500;
+}
+
+/* Amendment = Orange */
+.btn-action-amend {
+  @apply bg-orange-500 text-white border-orange-500 hover:bg-orange-600 hover:border-orange-600;
 }
 
 /* Save/Submit/Add = Green */
@@ -147,12 +152,17 @@ button:active,
 .btn-action-submit,
 .btn-action-approve,
 .btn-action-generate {
-  @apply bg-primary text-white border-primary hover:bg-black hover:border-black;
+  @apply bg-green-400 text-white border-green-400 hover:bg-green-500 hover:border-green-500;
+}
+
+/* IRN Submit/Generate = Mid Dark Green */
+.btn-action-irn {
+  @apply bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 hover:border-emerald-700;
 }
 
 /* Success = Green */
 .btn-action-success {
-  @apply bg-green-500 text-white border-green-500 hover:bg-green-600 hover:border-green-600;
+  @apply bg-green-400 text-white border-green-400 hover:bg-green-500 hover:border-green-500;
 }
 
 /* Create/Add/New = Red (Primary) per user request */
@@ -186,6 +196,10 @@ button:active,
 .btn-save,
 .btn-icon {
   @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-white border border-primary hover:bg-black hover:border-black transition duration-150 cursor-pointer text-sm font-medium;
+}
+
+.btn-save {
+  @apply bg-green-400 border-green-400 hover:bg-green-500 hover:border-green-500 text-white;
 }
 
 

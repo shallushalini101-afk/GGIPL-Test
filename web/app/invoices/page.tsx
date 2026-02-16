@@ -64,6 +64,24 @@ export default function InvoicesPage() {
     router.push(`/invoices/${id}`);
   }
 
+  async function openPurchaseOrder(poId?: string) {
+    if (!poId) return;
+    try {
+      let currentId = poId;
+      const visited = new Set<string>();
+      for (let i = 0; i < 8; i++) {
+        if (!currentId || visited.has(currentId)) break;
+        visited.add(currentId);
+        const po = await apiFetch<any>(`/purchase-orders/${currentId}`);
+        if (!po?.supersededByPoId) break;
+        currentId = po.supersededByPoId;
+      }
+      router.push(`/purchase-orders/${currentId}`);
+    } catch {
+      router.push(`/purchase-orders/${poId}`);
+    }
+  }
+
   function openPreview(id: string) {
     router.push(`/invoices/${id}/preview`);
   }
@@ -114,13 +132,7 @@ export default function InvoicesPage() {
                 sortable: true,
                 render: (inv) => (
                   <div className="space-y-1">
-                    <button
-                      className="text-primary underline"
-                      type="button"
-                      onClick={() => openDetails(inv.id)}
-                    >
-                      {highlight(inv.invoiceNumber, search)}
-                    </button>
+                    <span>{highlight(inv.invoiceNumber, search)}</span>
                   </div>
                 ),
               },
@@ -134,7 +146,7 @@ export default function InvoicesPage() {
                     <button
                       className="text-primary underline"
                       type="button"
-                      onClick={() => { router.push(`/purchase-orders/${inv.purchaseOrder.id}`); }}
+                      onClick={() => { openPurchaseOrder(inv.purchaseOrder.id); }}
                     >
                       {highlight(inv.purchaseOrder?.poNumber || "-", search)}
                     </button>

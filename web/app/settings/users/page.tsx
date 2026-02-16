@@ -318,7 +318,7 @@ export default function UsersPage() {
             </div>
             {message && <div className="form-error mt-4">{message}</div>}
             <div className="mt-8 flex gap-3 border-t pt-6">
-              <button className="btn-icon" onClick={onSave} disabled={saving}>
+              <button className="btn-save" onClick={onSave} disabled={saving}>
                 {saving ? <div className="spinner" /> : <Users className="h-5 w-5" />}
                 <span>{saving ? "Saving Changes..." : "Update User"}</span>
               </button>

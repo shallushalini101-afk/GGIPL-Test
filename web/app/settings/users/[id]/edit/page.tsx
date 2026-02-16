@@ -176,7 +176,7 @@ export default function EditUserPage() {
           </div>
           {message && <div className="form-error mt-2">{message}</div>}
           <div className="mt-4 flex gap-3">
-            <button className="btn-icon" onClick={onSave} disabled={saving}>
+            <button className="btn-save" onClick={onSave} disabled={saving}>
               {saving ? <div className="spinner" /> : <Users className="h-5 w-5" />}
               <span>{saving ? "Saving..." : "Update User"}</span>
             </button>
@@ -189,4 +189,3 @@ export default function EditUserPage() {
     </AppShell>
   );
 }
-
