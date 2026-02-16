@@ -50,8 +50,8 @@ export default function CreateDebitNotePage() {
     if (!form.poId) return false;
     const matchesPo = inv.purchaseOrder?.id === form.poId || inv.poId === form.poId;
     if (!matchesPo) return false;
-    if (inv.irnStatus === "CANCELLED") return false;
-    return inv.status === "SUBMITTED" || inv.status === "IRN_GENERATED";
+    if (!inv.irnRecord) return false;
+    return inv.status !== "DRAFT";
   });
 
   const poLabel = (po: any) => {

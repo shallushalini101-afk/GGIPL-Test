@@ -67,9 +67,8 @@ export default function CreateCreditNotePage() {
     if (!form.poId) return false;
     const matchesPo = inv.purchaseOrder?.id === form.poId || inv.poId === form.poId;
     if (!matchesPo) return false;
-    if (inv.irnStatus === "CANCELLED") return false;
     if (!inv.irnRecord) return false;
-    return inv.status === "SUBMITTED" || inv.status === "IRN_GENERATED";
+    return inv.status !== "DRAFT";
   });
 
   function onPoChange(poId: string) {
