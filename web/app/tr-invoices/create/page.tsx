@@ -322,7 +322,7 @@ export default function CreateTravelInvoicePage() {
             <div>
               <label className="text-sm text-textMuted">Travel Invoice #</label>
               <div className="mt-2 flex items-center gap-0">
-                <span className="input inline-flex h-10 w-12 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
+                <span className="input inline-flex h-10 min-w-[2.25rem] px-2 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
                 <input
                   className="input rounded-l-none"
                   placeholder="e.g., 2026-001"
@@ -394,6 +394,7 @@ export default function CreateTravelInvoicePage() {
                   <input
                     className="input mt-2"
                     type="number"
+                    step="0.01"
                     placeholder="e.g., 5000"
                     value={billAmount}
                     onChange={(e) => setBillAmount(e.target.value === "" ? "" : Number(e.target.value))}
@@ -498,6 +499,7 @@ export default function CreateTravelInvoicePage() {
                         <input
                           className="input w-40"
                           type="number"
+                          step="0.01"
                           min={0}
                           max={maxAmount}
                           value={selection.applyTaxable || ""}
@@ -540,6 +542,7 @@ export default function CreateTravelInvoicePage() {
                         <input
                           className="input w-40"
                           type="number"
+                          step="0.01"
                           min={0}
                           max={maxAmount}
                           value={selection.applyTaxable || ""}
@@ -571,21 +574,28 @@ export default function CreateTravelInvoicePage() {
 
             <div className="mt-3 table-wrap">
               <table className="table">
+                <colgroup>
+                  <col style={{ width: "13rem" }} />
+                  <col />
+                  <col style={{ width: "14rem" }} />
+                  <col style={{ width: "9rem" }} />
+                  <col style={{ width: "14rem" }} />
+                  <col style={{ width: "4rem" }} />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th className="w-40">Period</th>
-                    <th className="w-24">Receipt</th>
-                    <th>Expense Details</th>
-                    <th className="w-20 text-right">Qty</th>
-                    <th className="w-28 text-right">Rate</th>
-                    <th className="text-right">Amount (Inc. GST)</th>
-                    <th className="w-10" />
+                    <th>Period</th>
+                    <th>Description</th>
+                    <th>Types</th>
+                    <th>Receipt No</th>
+                    <th className="text-right">Amount Total</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
                   {(form.items || []).length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="text-center text-sm text-textMuted">No expense items added.</td>
+                      <td colSpan={6} className="text-center text-sm text-textMuted">No expense items added.</td>
                     </tr>
                   ) : (
                     (form.items || []).map((i: any, idx: number) => (
@@ -627,6 +637,18 @@ export default function CreateTravelInvoicePage() {
                           />
                         </td>
                         <td>
+                          <input
+                            className="input h-8 text-sm"
+                            placeholder="Description"
+                            value={i.description || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, description: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
                           <div className="space-y-1">
                             <select
                               className="input h-8 text-sm font-medium"
@@ -642,49 +664,56 @@ export default function CreateTravelInvoicePage() {
                               <option value="Cab">Cab</option>
                               <option value="Train">Train</option>
                             </select>
-                            <input
-                              className="input h-8 text-sm"
-                              placeholder="Description"
-                              value={i.description || ""}
-                              onChange={(e) => {
-                                const nextItems = [...form.items];
-                                nextItems[idx] = { ...i, description: e.target.value };
-                                recalcTotals(nextItems);
-                              }}
-                            />
                           </div>
                         </td>
                         <td>
                           <input
-                            className="input h-8 text-right text-sm"
-                            type="number"
-                            step="0.01"
-                            value={i.quantity ?? ""}
+                            className="input h-8 text-sm"
+                            placeholder="RCPT#"
+                            value={i.receiptNumber || ""}
                             onChange={(e) => {
-                              const quantity = e.target.value === "" ? undefined : Number(e.target.value);
-                              const amount = Number(quantity || 0) * Number(i.rate || 0);
                               const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, quantity, amount };
+                              nextItems[idx] = { ...i, receiptNumber: e.target.value };
                               recalcTotals(nextItems);
                             }}
                           />
                         </td>
                         <td>
-                          <input
-                            className="input h-8 text-right text-sm font-medium"
-                            type="number"
-                            value={i.rate ?? ""}
-                            onChange={(e) => {
-                              const rate = e.target.value === "" ? undefined : Number(e.target.value);
-                              const amount = Number(i.quantity || 0) * Number(rate || 0);
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, rate, amount };
-                              recalcTotals(nextItems);
-                            }}
-                          />
-                        </td>
-                        <td className="text-right font-bold text-textPrimary">
-                          {formatCurrency(Number(i.amount || 0) * (1 + getDefaultGstRate() / 100))}
+                          <div className="space-y-1 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <input
+                                className="input h-8 w-20 text-right text-sm"
+                                type="number"
+                                step="0.01"
+                                placeholder="Qty"
+                                value={i.quantity ?? ""}
+                                onChange={(e) => {
+                                  const quantity = e.target.value === "" ? undefined : Number(e.target.value);
+                                  const amount = Number(quantity || 0) * Number(i.rate || 0);
+                                  const nextItems = [...form.items];
+                                  nextItems[idx] = { ...i, quantity, amount };
+                                  recalcTotals(nextItems);
+                                }}
+                              />
+                              <input
+                                className="input h-8 w-24 text-right text-sm font-medium"
+                                type="number"
+                                step="0.01"
+                                placeholder="Rate"
+                                value={i.rate ?? ""}
+                                onChange={(e) => {
+                                  const rate = e.target.value === "" ? undefined : Number(e.target.value);
+                                  const amount = Number(i.quantity || 0) * Number(rate || 0);
+                                  const nextItems = [...form.items];
+                                  nextItems[idx] = { ...i, rate, amount };
+                                  recalcTotals(nextItems);
+                                }}
+                              />
+                            </div>
+                            <div className="font-bold text-textPrimary">
+                              {formatCurrency(Number(i.amount || 0) * (1 + getDefaultGstRate() / 100))}
+                            </div>
+                          </div>
                         </td>
                         <td className="text-center">
                           <IconButton
@@ -700,7 +729,7 @@ export default function CreateTravelInvoicePage() {
                 </tbody>
                 <tfoot>
                   <tr className="bg-gray-50/50">
-                    <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                    <td colSpan={4} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
                     <td className="text-right font-bold text-red-600 border-t border-border">{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</td>
                     <td className="border-t border-border" />
                   </tr>

@@ -399,7 +399,7 @@ export default function InvoiceDetailPage() {
             <div>
               <label className="text-sm text-textMuted">Invoice Number</label>
               <div className="mt-2 flex items-center gap-0">
-                <span className="input inline-flex h-10 w-12 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
+                <span className="input inline-flex h-10 min-w-[2.25rem] px-2 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
                 <input
                   className="input rounded-l-none"
                   placeholder="e.g., 2026-001"
@@ -457,36 +457,6 @@ export default function InvoiceDetailPage() {
                 <option value="IGST">IGST</option>
               </select>
             </div>
-            <div>
-              <div className="text-sm text-textMuted">Invoice Total</div>
-              <div className="text-base">{formatRoundedTotalCurrency(isTravel ? (invoice.total || 0) : ((invoice.originalTotal ?? form.total) || 0))}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Credit Notes Applied</div>
-              <div className="text-base">{formatCurrency(invoice.creditNoteTotal || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Net Payable</div>
-              <div className="text-base">{formatRoundedTotalCurrency(isTravel ? (invoice.total || 0) : ((invoice.netPayable ?? form.total) || 0))}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Subtotal</div>
-              <div className="text-base">{formatCurrency(isTravel ? invoice.subtotal || 0 : form.subtotal || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total CGST</div>
-              <div className="text-base">{formatCurrency(isTravel ? invoice.cgst || 0 : form.cgst || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total SGST</div>
-              <div className="text-base">{formatCurrency(isTravel ? invoice.sgst || 0 : form.sgst || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total Tax (CGST + SGST)</div>
-              <div className="text-base">
-                {formatCurrency(Number(isTravel ? invoice.cgst || 0 : form.cgst || 0) + Number(isTravel ? invoice.sgst || 0 : form.sgst || 0))}
-              </div>
-            </div>
           </div>
 
           {isTravel ? (
@@ -505,17 +475,26 @@ export default function InvoiceDetailPage() {
                   Add Item
                 </button>
               </div>
-              <div className="table-responsive mt-3">
+              <div className="table-wrap mt-3">
                 <table className="table">
+                  <colgroup>
+                    <col />
+                    <col style={{ width: "7rem" }} />
+                    <col style={{ width: "5.5rem" }} />
+                    <col style={{ width: "5.5rem" }} />
+                    <col style={{ width: "7rem" }} />
+                    <col style={{ width: "9rem" }} />
+                    <col style={{ width: "4rem" }} />
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th className="w-1/3">Description</th>
-                      <th className="w-24">HSN/SAC</th>
-                      <th className="w-20 text-right">Qty</th>
-                      <th className="w-20">Unit</th>
-                      <th className="w-28 text-right">Rate</th>
+                      <th>Description</th>
+                      <th>HSN/SAC</th>
+                      <th className="text-right">Qty</th>
+                      <th>Unit</th>
+                      <th className="text-right">Rate</th>
                       <th className="text-right">Amount</th>
-                      <th className="w-10" />
+                      <th />
                     </tr>
                   </thead>
                   <tbody>
@@ -560,6 +539,7 @@ export default function InvoiceDetailPage() {
                           <input
                             className="input h-9 text-right text-sm font-medium"
                             type="number"
+                            step="0.01"
                             value={i.rate ?? ""}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
@@ -593,6 +573,33 @@ export default function InvoiceDetailPage() {
               </div>
             </div>
           )}
+
+          <div className="flex justify-end mt-4">
+            <div className="section-card w-full max-w-md space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total Taxable Value</span>
+                <span>{formatCurrency(isTravel ? invoice.subtotal || 0 : form.subtotal || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total CGST</span>
+                <span>{formatCurrency(isTravel ? invoice.cgst || 0 : form.cgst || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total SGST</span>
+                <span>{formatCurrency(isTravel ? invoice.sgst || 0 : form.sgst || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total Tax (CGST + SGST)</span>
+                <span>
+                  {formatCurrency(Number(isTravel ? invoice.cgst || 0 : form.cgst || 0) + Number(isTravel ? invoice.sgst || 0 : form.sgst || 0))}
+                </span>
+              </div>
+              <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
+                <span>Grand Total</span>
+                <span>{formatRoundedTotalCurrency(isTravel ? (invoice.total || 0) : (form.total || 0))}</span>
+              </div>
+            </div>
+          </div>
 
           <div className="mt-6">
             <div className="form-section-title">Apply Credit / Debit Notes</div>
@@ -629,6 +636,7 @@ export default function InvoiceDetailPage() {
                             <input
                               className="input w-40"
                               type="number"
+                              step="0.01"
                               min={0}
                               max={remainingTaxable}
                               value={selection.applyTaxable || ""}
@@ -673,6 +681,7 @@ export default function InvoiceDetailPage() {
                             <input
                               className="input w-40"
                               type="number"
+                              step="0.01"
                               min={0}
                               max={remainingTaxable}
                               value={selection.applyTaxable || ""}

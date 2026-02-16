@@ -526,7 +526,7 @@ function CreateInvoicePage() {
             <div>
               <label className="text-sm text-textMuted">Invoice Number</label>
               <div className="mt-2 flex items-center gap-0">
-                <span className="input inline-flex h-10 w-12 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
+                <span className="input inline-flex h-10 min-w-[2.25rem] px-2 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
                 <input
                   className="input rounded-l-none"
                   placeholder="e.g., 2026-001"
@@ -648,6 +648,7 @@ function CreateInvoicePage() {
                           <input
                             className="input"
                             type="number"
+                            step="0.01"
                             placeholder="e.g., 5000"
                             value={i.rate ?? ""}
                             onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
@@ -770,6 +771,7 @@ function CreateInvoicePage() {
                           <input
                             className="input w-40"
                             type="number"
+                            step="0.01"
                             placeholder="e.g., 10000"
                             min={0}
                             max={remainingTaxable}
@@ -845,6 +847,7 @@ function CreateInvoicePage() {
                           <input
                             className="input w-40"
                             type="number"
+                            step="0.01"
                             placeholder="e.g., 10000"
                             min={0}
                             max={remainingTaxable}
