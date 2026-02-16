@@ -157,7 +157,7 @@ button:active,
 
 /* IRN Submit/Generate = Mid Dark Green */
 .btn-action-irn {
-  @apply bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 hover:border-emerald-700;
+  @apply bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800 hover:border-emerald-800;
 }
 
 /* Success = Green */
@@ -243,6 +243,12 @@ button:active,
 .table {
   @apply w-full text-sm border-collapse;
   min-width: 800px;
+}
+
+/* Use when column alignment is preferred over wide-table stretching */
+.table-shrink {
+  min-width: 0;
+  table-layout: fixed;
 }
 
 .table th {

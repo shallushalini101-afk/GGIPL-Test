@@ -22,7 +22,7 @@ export async function listTravelInvoices(req: Request, res: Response) {
   const invoices = await prisma.travelInvoice.findMany({
     where: filters,
     include: { items: true, employee: true, purchaseOrder: true, irnRecord: true },
-    orderBy: { invoiceDate: "desc" },
+    orderBy: { createdAt: "desc" },
   });
   return res.json(invoices);
 }

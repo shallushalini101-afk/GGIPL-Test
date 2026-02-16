@@ -41,7 +41,7 @@ export async function listPurchaseOrders(req: Request, res: Response) {
       invoices: true,
       amendments: { select: { id: true } },
     },
-    orderBy: { poDate: "desc" },
+    orderBy: { createdAt: "desc" },
   });
   const poIds = pos.map((po) => po.id);
   const advances = await prisma.travelAdvance.findMany({

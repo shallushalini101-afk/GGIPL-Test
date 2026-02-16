@@ -501,7 +501,7 @@ export default function PurchaseOrderDetailPage() {
                       <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No expense claims found.</div>
                     ) : (
                       <div className="table-responsive">
-                        <table className="table">
+                        <table className="table table-shrink">
                           <thead>
                             <tr>
                               <th>TR No</th>
@@ -545,7 +545,7 @@ export default function PurchaseOrderDetailPage() {
                       <div className="text-sm text-textMuted p-4 text-center border border-dashed border-border rounded-md">No advances recorded.</div>
                     ) : (
                       <div className="table-responsive">
-                        <table className="table">
+                        <table className="table table-shrink">
                           <thead>
                             <tr>
                               <th>Date</th>

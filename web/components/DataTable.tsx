@@ -93,7 +93,7 @@ export function DataTable<T>({ columns, data, pageSize = 25, paginate = true, st
           </thead>
           <tbody>
             {paged.map((row, idxInPage) => {
-              const globalIdx = paginate ? (page - 1) * internalPageSize + (idxInPage + 1) : idxInPage + 1;
+              const globalIdx = paginate ? (page - 1) * internalPageSize + idxInPage : idxInPage;
               return (
                 <tr key={idxInPage}>
                   {columns.map((col) => {

@@ -72,14 +72,15 @@ export async function travelDashboard(_req: Request, res: Response) {
     // Cumulative fields should use Math.max across amendments
     entry.totalAllowed = Math.max(entry.totalAllowed, Number(rec.totalAllowedAmount || 0));
     entry.advancePaid = Math.max(entry.advancePaid, Number(rec.advancePaid || 0));
-    entry.billsSubmitted = Math.max(entry.billsSubmitted, Number(rec.totalBillsSubmitted || 0));
     entry.invoicesRaised = Math.max(entry.invoicesRaised, Number(rec.totalInvoiced || 0));
   }
 
-  // 3. Aggregate from TravelInvoices (Actuals and status flags)
+  // 3. Aggregate from TravelInvoices (actual values entered in invoice forms)
   for (const inv of invoices) {
+    if (inv.status === "CANCELLED") continue;
     const entry = ensureEntry(inv.poId, inv.employeeId, inv.purchaseOrder.poNumber, inv.purchaseOrder.poDate, inv.employee.name);
-    // Flags and pending items are typically additive or latest state based on logic
+    // Bills Submitted should exactly reflect invoice-level bills data (including edits).
+    entry.billsSubmitted += Number(inv.billsSubmitted || 0);
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
     entry.billsPendingSubmission += Number(inv.billsPendingSubmission || 0);
     entry.billsNotYetInvoiced += Number(inv.billsNotYetInvoiced || 0);

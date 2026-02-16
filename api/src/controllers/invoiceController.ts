@@ -79,7 +79,7 @@ export async function listInvoices(req: Request, res: Response) {
   const invoices = await prisma.invoice.findMany({
     where: filters,
     include: { items: true, employee: true, purchaseOrder: true, irnRecord: true, creditNotes: true },
-    orderBy: { invoiceDate: "desc" },
+    orderBy: { createdAt: "desc" },
   });
   return res.json(invoices);
 }

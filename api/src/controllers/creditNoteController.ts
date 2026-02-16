@@ -48,7 +48,7 @@ export async function listCreditNotes(req: Request, res: Response) {
       irnRecord: true,
       invoice: { select: { id: true, invoiceNumber: true, purchaseOrder: { select: { poNumber: true } } } },
     },
-    orderBy: { creditNoteDate: "desc" },
+    orderBy: { createdAt: "desc" },
   });
   return res.json(notes.map((note) => {
     const decorated = withRemaining(withTotals(note));

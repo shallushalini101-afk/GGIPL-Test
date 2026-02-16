@@ -30,7 +30,7 @@ export function IconButton({
   } else if (normalized.includes("amend")) {
     variant += " btn-action-amend";
   } else if (
-    normalized.includes("irn") &&
+    (normalized.includes("irn") || normalized.includes("e-invoice") || normalized.includes("einvoice")) &&
     (normalized.includes("generate") || normalized.includes("submit") || normalized.includes("send") || normalized.includes("issue"))
   ) {
     variant += " btn-action-irn";
