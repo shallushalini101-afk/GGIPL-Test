@@ -5,7 +5,9 @@ import path from "node:path";
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
-  "Interest @ 24% per annum will be charged if not paid on due date.",
+  "No Claim for damage of goods will be Considered unless made within 24 hours from receipt of goods.",
+  "Interest @24% per annum will be charged, if not paid on due date.",
+  "certified that the particulars given above are true and correct.",
 ];
 
 export async function generateTravelInvoicePdf(id: string) {

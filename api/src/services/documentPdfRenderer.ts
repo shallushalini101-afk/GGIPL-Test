@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import fs from "node:fs";
 import path from "node:path";
+import { amountToWords } from "../utils/amountToWords";
 
 export type DocumentPdfInfo = { label: string; value: string };
 
@@ -333,9 +334,18 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.text("Details of Consignee (Ship to)", MARGIN + CONTENT_WIDTH / 2, y + 4, { width: CONTENT_WIDTH / 2, align: "center" });
     y += 15;
 
-    const buyerBoxHeight = 90;
+    const measurePartyHeight = (party: DocumentPdfParty | undefined, w: number) => {
+      if (!party) return 56;
+      const addrFull = `${text(party.address)}${party.city ? ", " + party.city : ""}`;
+      const addrH = doc.heightOfString(addrFull, { width: w - 60 });
+      // Name + Address + State/Code + GSTIN + paddings
+      return 12 + Math.max(24, addrH + 2) + 12 + 12 + 10;
+    };
+
+    const halfWidth = CONTENT_WIDTH / 2;
+    const buyerBoxHeight = Math.max(56, measurePartyHeight(dto.buyer, halfWidth), measurePartyHeight(dto.consignee || dto.buyer, halfWidth));
     doc.rect(MARGIN, y, CONTENT_WIDTH, buyerBoxHeight).stroke();
-    drawVLine(MARGIN + CONTENT_WIDTH / 2, y, buyerBoxHeight);
+    drawVLine(MARGIN + halfWidth, y, buyerBoxHeight);
 
     const renderParty = (party: DocumentPdfParty | undefined, bx: number, by: number, w: number) => {
       if (!party) return;
@@ -354,8 +364,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       doc.font("Helvetica-Bold").text("GSTIN No", bx + 5, py).text(":", bx + 45, py).font("Helvetica").text(text(party.gstin), bx + 55, py);
     };
 
-    renderParty(dto.buyer, MARGIN, y, CONTENT_WIDTH / 2);
-    renderParty(dto.consignee || dto.buyer, MARGIN + CONTENT_WIDTH / 2, y, CONTENT_WIDTH / 2);
+    renderParty(dto.buyer, MARGIN, y, halfWidth);
+    renderParty(dto.consignee || dto.buyer, MARGIN + halfWidth, y, halfWidth);
     y += buyerBoxHeight;
 
     // --- Items Table ---
@@ -492,6 +502,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const totCgst = items.reduce((sum, it) => sum + calcCgst(it), 0);
     const totSgst = items.reduce((sum, it) => sum + calcSgst(it), 0);
     const totIgst = items.reduce((sum, it) => sum + calcIgst(it), 0);
+    const totalTaxAmount = totCgst + totSgst + totIgst;
     const grandTot = items.reduce((sum, it) => sum + calcTotal(it), 0);
     const primaryTaxItem = items.find((it) => Number(it.taxableAmount || 0) > 0) || items[0];
     const cgstRateLabel = Number(primaryTaxItem?.cgstRate || 0).toFixed(0);
@@ -523,11 +534,16 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
     doc.rect(MARGIN, y, wordsWidth, summaryHeight).stroke();
-    doc.text("Tax Payable (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + Math.max(6, (summaryHeight / 2) - 4), { width: wordsWidth - 10 });
+    doc.text(
+      "Tax Payable (In Words) : " + text(amountToWords(Number(totalTaxAmount || 0))),
+      MARGIN + 5,
+      y + Math.max(6, (summaryHeight / 2) - 4),
+      { width: wordsWidth - 10 }
+    );
     y += summaryHeight;
 
     doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
-    doc.text("Invoice Value (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + 6, { width: wordsWidth - 10 });
+    doc.text("Invoice Value (In Words) : " + text(dto.amountInWords || amountToWords(Number(grandTot || 0))), MARGIN + 5, y + 6, { width: wordsWidth - 10 });
     doc.font("Helvetica-Bold").text("Invoice Total", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
     doc.text(rupee(grandTot), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
     y += 20;
@@ -536,7 +552,12 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, 115).stroke();
     doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", MARGIN + 5, footerY + 5);
     doc.font("Helvetica");
-    const notes = dto.notes || ["1. All disputes subject to Bangalore Jurisdiction only.", "2. No Claim for damage of goods...", "3. Interest @24%..."];
+    const notes = dto.notes || [
+      "1. All disputes subject to Bangalore Jurisdiction only.",
+      "2. No Claim for damage of goods will be Considered unless made within 24 hours from receipt of goods.",
+      "3. Interest @24% per annum will be charged, if not paid on due date.",
+      "4. certified that the particulars given above are true and correct.",
+    ];
     notes.forEach((note, i) => doc.text(note, MARGIN + 5, footerY + 18 + (i * 12)));
 
     const sigX = MARGIN + CONTENT_WIDTH / 2;
@@ -545,14 +566,6 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
     doc.text("Receiver's signature with seal", MARGIN + 10, footerY + 95, { width: CONTENT_WIDTH - 20, align: "center" });
     doc.text("Authorised Signatory", sigX, footerY + 95, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
-    if (!dto.extraTables || dto.extraTables.length === 0) {
-      doc.fontSize(7).font("Helvetica").text(
-        "Certified that the particulars given above are true and correct and the amount indicated represents the price actually charged.",
-        MARGIN + 5,
-        footerY + 108,
-        { width: CONTENT_WIDTH - 10, align: "center" },
-      );
-    }
 
   };
 

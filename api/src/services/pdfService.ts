@@ -10,8 +10,9 @@ import { getStateName } from "../utils/indiaStates";
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
-  "No claim for damage of goods will be considered unless made within 24 hours.",
-  "Interest @24% per annum will be charged if not paid on due date.",
+  "No Claim for damage of goods will be Considered unless made within 24 hours from receipt of goods.",
+  "Interest @24% per annum will be charged, if not paid on due date.",
+  "certified that the particulars given above are true and correct.",
 ];
 
 function toItems(items: Array<{ description: string; quantity: number; rate: number; hsnSac: string; unit?: string; cgstRate: number; sgstRate: number; igstRate?: number; amount: number; taxableAmount?: number; cgstAmount?: number; sgstAmount?: number; igstAmount?: number; totalAmount?: number }>): DocumentPdfItem[] {
