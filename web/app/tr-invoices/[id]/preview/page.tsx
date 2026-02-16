@@ -5,8 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
-import { IconButton } from "../../../../components/ui/IconButton";
-import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Send, Trash2, XCircle } from "lucide-react";
 import { formatDate } from "../../../../lib/dateUtils";
 
 import { CancellationModal } from "../../../../components/CancellationModal";
@@ -49,6 +48,11 @@ export default function TravelInvoicePreviewPage() {
     const token = getToken();
     const url = `${API_BASE_URL}/travel-invoices/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  function openEdit() {
+    const targetId = invoice?.id || id;
+    window.location.href = `/tr-invoices/${targetId}?edit=1`;
   }
 
   async function onDelete() {
@@ -147,52 +151,48 @@ export default function TravelInvoicePreviewPage() {
                 );
               })()}
             </div>
-            <div className="table-actions">
-              <IconButton
-                icon={<ArrowLeft className="h-4 w-4" />}
-                tooltip="Back to List"
-                onClick={() => router.push("/tr-invoices")}
-                ariaLabel="Back to List"
-              />
-              <IconButton
-                icon={<Pencil className="h-4 w-4" />}
-                tooltip="Edit Invoice"
-                onClick={() => router.push(`/tr-invoices/${id}?edit=1`)}
-                ariaLabel="Edit Invoice"
-              />
-              {/* <IconButton
-                icon={<RotateCcw className="h-4 w-4" />}
-                tooltip="Refresh Preview"
-                onClick={() => setPreviewUrl(buildPdfUrl())}
-                ariaLabel="Refresh Preview"
-              /> */}
-              <IconButton
-                icon={<Send className="h-4 w-4" />}
-                tooltip={invoice.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
+            <div className="table-actions flex-wrap">
+              <button className="btn-black" type="button" onClick={() => router.push("/tr-invoices")}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to List
+              </button>
+              <button className="btn-action btn-action-edit" type="button" onClick={openEdit}>
+                <Pencil className="h-4 w-4" />
+                Edit Invoice
+              </button>
+              <button
+                className="btn-action btn-action-irn"
+                type="button"
                 onClick={onIssueIrn}
-                ariaLabel="Generate e-Invoice"
                 disabled={saving || invoice.irnRecord?.status === "ACTIVE"}
-              />
-              <IconButton
-                icon={<XCircle className="h-4 w-4" />}
-                tooltip={cancelInfo.message}
+                title={invoice.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
+              >
+                <Send className="h-4 w-4" />
+                Generate e-Invoice
+              </button>
+              <button
+                className="btn-action btn-action-delete"
+                type="button"
                 onClick={onCancelClick}
-                ariaLabel="Cancel IRN"
                 disabled={saving || !cancelInfo.isOpen}
-              />
-              <IconButton
-                icon={<Download className="h-4 w-4" />}
-                tooltip="Print / Save as PDF"
-                onClick={openPdf}
-                ariaLabel="Print / Save as PDF"
-              />
-              <IconButton
-                icon={<Trash2 className="h-4 w-4" />}
-                tooltip="Delete"
+                title={cancelInfo.message}
+              >
+                <XCircle className="h-4 w-4" />
+                Cancel IRN
+              </button>
+              <button className="btn-action btn-action-create" type="button" onClick={openPdf}>
+                <Download className="h-4 w-4" />
+                Print / Save as PDF
+              </button>
+              <button
+                className="btn-action btn-action-delete"
+                type="button"
                 onClick={onDelete}
-                ariaLabel="Delete"
                 disabled={workflowStatus !== "DRAFT" || !!invoice.irn}
-              />
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
             </div>
           </div>
           <div className="mt-4">

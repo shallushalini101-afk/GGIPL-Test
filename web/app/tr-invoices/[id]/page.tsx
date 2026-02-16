@@ -5,7 +5,7 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
@@ -706,38 +706,35 @@ export default function TravelInvoiceDetailPage() {
         </div>
 
 
-        <div className="table-actions">
-          <IconButton
-            icon={<Eye className="h-4 w-4" />}
-            tooltip="Preview PDF"
-            onClick={openPreview}
-            ariaLabel="Preview PDF"
-            className="icon-button-eye"
-          />
-          <IconButton
-            icon={<Download className="h-4 w-4" />}
-            tooltip="Download PDF"
-            onClick={openPdf}
-            ariaLabel="Download PDF"
-          />
+        <div className="table-actions flex-wrap">
+          <button className="btn-black" type="button" onClick={() => router.push("/tr-invoices")}>
+            <ArrowLeft className="h-4 w-4" />
+            Back to List
+          </button>
+          <button className="btn-action btn-action-view" type="button" onClick={openPreview}>
+            <Eye className="h-4 w-4" />
+            Preview PDF
+          </button>
+          <button className="btn-action btn-action-create" type="button" onClick={openPdf}>
+            <Download className="h-4 w-4" />
+            Print / Save as PDF
+          </button>
           {editMode && (isDraft || billsEditableOnly) && (
-            <IconButton
-              icon={<Save className="h-4 w-4" />}
-              tooltip={billsEditableOnly ? "Save Bills" : "Save Draft"}
+            <button
+              className="btn-action btn-action-save"
+              type="button"
               onClick={billsEditableOnly ? onSaveBillsOnly : onSaveDraft}
               disabled={saving || !dirty}
-              ariaLabel={billsEditableOnly ? "Save Bills" : "Save Draft"}
-              className="btn-action-success"
-            />
+            >
+              <Save className="h-4 w-4" />
+              {billsEditableOnly ? "Save Bills" : "Save Draft"}
+            </button>
           )}
           {statusChanged && (
-            <IconButton
-              icon={<Save className="h-4 w-4" />}
-              tooltip="Save Status"
-              onClick={onSaveStatus}
-              disabled={saving}
-              ariaLabel="Save Status"
-            />
+            <button className="btn-action btn-action-save" type="button" onClick={onSaveStatus} disabled={saving}>
+              <Save className="h-4 w-4" />
+              Save Status
+            </button>
           )}
         </div>
       </div>

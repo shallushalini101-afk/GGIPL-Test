@@ -6,9 +6,8 @@ import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { useParams, useRouter } from "next/navigation";
-import { Download, Send, XCircle, Trash2, Eye } from "lucide-react";
+import { ArrowLeft, Download, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
-import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 
 const statusBadge = (status: string) => {
@@ -80,43 +79,6 @@ export default function CreditNoteDetailPage() {
     }
   }
 
-  async function onIssue() {
-    if (!canIssue) {
-      toast.push("Cannot issue: not in draft.", "error");
-      return;
-    }
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/credit-notes/${id}/submit-irn`, { method: "POST" });
-      setNote(updated);
-      toast.push("Credit note issued.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to issue credit note.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function onCancelIrn() {
-    const reasonCode = prompt("Enter Cancellation Reason Code (1: Duplicate, 2: Data Entry Mistake, 3: Order Cancelled, 4: Others):", "3");
-    if (!reasonCode) return;
-    const remark = prompt("Enter Cancellation Remark:", "Cancelled by user");
-    if (!remark) return;
-
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/credit-notes/${id}/cancel-irn`, {
-        method: "POST",
-        body: JSON.stringify({ reasonCode, remark })
-      });
-      setNote(updated);
-      toast.push("IRN cancelled.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to cancel IRN.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   function openPdf() {
     if (note?.status === "CANCELLED") {
@@ -175,8 +137,6 @@ export default function CreditNoteDetailPage() {
   const isDraft = note.status === "DRAFT";
   const isCancelled = note.status === "CANCELLED";
   const canEdit = isDraft && !note.irnRecord;
-  const canIssue = isDraft && !note.irnRecord;
-  const canCancel = note.status === "ISSUED" && note.irnRecord;
 
   const usedTaxable = (invoice?.creditNotes || [])
     .filter((n: any) => n.status !== "CANCELLED")
@@ -315,46 +275,30 @@ export default function CreditNoteDetailPage() {
             </div>
           )}
 
-          <div className="table-actions">
-            <IconButton
-              icon={<Eye className="h-4 w-4" />}
-              tooltip="Preview PDF"
-              onClick={openPreview}
-              disabled={isCancelled}
-              ariaLabel="Preview PDF"
-              className="icon-button-eye"
-            />
-            <IconButton
-              icon={<Download className="h-4 w-4" />}
-              tooltip={isCancelled ? "Cancelled notes cannot be downloaded" : "Download PDF"}
+          <div className="table-actions flex-wrap">
+            <button className="btn-black" type="button" onClick={() => router.push("/credit-notes")}>
+              <ArrowLeft className="h-4 w-4" />
+              Back to List
+            </button>
+            <button className="btn-action btn-action-view" type="button" onClick={openPreview} disabled={isCancelled}>
+              <Eye className="h-4 w-4" />
+              Preview PDF
+            </button>
+            <button
+              className="btn-action btn-action-create"
+              type="button"
               onClick={openPdf}
               disabled={isCancelled}
-              ariaLabel="Download PDF"
-            />
-            <IconButton
-              icon={<Send className="h-4 w-4" />}
-              tooltip={canIssue ? "Issue Credit Note" : "Only draft notes can be issued"}
-              onClick={onIssue}
-              disabled={!canIssue || saving}
-              ariaLabel="Issue Credit Note"
-            />
-            {canCancel && (
-              <IconButton
-                icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
-                onClick={onCancelIrn}
-                disabled={saving}
-                ariaLabel="Cancel IRN"
-              />
-            )}
+              title={isCancelled ? "Cancelled notes cannot be downloaded" : "Download PDF"}
+            >
+              <Download className="h-4 w-4" />
+              Print / Save as PDF
+            </button>
             {isDraft && (
-              <IconButton
-                icon={<Trash2 className="h-4 w-4" />}
-                tooltip="Delete"
-                onClick={onDelete}
-                disabled={saving}
-                ariaLabel="Delete"
-              />
+              <button className="btn-action btn-action-delete" type="button" onClick={onDelete} disabled={saving}>
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
             )}
           </div>
         </div>

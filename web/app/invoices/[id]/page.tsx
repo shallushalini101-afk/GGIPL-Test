@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Save, Eye, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Save, Eye, Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { TravelItemsTable } from "../components/TravelItemsTable";
@@ -495,39 +495,30 @@ export default function InvoiceDetailPage() {
           )}
 
 
-          <div className="table-actions">
-            <IconButton
-              icon={<Eye className="h-4 w-4" />}
-              tooltip="Preview PDF"
-              onClick={openPreview}
-              // disabled={invoice.status === "CANCELLED"} // Enabled for cancelled
-              ariaLabel="Preview PDF"
-              className="icon-button-eye"
-            />
-            <IconButton
-              icon={<Download className="h-4 w-4" />}
-              tooltip="Download PDF"
-              onClick={openPdf}
-              // disabled={invoice.status === "CANCELLED"} // Enabled for cancelled
-              ariaLabel="Download PDF"
-            />
+          <div className="table-actions flex-wrap">
+            <button className="btn-black" type="button" onClick={() => router.push("/invoices")}>
+              <ArrowLeft className="h-4 w-4" />
+              Back to List
+            </button>
+            <button className="btn-action btn-action-view" type="button" onClick={openPreview}>
+              <Eye className="h-4 w-4" />
+              Preview PDF
+            </button>
+            <button className="btn-action btn-action-create" type="button" onClick={openPdf}>
+              <Download className="h-4 w-4" />
+              Print / Save as PDF
+            </button>
             {isDraft && (
-              <IconButton
-                icon={<Trash2 className="h-4 w-4" />}
-                tooltip="Delete"
-                onClick={onDelete}
-                ariaLabel="Delete"
-              />
+              <button className="btn-action btn-action-delete" type="button" onClick={onDelete}>
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
             )}
             {isDraft && (
-              <IconButton
-                icon={<Save className="h-4 w-4" />}
-                tooltip="Save Draft"
-                onClick={onSaveDraft}
-                disabled={saving}
-                ariaLabel="Save Draft"
-                className="btn-action-success"
-              />
+              <button className="btn-action btn-action-save" type="button" onClick={onSaveDraft} disabled={saving}>
+                <Save className="h-4 w-4" />
+                Save Draft
+              </button>
             )}
           </div>
         </div>

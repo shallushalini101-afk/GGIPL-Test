@@ -6,9 +6,8 @@ import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
-import { Download, Send, XCircle, Trash2, Eye } from "lucide-react";
+import { ArrowLeft, Download, Trash2, Eye } from "lucide-react";
 import { formatCurrency } from "../../../lib/formatCurrency";
-import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 
 const statusBadge = (status: string) => {
@@ -49,46 +48,6 @@ export default function DebitNoteDetailPage() {
   useEffect(() => {
     if (id) load();
   }, [id]);
-
-  async function onIssue() {
-    if (note?.status === "CANCELLED") {
-      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
-      return;
-    }
-    if (!isDraft) {
-      toast.push("Cannot issue: not in draft.", "error");
-      return;
-    }
-    if (!confirm("Issue this debit note? This will generate IRN.")) return;
-    try {
-      setSaving(true);
-      const updated = await apiFetch(`/debit-notes/${id}/issue`, { method: "POST" });
-      setNote(updated);
-      toast.push("Debit note issued.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to issue debit note.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function onCancel() {
-    if (note?.status === "CANCELLED") {
-      toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
-      return;
-    }
-    if (!confirm("Cancel IRN for this debit note?")) return;
-    try {
-      setSaving(true);
-      await apiFetch(`/debit-notes/${id}/cancel`, { method: "POST" });
-      await load();
-      toast.push("IRN cancelled.", "success");
-    } catch (err: any) {
-      toast.push(err.message || "Failed to cancel IRN.", "error");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function onSaveDraft() {
     if (note?.status === "CANCELLED") {
@@ -172,7 +131,6 @@ export default function DebitNoteDetailPage() {
   }
 
   const isDraft = note.status === "DRAFT";
-  const canCancel = note.status === "ISSUED" && note.irn;
 
   return (
     <AppShell>
@@ -257,46 +215,30 @@ export default function DebitNoteDetailPage() {
             </div>
           )}
 
-          <div className="table-actions">
-            <IconButton
-              icon={<Eye className="h-4 w-4" />}
-              tooltip="Preview PDF"
-              onClick={openPreview}
-              disabled={note.status === "CANCELLED"}
-              ariaLabel="Preview PDF"
-              className="icon-button-eye"
-            />
-            <IconButton
-              icon={<Download className="h-4 w-4" />}
-              tooltip={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}
+          <div className="table-actions flex-wrap">
+            <button className="btn-black" type="button" onClick={() => router.push("/debit-notes")}>
+              <ArrowLeft className="h-4 w-4" />
+              Back to List
+            </button>
+            <button className="btn-action btn-action-view" type="button" onClick={openPreview} disabled={note.status === "CANCELLED"}>
+              <Eye className="h-4 w-4" />
+              Preview PDF
+            </button>
+            <button
+              className="btn-action btn-action-create"
+              type="button"
               onClick={openPdf}
               disabled={note.status === "CANCELLED"}
-              ariaLabel="Download PDF"
-            />
-            <IconButton
-              icon={<Send className="h-4 w-4" />}
-              tooltip={isDraft ? "Issue Debit Note" : "Only draft notes can be issued"}
-              onClick={onIssue}
-              disabled={!isDraft || saving}
-              ariaLabel="Issue Debit Note"
-            />
-            {canCancel && (
-              <IconButton
-                icon={<XCircle className="h-4 w-4" />}
-                tooltip="Cancel IRN"
-                onClick={onCancel}
-                disabled={saving}
-                ariaLabel="Cancel IRN"
-              />
-            )}
+              title={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}
+            >
+              <Download className="h-4 w-4" />
+              Print / Save as PDF
+            </button>
             {isDraft && (
-              <IconButton
-                icon={<Trash2 className="h-4 w-4" />}
-                tooltip="Delete"
-                onClick={onDelete}
-                disabled={saving}
-                ariaLabel="Delete"
-              />
+              <button className="btn-action btn-action-delete" type="button" onClick={onDelete} disabled={saving}>
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
             )}
           </div>
         </div>

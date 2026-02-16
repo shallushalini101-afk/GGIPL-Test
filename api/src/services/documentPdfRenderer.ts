@@ -150,9 +150,54 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
   const drawBorder = (y: number, height: number) => doc.rect(MARGIN, y, CONTENT_WIDTH, height).stroke();
   const drawHLine = (y: number) => doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
   const drawVLine = (x: number, y: number, height: number) => doc.moveTo(x, y).lineTo(x, y + height).stroke();
+  const drawExtraTablesPage = () => {
+    if (!dto.extraTables || dto.extraTables.length === 0) return;
+    let y = MARGIN + 20;
+
+    doc.font("Helvetica-Bold").fontSize(11).text("Travel Expense Details", MARGIN, y, { width: CONTENT_WIDTH, align: "center" });
+    y += 20;
+
+    dto.extraTables.forEach((table) => {
+      if (table.title) {
+        doc.font("Helvetica-Bold").fontSize(10).text(table.title, MARGIN, y, { width: CONTENT_WIDTH, align: "center" });
+        y += 18;
+      }
+
+      const widths = table.columnWidths && table.columnWidths.length === table.columns.length
+        ? table.columnWidths
+        : new Array(table.columns.length).fill(CONTENT_WIDTH / table.columns.length);
+      const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+      const startX = MARGIN + Math.max(0, (CONTENT_WIDTH - totalWidth) / 2);
+
+      const headerH = 22;
+      doc.rect(startX, y, totalWidth, headerH).stroke();
+      let cx = startX;
+      widths.forEach((w, idx) => {
+        if (idx > 0) drawVLine(cx, y, headerH);
+        doc.font("Helvetica-Bold").fontSize(8).text(table.columns[idx], cx + 3, y + 7, { width: w - 6, align: "center" });
+        cx += w;
+      });
+      y += headerH;
+
+      const rowH = 22;
+      table.rows.forEach((row) => {
+        doc.rect(startX, y, totalWidth, rowH).stroke();
+        cx = startX;
+        widths.forEach((w, idx) => {
+          if (idx > 0) drawVLine(cx, y, rowH);
+          const align = table.columnAligns?.[idx] as "left" | "center" | "right" | undefined;
+          doc.font("Helvetica").fontSize(8).text(text(row[idx], "-"), cx + 3, y + 7, { width: w - 6, align: align || "left" });
+          cx += w;
+        });
+        y += rowH;
+      });
+      y += 16;
+    });
+  };
 
   const renderPage = async (copyLabel: string) => {
     let y = MARGIN;
+    doc.lineWidth(0.8);
 
     // --- Header Section ---
     doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
@@ -440,27 +485,45 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     const summaryBoxWidth = cw[7] + cw[8] + cw[9] + cw[10];
     const summaryX = MARGIN + CONTENT_WIDTH - summaryBoxWidth;
-    const summaryHeight = 60;
-    doc.rect(summaryX, y, summaryBoxWidth, summaryHeight).stroke();
-    doc.moveTo(summaryX, y + 20).lineTo(summaryX + summaryBoxWidth, y + 20).stroke();
-    doc.moveTo(summaryX, y + 40).lineTo(summaryX + summaryBoxWidth, y + 40).stroke();
 
     const labelW = cw[7] + cw[8] + cw[9];
     const valW = cw[10];
     const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
-    const totTax = items.reduce((sum, it) => sum + calcCgst(it) + calcSgst(it) + calcIgst(it), 0);
+    const totCgst = items.reduce((sum, it) => sum + calcCgst(it), 0);
+    const totSgst = items.reduce((sum, it) => sum + calcSgst(it), 0);
+    const totIgst = items.reduce((sum, it) => sum + calcIgst(it), 0);
     const grandTot = items.reduce((sum, it) => sum + calcTotal(it), 0);
-
-    doc.font("Helvetica").fontSize(8).text("Taxable Value", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
-    doc.font("Helvetica-Bold").text(rupee(totTaxable), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
-    doc.font("Helvetica").text("CGST + SGST + IGST Total", summaryX + 5, y + 26, { width: labelW - 10, align: "right" });
-    doc.font("Helvetica-Bold").text(rupee(totTax), summaryX + labelW, y + 26, { width: valW - 4, align: "center" });
-    doc.font("Helvetica").text("Sub Total", summaryX + 5, y + 46, { width: labelW - 10, align: "right" });
-    doc.font("Helvetica-Bold").text(rupee(grandTot), summaryX + labelW, y + 46, { width: valW - 4, align: "center" });
+    const primaryTaxItem = items.find((it) => Number(it.taxableAmount || 0) > 0) || items[0];
+    const cgstRateLabel = Number(primaryTaxItem?.cgstRate || 0).toFixed(0);
+    const sgstRateLabel = Number(primaryTaxItem?.sgstRate || 0).toFixed(0);
+    const igstRateLabel = Number(primaryTaxItem?.igstRate || 0).toFixed(0);
+    const summaryRows = [
+      { label: "Taxable Value", amount: totTaxable },
+      ...(totIgst > 0
+        ? [{ label: `IGST TOTAL @ ${igstRateLabel} %`, amount: totIgst }]
+        : [
+          { label: `CGST TOTAL @ ${cgstRateLabel} %`, amount: totCgst },
+          { label: `SGST TOTAL @ ${sgstRateLabel} %`, amount: totSgst },
+        ]),
+      { label: "Sub Total", amount: grandTot },
+    ];
+    const summaryRowHeight = 16;
+    const summaryHeight = summaryRows.length * summaryRowHeight;
+    doc.rect(summaryX, y, summaryBoxWidth, summaryHeight).stroke();
+    summaryRows.forEach((_row, idx) => {
+      if (idx > 0) {
+        doc.moveTo(summaryX, y + (idx * summaryRowHeight)).lineTo(summaryX + summaryBoxWidth, y + (idx * summaryRowHeight)).stroke();
+      }
+    });
+    summaryRows.forEach((row, idx) => {
+      const rowY = y + (idx * summaryRowHeight) + 4;
+      doc.font(idx === summaryRows.length - 1 ? "Helvetica-Bold" : "Helvetica").fontSize(8).text(row.label, summaryX + 5, rowY, { width: labelW - 10, align: "right" });
+      doc.font("Helvetica-Bold").text(rupee(row.amount), summaryX + labelW, rowY, { width: valW - 4, align: "center" });
+    });
 
     const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
-    doc.rect(MARGIN, y, wordsWidth, 40).stroke();
-    doc.text("Tax Payable (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + 15, { width: wordsWidth - 10 });
+    doc.rect(MARGIN, y, wordsWidth, summaryHeight).stroke();
+    doc.text("Tax Payable (In Words) : " + text(dto.amountInWords), MARGIN + 5, y + Math.max(6, (summaryHeight / 2) - 4), { width: wordsWidth - 10 });
     y += summaryHeight;
 
     doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
@@ -469,24 +532,35 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.text(rupee(grandTot), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
     y += 20;
 
-    const footerY = PAGE_HEIGHT - MARGIN - 100;
-    doc.rect(MARGIN, footerY, CONTENT_WIDTH, 100).stroke();
+    const footerY = PAGE_HEIGHT - MARGIN - 115;
+    doc.rect(MARGIN, footerY, CONTENT_WIDTH, 115).stroke();
     doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", MARGIN + 5, footerY + 5);
     doc.font("Helvetica");
     const notes = dto.notes || ["1. All disputes subject to Bangalore Jurisdiction only.", "2. No Claim for damage of goods...", "3. Interest @24%..."];
     notes.forEach((note, i) => doc.text(note, MARGIN + 5, footerY + 18 + (i * 12)));
 
     const sigX = MARGIN + CONTENT_WIDTH / 2;
-    doc.text("Prepared by", sigX + 20, footerY + 30);
-    doc.text("Checked by", sigX + 100, footerY + 30);
+    doc.text("Prepared by", sigX + 20, footerY + 38);
+    doc.text("Checked by", sigX + 100, footerY + 38);
     doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
-    doc.text("Authorised Signatory", sigX, footerY + 80, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+    doc.text("Receiver's signature with seal", MARGIN + 10, footerY + 95, { width: CONTENT_WIDTH - 20, align: "center" });
+    doc.text("Authorised Signatory", sigX, footerY + 95, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+    doc.fontSize(7).font("Helvetica").text(
+      "Certified that the particulars given above are true and correct and the amount indicated represents the price actually charged.",
+      MARGIN + 5,
+      footerY + 108,
+      { width: CONTENT_WIDTH - 10, align: "center" },
+    );
 
   };
 
   for (let idx = 0; idx < copyLabels.length; idx += 1) {
     if (idx > 0) doc.addPage();
     await renderPage(copyLabels[idx]);
+    if (idx === 0 && dto.extraTables && dto.extraTables.length > 0) {
+      doc.addPage();
+      drawExtraTablesPage();
+    }
   }
 
   return await new Promise<Buffer>((resolve, reject) => {

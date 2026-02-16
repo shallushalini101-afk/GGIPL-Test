@@ -5,8 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
-import { IconButton } from "../../../../components/ui/IconButton";
-import { ArrowLeft, Download, Pencil, RotateCcw, Send, Trash2, XCircle } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Send, Trash2, XCircle } from "lucide-react";
+import { CancellationModal } from "../../../../components/CancellationModal";
 
 export default function DebitNotePreviewPage() {
   const params = useParams();
@@ -16,6 +16,7 @@ export default function DebitNotePreviewPage() {
   const [loading, setLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [saving, setSaving] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const toast = useToast();
 
   const buildPdfUrl = () => {
@@ -57,29 +58,30 @@ export default function DebitNotePreviewPage() {
     }
   }
 
-  async function onIssue() {
+  async function onSubmitIrn() {
     if (!note || note.status !== "DRAFT" || note.irnRecord) {
-      toast.push("Only draft notes can be issued", "error");
+      toast.push("Only draft notes can be submitted", "error");
       return;
     }
     if (!confirm("Generate IRN for this debit note?")) return;
     try {
       setSaving(true);
-      const updated = await apiFetch(`/debit-notes/${id}/issue`, { method: "POST" });
+      const updated = await apiFetch(`/debit-notes/${id}/submit-irn`, { method: "POST" });
       setNote(updated);
       setPreviewUrl(buildPdfUrl()); // Refresh preview
-      toast.push("IRN generated.", "success");
+      toast.push("IRN generated successfully.", "success");
     } catch (err: any) {
-      toast.push(err.message || "Failed to generate IRN.", "error");
+      toast.push(err.message || "Failed to submit IRN.", "error");
     } finally {
       setSaving(false);
     }
   }
 
-  async function onCancel() {
-    const reason = prompt("Enter cancellation reason:");
-    if (!reason) return;
-    if (!confirm("Are you sure you want to cancel this IRN? This action cannot be undone.")) return;
+  function onCancelClick() {
+    setShowCancelModal(true);
+  }
+
+  async function handleCancelSubmit(reason: string) {
     try {
       setSaving(true);
       await apiFetch(`/debit-notes/${id}/cancel-irn`, {
@@ -89,6 +91,7 @@ export default function DebitNotePreviewPage() {
       await load();
       setPreviewUrl(buildPdfUrl()); // Refresh preview
       toast.push("IRN cancelled successfully.", "success");
+      setShowCancelModal(false);
     } catch (err: any) {
       toast.push(err.message || "Failed to cancel IRN.", "error");
     } finally {
@@ -144,52 +147,48 @@ export default function DebitNotePreviewPage() {
                 );
               })()}
             </div>
-            <div className="table-actions">
-              <IconButton
-                icon={<ArrowLeft className="h-4 w-4" />}
-                tooltip="Back to List"
-                onClick={() => { router.push("/debit-notes"); }}
-                ariaLabel="Back to List"
-              />
-              <IconButton
-                icon={<Pencil className="h-4 w-4" />}
-                tooltip="Edit Note"
-                onClick={() => { router.push(`/debit-notes/${id}`); }}
-                ariaLabel="Edit Note"
-              />
-              <IconButton
-                icon={<RotateCcw className="h-4 w-4" />}
-                tooltip="Refresh Preview"
-                onClick={() => setPreviewUrl(buildPdfUrl())}
-                ariaLabel="Refresh Preview"
-              />
-              <IconButton
-                icon={<Send className="h-4 w-4" />}
-                tooltip={note.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
-                onClick={onIssue}
+            <div className="table-actions flex-wrap">
+              <button className="btn-black" type="button" onClick={() => { router.push("/debit-notes"); }}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to List
+              </button>
+              <button className="btn-action btn-action-edit" type="button" onClick={() => { router.push(`/debit-notes/${id}`); }}>
+                <Pencil className="h-4 w-4" />
+                Edit Debit Note
+              </button>
+              <button
+                className="btn-action btn-action-irn"
+                type="button"
+                onClick={onSubmitIrn}
                 disabled={saving || note.irnRecord?.status === "ACTIVE" || note.status === "CANCELLED"}
-                ariaLabel="Generate e-Invoice"
-              />
-              <IconButton
-                icon={<XCircle className="h-4 w-4" />}
-                tooltip={note.status === "CANCELLED" ? "Note is cancelled" : cancelInfo.message}
-                onClick={onCancel}
-                ariaLabel="Cancel IRN"
+                title={note.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
+              >
+                <Send className="h-4 w-4" />
+                Generate e-Invoice
+              </button>
+              <button
+                className="btn-action btn-action-delete"
+                type="button"
+                onClick={onCancelClick}
                 disabled={saving || !cancelInfo.isOpen || note.status === "CANCELLED"}
-              />
-              <IconButton
-                icon={<Download className="h-4 w-4" />}
-                tooltip="Print / Save as PDF"
-                onClick={openPdf}
-                ariaLabel="Print / Save as PDF"
-              />
-              <IconButton
-                icon={<Trash2 className="h-4 w-4" />}
-                tooltip="Delete"
+                title={note.status === "CANCELLED" ? "Note is cancelled" : cancelInfo.message}
+              >
+                <XCircle className="h-4 w-4" />
+                Cancel IRN
+              </button>
+              <button className="btn-action btn-action-create" type="button" onClick={openPdf}>
+                <Download className="h-4 w-4" />
+                Print / Save as PDF
+              </button>
+              <button
+                className="btn-action btn-action-delete"
+                type="button"
                 onClick={onDelete}
-                ariaLabel="Delete"
                 disabled={note.status !== "DRAFT"}
-              />
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
             </div>
           </div>
           <div className="mt-4">
@@ -201,6 +200,14 @@ export default function DebitNotePreviewPage() {
           </div>
         </div>
       </div>
+      <CancellationModal
+        isOpen={showCancelModal}
+        onClose={() => setShowCancelModal(false)}
+        onSubmit={handleCancelSubmit}
+        isProcessing={saving}
+        title="Cancel Debit Note IRN"
+        description="Are you sure you want to cancel this e-Invoice? This will mark the IRN as cancelled on the government portal. This action cannot be undone."
+      />
     </AppShell>
   );
 }
