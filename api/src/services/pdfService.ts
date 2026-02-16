@@ -6,6 +6,7 @@ import { assembleDebitNotePrint } from "./debitNoteAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO, type DocumentPdfItem, type DocumentPdfTotals } from "./documentPdfRenderer";
 import { amountToWords } from "../utils/amountToWords";
 import { getStateName } from "../utils/indiaStates";
+import { roundOffTotal } from "../utils/rounding";
 
 
 const defaultNotes = [
@@ -20,7 +21,7 @@ function toItems(items: Array<{ description: string; quantity: number; rate: num
     description: item.description,
     hsnSac: item.hsnSac,
     quantity: Number(item.quantity || 0),
-    unit: item.unit || "Nos",
+    unit: "NOS",
     rate: Number(item.rate || 0),
     taxableAmount: Number(item.taxableAmount ?? item.amount ?? 0),
     cgstRate: Number(item.cgstRate || 0),
@@ -35,6 +36,7 @@ function toItems(items: Array<{ description: string; quantity: number; rate: num
 
 export async function generateInvoicePdf(invoiceId: string) {
   const dto = await assembleInvoicePrint(invoiceId);
+  const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
   const totals: DocumentPdfTotals[] = [
     { label: "Taxable Value", amount: Number(dto.subtotal || 0) },
@@ -44,14 +46,15 @@ export async function generateInvoicePdf(invoiceId: string) {
   if (Number(dto.igst || 0) > 0) {
     totals.push({ label: "IGST Total", amount: Number(dto.igst || 0) });
   }
-  totals.push({ label: "Invoice Total", amount: Number(dto.total || 0), bold: true });
+  totals.push({ label: "Invoice Total", amount: roundedInvoiceTotal, bold: true });
 
   const doc: DocumentPdfDTO = {
     title: "SERVICE INVOICE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
     sectionTitle: "e-Service Invoice details",
-    amountInWords: amountToWords(Number(dto.total || 0)),
+    amountInWords: amountToWords(roundedInvoiceTotal),
+    displayTotalAmount: roundedInvoiceTotal,
     preparedBy: "GG Instruments Pvt Ltd",
     checkedBy: "GG Instruments Pvt Ltd",
     company: {
@@ -197,7 +200,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
         description,
         hsnSac: dto.items?.[0]?.hsnSac || "-",
         quantity: 1,
-        unit: "Nos",
+        unit: "NOS",
         rate: taxable,
         taxableAmount: taxable,
         cgstRate,
@@ -300,7 +303,7 @@ export async function generateDebitNotePdf(debitNoteId: string) {
         description,
         hsnSac: "-",
         quantity: 1,
-        unit: "Nos",
+        unit: "NOS",
         rate: taxable,
         taxableAmount: taxable,
         cgstRate,

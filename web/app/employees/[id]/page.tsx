@@ -112,7 +112,7 @@ export default function EmployeeDetailPage() {
               <div className="grid grid-cols-1 gap-2 text-sm">
                 <div>
                   <div className="text-xs text-textMuted uppercase tracking-wide">Phone</div>
-                  <div>{employee.contact || "-"}</div>
+                  <div>{Array.isArray(employee.contact) ? employee.contact.join(", ") : (employee.contact || "-")}</div>
                 </div>
                 <div>
                   <div className="text-xs text-textMuted uppercase tracking-wide">Email</div>

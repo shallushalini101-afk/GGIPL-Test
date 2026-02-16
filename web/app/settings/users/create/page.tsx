@@ -9,6 +9,12 @@ import { userSchema } from "../../../../lib/validators";
 import { useToast } from "../../../../components/ToastProvider";
 import { Users } from "lucide-react";
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export default function CreateUserPage() {
   const router = useRouter();
   const [form, setForm] = useState<any>({ role: "ADMIN" });
@@ -46,7 +52,7 @@ export default function CreateUserPage() {
       setSaving(true);
       const payload = {
         ...parsed.data,
-        phone: [parsed.data.phone.trim()],
+        phone: parsePhoneList(parsed.data.phone),
         label: parsed.data.label && parsed.data.label.trim().length > 0 ? parsed.data.label : undefined,
       };
       await apiFetch("/users", { method: "POST", body: JSON.stringify(payload) });
@@ -108,7 +114,7 @@ export default function CreateUserPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Phone Number</label>
-              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 9876543210, 8765456765" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>
             <div>
@@ -132,4 +138,3 @@ export default function CreateUserPage() {
     </AppShell>
   );
 }
-

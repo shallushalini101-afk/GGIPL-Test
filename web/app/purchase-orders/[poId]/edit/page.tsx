@@ -397,9 +397,9 @@ export default function EditPurchaseOrderPage() {
                             className="input"
                             type="number"
                             placeholder="e.g., 5000"
-                            value={i.unitPrice || 0}
+                            value={i.unitPrice ?? ""}
                             disabled={itemsLocked}
-                            onChange={(e) => updateItem(idx, { unitPrice: Number(e.target.value) })}
+                            onChange={(e) => updateItem(idx, { unitPrice: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
                         </td>
                         <td>
@@ -407,9 +407,9 @@ export default function EditPurchaseOrderPage() {
                             className="input"
                             type="number"
                             placeholder="e.g., 2"
-                            value={i.quantity || 0}
+                            value={i.quantity ?? ""}
                             disabled={itemsLocked}
-                            onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                            onChange={(e) => updateItem(idx, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
                         </td>
                         <td className="amount-cell">{formatCurrency(i.total || 0)}</td>

@@ -9,6 +9,12 @@ import { userSchema } from "../../../../../lib/validators";
 import { useToast } from "../../../../../components/ToastProvider";
 import { Users } from "lucide-react";
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export default function EditUserPage() {
   const params = useParams();
   const router = useRouter();
@@ -40,7 +46,7 @@ export default function EditUserPage() {
         email: user.email,
         password: "",
         role: user.role,
-        phone: user.phone?.[0] || "",
+        phone: Array.isArray(user.phone) ? user.phone.join(", ") : (user.phone || ""),
         label: user.label || "",
         isActive: user.isActive,
       });
@@ -73,7 +79,7 @@ export default function EditUserPage() {
         basePayload.password = password;
       }
       if (phone && phone.trim().length > 0) {
-        basePayload.phone = [phone.trim()];
+        basePayload.phone = parsePhoneList(phone);
       }
       if (label && label.trim().length > 0) {
         basePayload.label = label;
@@ -165,7 +171,7 @@ export default function EditUserPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Phone Number</label>
-              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 9876543210, 8765456765" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
             </div>
             <div>

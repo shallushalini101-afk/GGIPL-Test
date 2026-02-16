@@ -14,6 +14,7 @@ import { documentIrnService } from "../services/documentIrnService";
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
  * Changes require accounting approval and versioned review.
  */
+const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
 
 export async function listInvoices(req: Request, res: Response) {
   const { dateFrom, dateTo, status, employeeId, poId, search } = req.query as any;
@@ -203,6 +204,9 @@ export async function createInvoice(req: Request, res: Response) {
   const invoiceNumber = String(data.invoiceNumber || "").trim().toUpperCase();
   if (!invoiceNumber) {
     return res.status(400).json({ message: "Invoice number is required" });
+  }
+  if (!S_PREFIX_DOC_REGEX.test(invoiceNumber)) {
+    return res.status(400).json({ message: "Invoice number must start with S- and follow format S-2026-001" });
   }
   const result = await createInvoiceWithSnapshot({
     invoiceId: data.invoiceId,

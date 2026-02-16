@@ -170,7 +170,7 @@ export default function CreateDebitNotePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Taxable Amount</label>
-              <input className="input mt-2" type="number" placeholder="e.g., 25000" value={form.taxableAmount || 0} onChange={(e) => setForm({ ...form, taxableAmount: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 25000" value={form.taxableAmount ?? ""} onChange={(e) => setForm({ ...form, taxableAmount: e.target.value === "" ? undefined : Number(e.target.value) })} />
               {fieldErrors.taxableAmount && <div className="form-error mt-1">{fieldErrors.taxableAmount}</div>}
             </div>
           </div>

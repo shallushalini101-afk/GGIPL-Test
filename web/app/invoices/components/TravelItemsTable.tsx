@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
-import { formatCurrency } from "../../../lib/formatCurrency";
+import { formatCurrency, formatRoundedTotalCurrency } from "../../../lib/formatCurrency";
 import { Save, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
@@ -19,6 +19,17 @@ type TravelItem = {
   amount: number;
 };
 
+type EditableTravelItem = Omit<TravelItem, "amount"> & { amount: number | "" };
+type NewTravelItem = {
+  category: string;
+  description: string;
+  fromDate: string;
+  toDate: string;
+  mode: string;
+  receiptNo: string;
+  amount: number | "";
+};
+
 type Props = {
   invoiceId: string;
   items: TravelItem[];
@@ -26,26 +37,26 @@ type Props = {
   onRefresh: () => Promise<void>;
 };
 
-const emptyNewItem = {
+const emptyNewItem: NewTravelItem = {
   category: "",
   description: "",
   fromDate: "",
   toDate: "",
   mode: "",
   receiptNo: "",
-  amount: 0,
+  amount: "",
 };
 
 export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props) {
   const toast = useToast();
-  const [drafts, setDrafts] = useState<Record<string, TravelItem>>({});
-  const [newItem, setNewItem] = useState<typeof emptyNewItem>(emptyNewItem);
+  const [drafts, setDrafts] = useState<Record<string, EditableTravelItem>>({});
+  const [newItem, setNewItem] = useState<NewTravelItem>(emptyNewItem);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const total = useMemo(() => items.reduce((sum, i) => sum + Number(i.amount || 0), 0), [items]);
 
-  function getDraft(item: TravelItem) {
+  function getDraft(item: TravelItem): EditableTravelItem {
     return drafts[item.id] || {
       ...item,
       fromDate: item.fromDate?.slice(0, 10),
@@ -209,9 +220,9 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                     <input
                       className="input h-8 text-right text-sm font-bold"
                       type="number"
-                      value={draft.amount ?? 0}
+                      value={draft.amount ?? ""}
                       disabled={!canEdit}
-                      onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, amount: Number(e.target.value || 0) } })}
+                      onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, amount: e.target.value === "" ? "" : Number(e.target.value) } })}
                     />
                   </td>
                   <td>
@@ -258,7 +269,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   </div>
                 </td>
                 <td className="text-right">
-                  <input className="input h-8 text-right text-sm font-bold border-dashed" type="number" value={newItem.amount} onChange={(e) => setNewItem({ ...newItem, amount: Number(e.target.value || 0) })} />
+                  <input className="input h-8 text-right text-sm font-bold border-dashed" type="number" value={newItem.amount} onChange={(e) => setNewItem({ ...newItem, amount: e.target.value === "" ? "" : Number(e.target.value) })} />
                 </td>
                 <td className="text-center">
                   <button className="btn-black h-8 px-4 w-full" type="button" onClick={addItem} disabled={adding}>
@@ -271,7 +282,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
           <tfoot>
             <tr className="bg-gray-50/50">
               <td colSpan={4} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
-              <td className="text-right font-bold text-red-600 border-t border-border">{formatCurrency(total)}</td>
+              <td className="text-right font-bold text-red-600 border-t border-border">{formatRoundedTotalCurrency(total)}</td>
               <td className="border-t border-border" />
             </tr>
           </tfoot>

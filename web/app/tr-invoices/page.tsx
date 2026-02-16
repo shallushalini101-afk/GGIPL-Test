@@ -10,10 +10,17 @@ import { useToast } from "../../components/ToastProvider";
 import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
 import { formatDate } from "../../lib/dateUtils";
+import { formatRoundedTotalCurrency } from "../../lib/formatCurrency";
+
+function withSPrefix(value: string | undefined) {
+  const upper = String(value || "").toUpperCase().trim();
+  if (!upper) return "";
+  return upper.startsWith("S-") ? upper : `S-${upper.replace(/^S-?/i, "")}`;
+}
 
 function normalizeWorkflowStatus(status: string | undefined) {
-  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID") return status;
-  return "SUBMITTED";
+  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID" || status === "REJECTED" || status === "CANCELLED") return status;
+  return "DRAFT";
 }
 
 export default function TravelInvoicesPage() {
@@ -113,7 +120,7 @@ export default function TravelInvoicesPage() {
                 key: "tr",
                 header: "Invoices",
                 sortable: true,
-                render: (inv) => <span>{inv.trNumber}</span>,
+                render: (inv) => <span>{withSPrefix(inv.trNumber)}</span>,
               },
               {
                 key: "po",
@@ -152,7 +159,7 @@ export default function TravelInvoicesPage() {
                   ),
               },
               { key: "date", header: "Date", sortable: true, render: (inv) => formatDate(inv.invoiceDate) },
-              { key: "total", header: "Total", sortable: true, render: (inv) => inv.total },
+              { key: "total", header: "Total", sortable: true, render: (inv) => formatRoundedTotalCurrency(inv.total) },
               {
                 key: "status",
                 header: "Status",
@@ -164,6 +171,8 @@ export default function TravelInvoicesPage() {
                       ? "badge badge-success"
                       : workflowStatus === "SUBMITTED"
                         ? "badge badge-warning"
+                        : workflowStatus === "REJECTED" || workflowStatus === "CANCELLED"
+                          ? "badge badge-danger"
                         : "badge badge-muted";
                   const irnStatus = inv.irnRecord?.status;
                   const irnLabel =

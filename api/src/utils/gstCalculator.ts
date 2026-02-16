@@ -80,7 +80,7 @@ export function calculateGstTotals(
     return {
       description: item.description,
       quantity: qty,
-      unit: item.unit || "NOS",
+      unit: "NOS",
       rate,
       hsnSac: item.hsnSac,
       cgstRate,

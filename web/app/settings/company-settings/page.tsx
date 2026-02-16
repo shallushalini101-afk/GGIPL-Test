@@ -40,7 +40,12 @@ export default function CompanySettingsPage() {
         // Migration: If state is a name, try to convert to code. Default to Karnataka (29).
         const rawState = data?.state;
         const stateCode = GST_STATE_MAP[rawState] ? rawState : (getStateCode(rawState) || "29");
-        setForm({ ...(data || {}), state: stateCode, country: "India" });
+        setForm({
+          ...(data || {}),
+          phone: Array.isArray(data?.phone) ? data.phone.join(", ") : (data?.phone || ""),
+          state: stateCode,
+          country: "India",
+        });
       })
       .catch(() => setForm({ country: "India", state: "29" }));
 
@@ -48,7 +53,12 @@ export default function CompanySettingsPage() {
       .then((data) => {
         const rawState = data?.state;
         const stateCode = GST_STATE_MAP[rawState] ? rawState : (getStateCode(rawState) || "29");
-        setInvoiceForm({ ...(data || {}), state: stateCode, taxCalculationMode: data?.taxCalculationMode || "TAX_EXCLUSIVE" });
+        setInvoiceForm({
+          ...(data || {}),
+          invoicePhone: Array.isArray(data?.invoicePhone) ? data.invoicePhone.join(", ") : (data?.invoicePhone || ""),
+          state: stateCode,
+          taxCalculationMode: data?.taxCalculationMode || "TAX_EXCLUSIVE",
+        });
       })
       .catch(() => setInvoiceForm({ taxCalculationMode: "TAX_EXCLUSIVE", state: "29" }));
   }, []);
@@ -187,7 +197,7 @@ export default function CompanySettingsPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Phone (optional)</label>
-                <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => updateField("phone", e.target.value)} />
+                <input className="input mt-2" placeholder="e.g., 9876543210, 8765456765" value={form.phone || ""} onChange={(e) => updateField("phone", e.target.value)} />
                 {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
               </div>
               <div>
@@ -241,17 +251,17 @@ export default function CompanySettingsPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Default CGST %</label>
-                <input className="input mt-2" type="number" placeholder="e.g., 9" value={invoiceForm.defaultCgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultCgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+                <input className="input mt-2" type="number" placeholder="e.g., 9" value={invoiceForm.defaultCgstRate ?? ""} onChange={(e) => updateInvoiceField("defaultCgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
                 {invoiceFieldErrors.defaultCgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultCgstRate}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Default SGST %</label>
-                <input className="input mt-2" type="number" placeholder="e.g., 9" value={invoiceForm.defaultSgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultSgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+                <input className="input mt-2" type="number" placeholder="e.g., 9" value={invoiceForm.defaultSgstRate ?? ""} onChange={(e) => updateInvoiceField("defaultSgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
                 {invoiceFieldErrors.defaultSgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultSgstRate}</div>}
               </div>
               <div>
                 <label className="text-sm text-textMuted">Default IGST %</label>
-                <input className="input mt-2" type="number" placeholder="e.g., 18" value={invoiceForm.defaultIgstRate ?? 0} onChange={(e) => updateInvoiceField("defaultIgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
+                <input className="input mt-2" type="number" placeholder="e.g., 18" value={invoiceForm.defaultIgstRate ?? ""} onChange={(e) => updateInvoiceField("defaultIgstRate", e.target.value)} disabled={!canEditInvoiceSettings} />
                 {invoiceFieldErrors.defaultIgstRate && <div className="form-error mt-1">{invoiceFieldErrors.defaultIgstRate}</div>}
               </div>
               <div className="col-span-1 sm:col-span-2">
@@ -281,7 +291,7 @@ export default function CompanySettingsPage() {
               </div>
               <div>
                 <label className="text-sm text-textMuted">Invoice Phone</label>
-                <input className="input mt-2" placeholder="e.g., 9876543210" value={invoiceForm.invoicePhone || ""} onChange={(e) => updateInvoiceField("invoicePhone", e.target.value)} disabled={!canEditInvoiceSettings} />
+                <input className="input mt-2" placeholder="e.g., 9876543210, 8765456765" value={invoiceForm.invoicePhone || ""} onChange={(e) => updateInvoiceField("invoicePhone", e.target.value)} disabled={!canEditInvoiceSettings} />
                 {invoiceFieldErrors.invoicePhone && <div className="form-error mt-1">{invoiceFieldErrors.invoicePhone}</div>}
               </div>
               <div>

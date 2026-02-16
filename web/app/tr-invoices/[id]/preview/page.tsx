@@ -10,9 +10,15 @@ import { formatDate } from "../../../../lib/dateUtils";
 
 import { CancellationModal } from "../../../../components/CancellationModal";
 
+function withSPrefix(value: string | undefined) {
+  const upper = String(value || "").toUpperCase().trim();
+  if (!upper) return "";
+  return upper.startsWith("S-") ? upper : `S-${upper.replace(/^S-?/i, "")}`;
+}
+
 function normalizeWorkflowStatus(status: string | undefined) {
-  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID") return status;
-  return "SUBMITTED";
+  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID" || status === "REJECTED" || status === "CANCELLED") return status;
+  return "DRAFT";
 }
 
 export default function TravelInvoicePreviewPage() {
@@ -132,12 +138,13 @@ export default function TravelInvoicePreviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="text-lg font-semibold">Travel Invoice Preview</div>
-              <div className="text-sm text-textMuted">{invoice.trNumber}</div>
+              <div className="text-sm text-textMuted">{withSPrefix(invoice.trNumber)}</div>
               {(() => {
                 const status = workflowStatus || "-";
                 let cls = "badge badge-muted";
                 if (status === "SUBMITTED") cls = "badge badge-warning";
                 else if (status === "PAID") cls = "badge badge-success";
+                else if (status === "REJECTED" || status === "CANCELLED") cls = "badge badge-danger";
                 return (
                   <div className="flex items-center gap-2">
                     <span className={cls}>{status}</span>

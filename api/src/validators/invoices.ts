@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { moneyField, positiveMoneyField, safeTextField } from "./common";
 
+const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+
 export const invoiceItemSchema = z.object({
   description: safeTextField(500),
-  quantity: z.number().int().positive(),
+  quantity: positiveMoneyField,
   rate: moneyField,
   unit: z.string().min(1).optional(),
   hsnSac: z.string().min(1),
@@ -23,10 +25,9 @@ export const invoiceSchema = z.object({
     (val) => (typeof val === "string" ? val.trim().toUpperCase() : val),
     z
       .string()
-      .min(3)
+      .min(4)
       .max(30)
-      .regex(/^[A-Z0-9][A-Z0-9/-]{2,29}$/, "Invoice number must be 3–30 characters and can contain A–Z, 0–9, /, -")
-      .refine((value) => !value.startsWith("0") && !value.startsWith("/") && !value.startsWith("-"), "Invoice number cannot start with 0, /, or -")
+       .regex(S_PREFIX_DOC_REGEX, "Invoice number must start with S- and follow format S-2026-001")
   ),
   invoiceDate: z.string().min(1),
   servicePeriodFrom: z.string().optional(),
@@ -82,3 +83,4 @@ export const travelInvoiceItemSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["toDate"], message: "To date cannot be before from date" });
   }
 });
+

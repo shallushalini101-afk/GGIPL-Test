@@ -93,6 +93,7 @@ export type DocumentPdfDTO = {
   creditNoteDate?: string;
   debitNoteNumber?: string;
   debitNoteDate?: string;
+  displayTotalAmount?: number;
 };
 
 const rupee = (value: number) =>
@@ -504,6 +505,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const totIgst = items.reduce((sum, it) => sum + calcIgst(it), 0);
     const totalTaxAmount = totCgst + totSgst + totIgst;
     const grandTot = items.reduce((sum, it) => sum + calcTotal(it), 0);
+    const invoiceTotalDisplay = dto.displayTotalAmount != null ? Number(dto.displayTotalAmount || 0) : grandTot;
     const primaryTaxItem = items.find((it) => Number(it.taxableAmount || 0) > 0) || items[0];
     const cgstRateLabel = Number(primaryTaxItem?.cgstRate || 0).toFixed(0);
     const sgstRateLabel = Number(primaryTaxItem?.sgstRate || 0).toFixed(0);
@@ -518,35 +520,38 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
         ]),
       { label: "Sub Total", amount: grandTot },
     ];
+    const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
     const summaryRowHeight = 16;
-    const summaryHeight = summaryRows.length * summaryRowHeight;
+    const taxWordsText = "Tax Payable (In Words) : " + text(amountToWords(Number(totalTaxAmount || 0)));
+    const taxWordsHeight = doc.font("Helvetica").fontSize(8).heightOfString(taxWordsText, { width: wordsWidth - 10 });
+    const summaryRowsHeight = summaryRows.length * summaryRowHeight;
+    const summaryHeight = Math.max(summaryRowsHeight, taxWordsHeight + 10);
     doc.rect(summaryX, y, summaryBoxWidth, summaryHeight).stroke();
     summaryRows.forEach((_row, idx) => {
       if (idx > 0) {
         doc.moveTo(summaryX, y + (idx * summaryRowHeight)).lineTo(summaryX + summaryBoxWidth, y + (idx * summaryRowHeight)).stroke();
       }
     });
+    const summaryRowsTopY = y + Math.max(0, (summaryHeight - summaryRowsHeight) / 2);
     summaryRows.forEach((row, idx) => {
-      const rowY = y + (idx * summaryRowHeight) + 4;
+      const rowY = summaryRowsTopY + (idx * summaryRowHeight) + 4;
       doc.font(idx === summaryRows.length - 1 ? "Helvetica-Bold" : "Helvetica").fontSize(8).text(row.label, summaryX + 5, rowY, { width: labelW - 10, align: "right" });
       doc.font("Helvetica-Bold").text(rupee(row.amount), summaryX + labelW, rowY, { width: valW - 4, align: "center" });
     });
 
-    const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
     doc.rect(MARGIN, y, wordsWidth, summaryHeight).stroke();
-    doc.text(
-      "Tax Payable (In Words) : " + text(amountToWords(Number(totalTaxAmount || 0))),
-      MARGIN + 5,
-      y + Math.max(6, (summaryHeight / 2) - 4),
-      { width: wordsWidth - 10 }
-    );
+    doc.font("Helvetica").fontSize(8).text(taxWordsText, MARGIN + 5, y + 5, { width: wordsWidth - 10 });
     y += summaryHeight;
 
-    doc.rect(MARGIN, y, CONTENT_WIDTH, 20).stroke();
-    doc.text("Invoice Value (In Words) : " + text(dto.amountInWords || amountToWords(Number(grandTot || 0))), MARGIN + 5, y + 6, { width: wordsWidth - 10 });
-    doc.font("Helvetica-Bold").text("Invoice Total", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
-    doc.text(rupee(grandTot), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
-    y += 20;
+    const invoiceWordsText = "Invoice Value (In Words) : " + text(dto.amountInWords || amountToWords(Number(invoiceTotalDisplay || 0)));
+    const invoiceWordsHeight = doc.font("Helvetica").fontSize(8).heightOfString(invoiceWordsText, { width: wordsWidth - 10 });
+    const invoiceRowHeight = Math.max(20, invoiceWordsHeight + 10);
+    const invoiceMetricY = y + Math.max(6, (invoiceRowHeight - 10) / 2);
+    doc.rect(MARGIN, y, CONTENT_WIDTH, invoiceRowHeight).stroke();
+    doc.font("Helvetica").fontSize(8).text(invoiceWordsText, MARGIN + 5, y + 5, { width: wordsWidth - 10 });
+    doc.font("Helvetica-Bold").fontSize(8).text("Invoice Total", summaryX + 5, invoiceMetricY, { width: labelW - 10, align: "right" });
+    doc.text(rupee(invoiceTotalDisplay), summaryX + labelW, invoiceMetricY, { width: valW - 4, align: "center" });
+    y += invoiceRowHeight;
 
     const notes = dto.notes || [
       "All disputes subject to Bangalore Jurisdiction only.",
@@ -557,30 +562,41 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const cleanedNotes = notes.map((note) => String(note).replace(/^\s*\d+[\).\s-]*/, "").trim());
     const leftColWidth = Math.floor(CONTENT_WIDTH * 0.62);
     const notesX = MARGIN + 5;
-    const notesTitleY = PAGE_HEIGHT - MARGIN - 132;
+    const pageBottomY = PAGE_HEIGHT - MARGIN;
+    const footerTopGap = 6;
+    const availableFooterHeight = Math.max(0, pageBottomY - (y + footerTopGap));
+    const footerHeight = Math.min(130, availableFooterHeight);
+    const footerY = pageBottomY - footerHeight;
+    const notesTitleY = footerY + 5;
     const notesContentWidth = leftColWidth - 10;
-    doc.fontSize(8).font("Helvetica-Bold");
-    let notesCursorY = notesTitleY + 13;
+    const notesStartY = footerY + 18;
+    const notesBottomBuffer = 30;
+    const maxNotesHeight = Math.max(0, footerHeight - (notesStartY - footerY) - notesBottomBuffer);
+    const visibleNotes: string[] = [];
+    let usedNotesHeight = 0;
     cleanedNotes.forEach((note, idx) => {
       const line = `${idx + 1}. ${note}`;
-      const h = doc.heightOfString(line, { width: notesContentWidth, align: "left" });
-      notesCursorY += h + 2;
+      const h = doc.font("Helvetica").fontSize(8).heightOfString(line, { width: notesContentWidth, align: "left" }) + 2;
+      if (usedNotesHeight + h <= maxNotesHeight) {
+        visibleNotes.push(line);
+        usedNotesHeight += h;
+      }
     });
-    const footerMinHeight = 115;
-    const footerContentHeight = Math.max(90, (notesCursorY - notesTitleY) + 8);
-    const footerHeight = Math.max(footerMinHeight, footerContentHeight);
-    const footerY = PAGE_HEIGHT - MARGIN - footerHeight;
+
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
     doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 5);
     doc.font("Helvetica");
-    let ny = footerY + 18;
-    cleanedNotes.forEach((note, idx) => {
-      const line = `${idx + 1}. ${note}`;
+    let ny = notesStartY;
+    visibleNotes.forEach((line) => {
       const h = doc.heightOfString(line, { width: notesContentWidth, align: "left" });
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
       ny += h + 2;
     });
+    if (visibleNotes.length < cleanedNotes.length) {
+      doc.text("...", notesX, ny, { width: notesContentWidth, align: "left" });
+      ny += 10;
+    }
 
     const sigX = MARGIN + leftColWidth + 8;
     const rightColWidth = CONTENT_WIDTH - leftColWidth - 13;

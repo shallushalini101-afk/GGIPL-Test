@@ -14,6 +14,12 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { highlight } from "../../../lib/search";
 import { SearchInput } from "../../../components/SearchInput";
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<any[]>([]);
@@ -80,7 +86,7 @@ export default function UsersPage() {
       email: user.email || "",
       password: "",
       role: user.role || "ADMIN",
-      phone: user.phone || "",
+      phone: Array.isArray(user.phone) ? user.phone.join(", ") : (user.phone || ""),
       label: user.label || "",
       isActive: user.isActive,
     });
@@ -108,7 +114,7 @@ export default function UsersPage() {
         basePayload.password = password;
       }
       if (phone && phone.trim().length > 0) {
-        basePayload.phone = phone;
+        basePayload.phone = parsePhoneList(phone);
       }
       if (label && label.trim().length > 0) {
         basePayload.label = label;
@@ -195,7 +201,10 @@ export default function UsersPage() {
                 key: "phone",
                 header: "Phone",
                 sortable: true,
-                render: (u) => highlight(u.phone || "-", search)
+                render: (u) => {
+                  const phone = Array.isArray(u.phone) ? u.phone.join(", ") : (u.phone || "-");
+                  return highlight(phone, search);
+                }
               },
               {
                 key: "isActive",
@@ -232,7 +241,8 @@ export default function UsersPage() {
             data={users.filter((u) => {
               const q = search.trim().toLowerCase();
               if (!q) return true;
-              return [u.name, u.email, u.role, u.phone || "", u.label || ""].some((v: string) =>
+              const phone = Array.isArray(u.phone) ? u.phone.join(" ") : (u.phone || "");
+              return [u.name, u.email, u.role, phone, u.label || ""].some((v: string) =>
                 v.toLowerCase().includes(q)
               );
             })}
@@ -307,7 +317,7 @@ export default function UsersPage() {
               </div>
               <div>
                 <label className="text-sm font-medium text-textMuted">Phone Number (optional)</label>
-                <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <input className="input mt-2" placeholder="e.g., 9876543210, 8765456765" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                 {fieldErrors.phone && <div className="form-error mt-1">{fieldErrors.phone}</div>}
               </div>
               <div>

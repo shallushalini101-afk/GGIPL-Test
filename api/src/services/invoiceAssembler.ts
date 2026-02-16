@@ -118,7 +118,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     })),
     items: invoice.items.map((item) => ({
       description: item.description,
-      quantity: item.quantity,
+      quantity: Number(item.quantity),
       unit: item.unit || "NOS",
       rate: Number(item.rate),
       hsnSac: item.hsnSac,

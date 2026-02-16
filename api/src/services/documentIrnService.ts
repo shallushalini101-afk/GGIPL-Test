@@ -28,6 +28,8 @@ export type IrnItemDTO = {
     hsnSac: string;
     quantity: number;
     rate: number;
+    discountType?: "AMOUNT" | "PERCENT";
+    discountValue?: number;
     cgstRate: number;
     sgstRate: number;
     igstRate: number;

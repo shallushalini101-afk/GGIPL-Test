@@ -2,6 +2,7 @@ import { assembleTravelInvoicePrint } from "./travelInvoiceAssembler";
 import { renderDocumentPdf, type DocumentPdfDTO } from "./documentPdfRenderer";
 import { amountToWords } from "../utils/amountToWords";
 import path from "node:path";
+import { roundOffTotal } from "../utils/rounding";
 
 const defaultNotes = [
   "All disputes subject to Bangalore Jurisdiction only.",
@@ -12,6 +13,7 @@ const defaultNotes = [
 
 export async function generateTravelInvoicePdf(id: string) {
   const dto = await assembleTravelInvoicePrint(id);
+  const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
   const cgstRate = dto.subtotal ? (dto.cgst / dto.subtotal) * 100 : 0;
   const sgstRate = dto.subtotal ? (dto.sgst / dto.subtotal) * 100 : 0;
@@ -81,11 +83,12 @@ export async function generateTravelInvoicePdf(id: string) {
       { label: "Taxable Value", amount: Number(dto.subtotal || 0) },
       { label: "CGST Total", amount: Number(dto.cgst || 0) },
       { label: "SGST Total", amount: Number(dto.sgst || 0) },
-      { label: "Invoice Total", amount: Number(dto.total || 0), bold: true },
+      { label: "Invoice Total", amount: roundedInvoiceTotal, bold: true },
     ],
     preparedBy: "GG Instruments Pvt Ltd",
     checkedBy: "GG Instruments Pvt Ltd",
-    amountInWords: amountToWords(Number(dto.total || 0)),
+    amountInWords: amountToWords(roundedInvoiceTotal),
+    displayTotalAmount: roundedInvoiceTotal,
     irn: dto.irn
       ? {
         irnNumber: dto.irn.irnNumber,
@@ -115,7 +118,7 @@ export async function generateTravelInvoicePdf(id: string) {
             "",
             "Total Expenses",
             Number(dto.subtotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-            Number(dto.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            Number(roundedInvoiceTotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
           ],
         ]),
       },

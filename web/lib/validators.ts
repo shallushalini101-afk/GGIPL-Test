@@ -36,11 +36,22 @@ const normalizePhone = (value: string) => {
   return digits;
 };
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => normalizePhone(part.trim()))
+    .filter((part) => part.length > 0);
+
 const phoneField = z
   .string()
   .trim()
-  .transform(normalizePhone)
-  .refine((value) => PHONE_REGEX.test(value), "Phone must be a valid 10-digit Indian number");
+  .refine(
+    (value) => {
+      const phones = parsePhoneList(value);
+      return phones.length > 0 && phones.every((phone) => PHONE_REGEX.test(phone));
+    },
+    "Each phone must be a valid 10-digit Indian number"
+  );
 const panField = z.string().trim().toUpperCase().regex(PAN_REGEX, "Invalid PAN");
 const gstinField = z.string().trim().toUpperCase().length(15).regex(GSTIN_REGEX, "Invalid GSTIN");
 const ifscField = z.string().trim().toUpperCase().regex(IFSC_REGEX, "Invalid IFSC");

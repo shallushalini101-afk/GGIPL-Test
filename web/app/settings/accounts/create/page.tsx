@@ -9,6 +9,12 @@ import { useToast } from "../../../../components/ToastProvider";
 import { GST_STATE_MAP, GST_STATE_CODES, getStateCode } from "../../../../lib/indiaStates";
 import { Plus } from "lucide-react";
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export default function CreateAccountPage() {
   const router = useRouter();
   const [form, setForm] = useState<any>({ isActive: true, state: "Karnataka", stateCode: "29" });
@@ -36,10 +42,11 @@ export default function CreateAccountPage() {
     } else if (!gstRegex.test(form.gstNumber)) {
       nextErrors.gstNumber = "Invalid GSTIN format.";
     }
-    if (!form.phoneNumber || String(form.phoneNumber).trim().length === 0) {
+    const phoneList = parsePhoneList(form.phoneNumber);
+    if (phoneList.length === 0) {
       nextErrors.phoneNumber = "Phone Number is required.";
-    } else if (!phoneRegex.test(form.phoneNumber)) {
-      nextErrors.phoneNumber = "Phone must be a valid Indian number.";
+    } else if (!phoneList.every((phone) => phoneRegex.test(phone))) {
+      nextErrors.phoneNumber = "Each phone must be a valid Indian number.";
     }
     if (form.contactPerson && !nameRegex.test(form.contactPerson)) {
       nextErrors.contactPerson = "Contact Person name is invalid.";
@@ -54,7 +61,7 @@ export default function CreateAccountPage() {
       const payload = {
         ...form,
         email: form.email && form.email.trim().length > 0 ? form.email : undefined,
-        phoneNumber: form.phoneNumber && form.phoneNumber.trim().length > 0 ? [form.phoneNumber.trim()] : [],
+        phoneNumber: phoneList,
         contactPerson: form.contactPerson && form.contactPerson.trim().length > 0 ? form.contactPerson : undefined,
       };
       await apiFetch("/accounts", {
@@ -124,7 +131,7 @@ export default function CreateAccountPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Phone Number</label>
-              <input className="input mt-2" placeholder="e.g., 9876543210" value={form.phoneNumber || ""} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
+              <input className="input mt-2" placeholder="e.g., 9876543210, 8765456765" value={form.phoneNumber || ""} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
               {fieldErrors.phoneNumber && <div className="form-error mt-1">{fieldErrors.phoneNumber}</div>}
             </div>
             <div>
@@ -217,4 +224,3 @@ export default function CreateAccountPage() {
     </AppShell>
   );
 }
-

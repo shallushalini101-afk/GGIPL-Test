@@ -11,7 +11,20 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
 import { DateInput } from "../../../components/ui/DateInput";
-import { formatCurrency } from "../../../lib/formatCurrency";
+import { formatCurrency, formatRoundedTotalCurrency } from "../../../lib/formatCurrency";
+
+const DOC_PREFIX = "S-";
+const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+
+function withSPrefix(value: string) {
+  const upper = String(value || "").toUpperCase().trim();
+  const suffix = upper.replace(/^S-?/i, "");
+  return `${DOC_PREFIX}${suffix}`;
+}
+
+function getSuffix(value: string) {
+  return String(value || "").toUpperCase().replace(/^S-/i, "");
+}
 
 function hasTravelService(po: any) {
   if (!po) return false;
@@ -32,7 +45,15 @@ export default function CreateTravelInvoicePage() {
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
-  const [form, setForm] = useState<any>({ items: [], status: "DRAFT", trNumber: "" });
+  const [form, setForm] = useState<any>({
+    items: [],
+    status: "DRAFT",
+    trNumber: "",
+    handlingDiscountEnabled: false,
+    handlingDiscountPercent: "",
+    handlingDiscountAmount: 0,
+    grossTotal: 0,
+  });
   const [billsEnabled, setBillsEnabled] = useState(false);
   const [billType, setBillType] = useState<BillType>("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
@@ -54,14 +75,6 @@ export default function CreateTravelInvoicePage() {
     return parts.join(" - ");
   };
 
-  function getMappedEmployeeIds(po: any): Set<string> {
-    return new Set(
-      (po?.employees || [])
-        .map((pe: any) => pe.employeeId || pe.employee?.id)
-        .filter(Boolean)
-    );
-  }
-
   function round2(value: number) {
     return Number(value.toFixed(2));
   }
@@ -73,18 +86,29 @@ export default function CreateTravelInvoicePage() {
     return cgst + sgst > 0 ? cgst + sgst : igst;
   }
 
-  function recalcTotals(items: any[]) {
+  function recalcTotals(items: any[], discountEnabledInput?: boolean, discountPercentInput?: number | "") {
     const subtotal = items.reduce((sum, it) => sum + Number(it.amount || 0), 0);
     const gstRate = getDefaultGstRate();
     const gstTotal = round2(items.reduce((sum, it) => sum + (Number(it.amount || 0) * gstRate) / 100, 0));
     const cgst = round2(gstTotal / 2);
     const sgst = round2(gstTotal / 2);
-    const total = round2(subtotal + gstTotal);
+    const grossTotal = round2(subtotal + gstTotal);
+    const discountEnabled = typeof discountEnabledInput === "boolean" ? discountEnabledInput : Boolean(form.handlingDiscountEnabled);
+    const discountPercentSource =
+      discountPercentInput === undefined ? form.handlingDiscountPercent : discountPercentInput;
+    const rawPercent = discountPercentInput === "" ? 0 : Number(discountPercentSource || 0);
+    const handlingDiscountPercent = round2(Math.max(0, rawPercent));
+    const handlingDiscountAmount = discountEnabled ? round2((grossTotal * handlingDiscountPercent) / 100) : 0;
+    const total = round2(Math.max(0, grossTotal - handlingDiscountAmount));
     setForm((prev: any) => ({
       ...prev,
       subtotal: round2(subtotal),
       cgst,
       sgst,
+      grossTotal,
+      handlingDiscountEnabled: discountEnabled,
+      handlingDiscountPercent: discountEnabled ? handlingDiscountPercent : "",
+      handlingDiscountAmount,
       total,
       items: items.map((it) => ({ ...it, gstRate, amount: round2(it.amount || 0) })),
     }));
@@ -153,9 +177,13 @@ export default function CreateTravelInvoicePage() {
     setMessage(null);
     try {
       setFieldErrors({});
-      const trNumber = String(form.trNumber || "").trim().toUpperCase();
-      if (!trNumber) {
+      const trNumber = withSPrefix(String(form.trNumber || ""));
+      if (!getSuffix(trNumber)) {
         toast.push("Travel invoice number is required.", "error");
+        return;
+      }
+      if (!S_PREFIX_DOC_REGEX.test(trNumber)) {
+        toast.push("Travel invoice number must start with S- and follow format S-2026-001.", "error");
         return;
       }
       const items = form.items || [];
@@ -186,9 +214,19 @@ export default function CreateTravelInvoicePage() {
         .filter((note) => note.poId === form.poId && debitNoteSelections[note.id]?.selected)
         .map((note) => ({ debitNoteId: note.id, applyTaxable: Number(debitNoteSelections[note.id]?.applyTaxable || 0) }))
         .filter((a) => a.applyTaxable > 0);
+      const payload = {
+        ...form,
+        trNumber,
+        handlingDiscountEnabled: Boolean(form.handlingDiscountEnabled),
+        handlingDiscountPercent: Number(form.handlingDiscountEnabled ? form.handlingDiscountPercent || 0 : 0),
+        handlingDiscountAmount: Number(form.handlingDiscountAmount || 0),
+        grossTotal: Number(form.grossTotal || 0),
+        creditNoteApplications,
+        debitNoteApplications,
+      };
       await apiFetch("/travel-invoices", {
         method: "POST",
-        body: JSON.stringify({ ...form, trNumber, creditNoteApplications, debitNoteApplications }),
+        body: JSON.stringify(payload),
       });
       toast.push("Travel invoice created.", "success");
       router.push("/tr-invoices");
@@ -225,13 +263,7 @@ export default function CreateTravelInvoicePage() {
   });
 
   const employeeOptions: AutocompleteOption[] = employees
-    .filter((e) => {
-      if (!form.poId) return false;
-      const selectedPo = pos.find((p) => p.id === form.poId);
-      if (!selectedPo) return false;
-      const mappedEmployeeIds = getMappedEmployeeIds(selectedPo);
-      return mappedEmployeeIds.has(e.id) && e.isActive;
-    })
+    .filter((e) => e.isActive || e.id === form.employeeId)
     .map((e) => ({
       id: e.id,
       label: e.name,
@@ -277,12 +309,9 @@ export default function CreateTravelInvoicePage() {
                   options={poOptions}
                   value={form.poId || ""}
                   onChange={(val) => {
-                    const selectedPo = pos.find((p) => p.id === val);
-                    const mappedEmployeeIds = getMappedEmployeeIds(selectedPo);
                     setForm((prev: any) => ({
                       ...prev,
                       poId: val,
-                      employeeId: mappedEmployeeIds.has(prev.employeeId) ? prev.employeeId : "",
                     }));
                   }}
                   placeholder="Search and select PO..."
@@ -292,12 +321,15 @@ export default function CreateTravelInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Travel Invoice #</label>
-              <input
-                className="input mt-2"
-                placeholder="e.g., TRV-2026-001"
-                value={form.trNumber || ""}
-                onChange={(e) => setForm({ ...form, trNumber: e.target.value })}
-              />
+              <div className="mt-2 flex items-center gap-0">
+                <span className="input inline-flex h-10 w-12 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
+                <input
+                  className="input rounded-l-none"
+                  placeholder="e.g., 2026-001"
+                  value={getSuffix(form.trNumber || "")}
+                  onChange={(e) => setForm({ ...form, trNumber: withSPrefix(e.target.value) })}
+                />
+              </div>
               {fieldErrors.trNumber && <div className="form-error mt-1">{fieldErrors.trNumber}</div>}
             </div>
             <div>
@@ -328,6 +360,8 @@ export default function CreateTravelInvoicePage() {
                 <option value="DRAFT">DRAFT</option>
                 <option value="SUBMITTED">SUBMITTED</option>
                 <option value="PAID">PAID</option>
+                <option value="REJECTED">REJECTED</option>
+                <option value="CANCELLED">CANCELLED</option>
               </select>
             </div>
           </div>
@@ -438,7 +472,7 @@ export default function CreateTravelInvoicePage() {
             <div className="form-section-title">Apply Credit / Debit Notes</div>
             <div className="text-sm text-textMuted">Credit reduces GST payable, debit increases GST payable.</div>
             <div className="text-sm text-textMuted">
-              Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatCurrency(adjustedTotal)}
+              Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatRoundedTotalCurrency(adjustedTotal)}
             </div>
             <div>
               <div className="text-sm font-medium mb-2">Credit Notes</div>
@@ -466,10 +500,10 @@ export default function CreateTravelInvoicePage() {
                           type="number"
                           min={0}
                           max={maxAmount}
-                          value={selection.applyTaxable}
+                          value={selection.applyTaxable || ""}
                           disabled={!selection.selected}
                           onChange={(e) => {
-                            const nextValue = Math.min(Number(e.target.value || 0), maxAmount);
+                            const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
                             setCreditNoteSelections({
                               ...creditNoteSelections,
                               [note.id]: { ...selection, applyTaxable: nextValue },
@@ -508,10 +542,10 @@ export default function CreateTravelInvoicePage() {
                           type="number"
                           min={0}
                           max={maxAmount}
-                          value={selection.applyTaxable}
+                          value={selection.applyTaxable || ""}
                           disabled={!selection.selected}
                           onChange={(e) => {
-                            const nextValue = Math.min(Number(e.target.value || 0), maxAmount);
+                            const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
                             setDebitNoteSelections({
                               ...debitNoteSelections,
                               [note.id]: { ...selection, applyTaxable: nextValue },
@@ -527,91 +561,63 @@ export default function CreateTravelInvoicePage() {
           </div>
 
           <div className="mt-6">
-            <div className="form-section-title">Expense Items</div>
-            <button className="btn mt-2" type="button" onClick={addItem}>
-              <Plus className="h-4 w-4" />
-              Add Item
-            </button>
+            <div className="section-header">
+              <h3 className="section-title text-sm">Expense Items</h3>
+              <button className="btn-black h-8 px-3 flex items-center gap-1" type="button" onClick={addItem}>
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Item</span>
+              </button>
+            </div>
 
             <div className="mt-3 table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Category</th>
-                    <th>Description</th>
-                    <th>From</th>
-                    <th>To</th>
-                    <th>Receipt No</th>
-                    <th>Qty</th>
-                    <th>Rate</th>
-                    <th className="amount-cell">Amount</th>
-                    <th />
+                    <th className="w-40">Period</th>
+                    <th className="w-24">Receipt</th>
+                    <th>Expense Details</th>
+                    <th className="w-20 text-right">Qty</th>
+                    <th className="w-28 text-right">Rate</th>
+                    <th className="text-right">Amount (Inc. GST)</th>
+                    <th className="w-10" />
                   </tr>
                 </thead>
                 <tbody>
                   {(form.items || []).length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="text-center text-sm text-textMuted">No expense items added.</td>
+                      <td colSpan={7} className="text-center text-sm text-textMuted">No expense items added.</td>
                     </tr>
                   ) : (
                     (form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
                         <td>
-                          <select
-                            className="input"
-                            value={i.category || "Flight"}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, category: e.target.value };
-                              recalcTotals(nextItems);
-                            }}
-                          >
-                            <option value="Flight">Flight</option>
-                            <option value="Hotel">Hotel</option>
-                            <option value="Cab">Cab</option>
-                            <option value="Train">Train</option>
-                          </select>
+                          <div className="space-y-1">
+                            <DateInput
+                              className="h-8 text-xs p-1 px-2"
+                              placeholder="From"
+                              value={i.fromDate || ""}
+                              onChange={(val: string) => {
+                                const nextItems = [...form.items];
+                                nextItems[idx] = { ...i, fromDate: val };
+                                recalcTotals(nextItems);
+                              }}
+                            />
+                            <DateInput
+                              className="h-8 text-xs p-1 px-2"
+                              placeholder="To"
+                              value={i.toDate || ""}
+                              onChange={(val: string) => {
+                                const nextItems = [...form.items];
+                                nextItems[idx] = { ...i, toDate: val };
+                                recalcTotals(nextItems);
+                              }}
+                            />
+                          </div>
                         </td>
                         <td>
                           <input
-                            className="input"
-                            placeholder="e.g., Hotel stay"
-                            value={i.description || ""}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, description: e.target.value };
-                              recalcTotals(nextItems);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <DateInput
-                            className="h-9"
-                            placeholder="e.g., 11-FEB-2026"
-                            value={i.fromDate || ""}
-                            onChange={(val: string) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, fromDate: val };
-                              recalcTotals(nextItems);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <DateInput
-                            className="h-9"
-                            placeholder="e.g., 12-FEB-2026"
-                            value={i.toDate || ""}
-                            onChange={(val: string) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, toDate: val };
-                              recalcTotals(nextItems);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="input"
-                            placeholder="e.g., RCPT-123"
+                            className="input h-8 text-sm"
+                            placeholder="RCPT#"
                             value={i.receiptNumber || ""}
                             onChange={(e) => {
                               const nextItems = [...form.items];
@@ -621,14 +627,42 @@ export default function CreateTravelInvoicePage() {
                           />
                         </td>
                         <td>
+                          <div className="space-y-1">
+                            <select
+                              className="input h-8 text-sm font-medium"
+                              value={i.category || "Flight"}
+                              onChange={(e) => {
+                                const nextItems = [...form.items];
+                                nextItems[idx] = { ...i, category: e.target.value };
+                                recalcTotals(nextItems);
+                              }}
+                            >
+                              <option value="Flight">Flight</option>
+                              <option value="Hotel">Hotel</option>
+                              <option value="Cab">Cab</option>
+                              <option value="Train">Train</option>
+                            </select>
+                            <input
+                              className="input h-8 text-sm"
+                              placeholder="Description"
+                              value={i.description || ""}
+                              onChange={(e) => {
+                                const nextItems = [...form.items];
+                                nextItems[idx] = { ...i, description: e.target.value };
+                                recalcTotals(nextItems);
+                              }}
+                            />
+                          </div>
+                        </td>
+                        <td>
                           <input
-                            className="input"
+                            className="input h-8 text-right text-sm"
                             type="number"
-                            placeholder="e.g., 2"
-                            value={i.quantity || 0}
+                            step="0.01"
+                            value={i.quantity ?? ""}
                             onChange={(e) => {
-                              const quantity = Number(e.target.value || 0);
-                              const amount = quantity * Number(i.rate || 0);
+                              const quantity = e.target.value === "" ? undefined : Number(e.target.value);
+                              const amount = Number(quantity || 0) * Number(i.rate || 0);
                               const nextItems = [...form.items];
                               nextItems[idx] = { ...i, quantity, amount };
                               recalcTotals(nextItems);
@@ -637,23 +671,22 @@ export default function CreateTravelInvoicePage() {
                         </td>
                         <td>
                           <input
-                            className="input"
+                            className="input h-8 text-right text-sm font-medium"
                             type="number"
-                            placeholder="e.g., 2500"
-                            value={i.rate || 0}
+                            value={i.rate ?? ""}
                             onChange={(e) => {
-                              const rate = Number(e.target.value || 0);
-                              const amount = Number(i.quantity || 0) * rate;
+                              const rate = e.target.value === "" ? undefined : Number(e.target.value);
+                              const amount = Number(i.quantity || 0) * Number(rate || 0);
                               const nextItems = [...form.items];
                               nextItems[idx] = { ...i, rate, amount };
                               recalcTotals(nextItems);
                             }}
                           />
                         </td>
-                        <td className="amount-cell">
-                          {Number(i.amount || 0) * (1 + getDefaultGstRate() / 100)}
+                        <td className="text-right font-bold text-textPrimary">
+                          {formatCurrency(Number(i.amount || 0) * (1 + getDefaultGstRate() / 100))}
                         </td>
-                        <td>
+                        <td className="text-center">
                           <IconButton
                             icon={<Trash2 className="h-4 w-4" />}
                             tooltip="Delete"
@@ -665,7 +698,54 @@ export default function CreateTravelInvoicePage() {
                     ))
                   )}
                 </tbody>
+                <tfoot>
+                  <tr className="bg-gray-50/50">
+                    <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                    <td className="text-right font-bold text-red-600 border-t border-border">{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</td>
+                    <td className="border-t border-border" />
+                  </tr>
+                </tfoot>
               </table>
+            </div>
+            <div className="mt-4 rounded-md border border-border p-3">
+              <div className="text-sm font-medium">Add Handling Charges Discount</div>
+              <div className="mt-2 flex items-center gap-4 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="handling-discount"
+                    checked={!form.handlingDiscountEnabled}
+                    onChange={() => recalcTotals(form.items || [], false, "")}
+                  />
+                  No
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="handling-discount"
+                    checked={!!form.handlingDiscountEnabled}
+                    onChange={() => recalcTotals(form.items || [], true, Number(form.handlingDiscountPercent || 0))}
+                  />
+                  Yes
+                </label>
+                {form.handlingDiscountEnabled && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      className="input h-8 w-28 text-right text-sm"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="0.00"
+                      value={form.handlingDiscountPercent ?? ""}
+                      onChange={(e) => {
+                        const nextPercent = e.target.value === "" ? "" : Number(e.target.value);
+                        recalcTotals(form.items || [], true, nextPercent);
+                      }}
+                    />
+                    <span className="text-sm font-medium">%</span>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex justify-end mt-4">
               <div className="section-card w-full max-w-md space-y-2">
@@ -685,9 +765,19 @@ export default function CreateTravelInvoicePage() {
                   <span className="text-textMuted">Total Tax (CGST + SGST)</span>
                   <span>{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</span>
                 </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Gross Total</span>
+                  <span>{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">
+                    Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
+                  </span>
+                  <span>-{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+                </div>
                 <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
-                  <span>Grand Total</span>
-                  <span>{formatCurrency(form.total || 0)}</span>
+                  <span>Grand Total (After Discount)</span>
+                  <span>{formatRoundedTotalCurrency(form.total || 0)}</span>
                 </div>
               </div>
             </div>

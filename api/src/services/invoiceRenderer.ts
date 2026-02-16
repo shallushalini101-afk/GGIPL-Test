@@ -208,7 +208,7 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
     const sgstAmt = taxable * (Number(item.sgstRate || 0) / 100);
     const total = taxable + cgstAmt + sgstAmt;
 
-    const row = [String(idx + 1), item.description, item.hsnSac, String(item.quantity), "Nos", rupee(Number(item.rate)), rupee(taxable), String(item.cgstRate || 0), rupee(cgstAmt), String(item.sgstRate || 0), rupee(sgstAmt), rupee(total)];
+    const row = [String(idx + 1), item.description, item.hsnSac, String(item.quantity), "NOS", rupee(Number(item.rate)), rupee(taxable), String(item.cgstRate || 0), rupee(cgstAmt), String(item.sgstRate || 0), rupee(sgstAmt), rupee(total)];
 
     row.forEach((val, i) => {
       doc.text(val, x + 2, y + 6, { width: colWidths[i] - 4, align: i === 1 ? "left" : "center" });

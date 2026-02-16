@@ -25,4 +25,4 @@ export function hasMoreThanTwoDecimals(value: any): boolean {
     return false;
 }
 
-export const PRECISION_ERROR_MESSAGE = "items amount must not contain more than 2 decimals";
+export const PRECISION_ERROR_MESSAGE = "Values must not contain more than 2 decimals";

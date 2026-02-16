@@ -80,7 +80,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         <label className="text-sm text-textMuted">Contact Number</label>
                         <input
                             className="input mt-2"
-                            placeholder="e.g., 9876543210"
+                            placeholder="e.g., 9876543210, 8765456765"
                             value={form.contact || ""}
                             onChange={(e) => setForm({ ...form, contact: e.target.value })}
                         />

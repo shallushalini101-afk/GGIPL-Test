@@ -71,7 +71,7 @@ export default function CreateServicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Default GST %</label>
-              <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.defaultGst ?? ""} onChange={(e) => setForm({ ...form, defaultGst: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.defaultGst ?? ""} onChange={(e) => setForm({ ...form, defaultGst: e.target.value === "" ? "" : Number(e.target.value) })} />
               {fieldErrors.defaultGst && <div className="form-error mt-1">{fieldErrors.defaultGst}</div>}
             </div>
             <div className="col-span-2">

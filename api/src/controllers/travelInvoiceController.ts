@@ -8,7 +8,26 @@ import { documentIrnService } from "../services/documentIrnService";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
 import { replaceDocumentNoteApplications } from "../services/noteApplicationService";
 
-const INTERNAL_WORKFLOW_STATUSES = new Set(["DRAFT", "SUBMITTED", "PAID"]);
+const INTERNAL_WORKFLOW_STATUSES = new Set(["DRAFT", "SUBMITTED", "PAID", "REJECTED", "CANCELLED"]);
+const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+
+function round2(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function normalizeDiscountPercent(value: unknown) {
+  const parsed = Number(value ?? 0);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.min(100, round2(parsed)));
+}
+
+function computeDiscountedTravelTotal(subtotal: number, cgst: number, sgst: number, enabled: boolean, percent: number) {
+  const grossTotal = round2(Number(subtotal || 0) + Number(cgst || 0) + Number(sgst || 0));
+  const safePercent = normalizeDiscountPercent(percent);
+  const handlingDiscountAmount = enabled ? round2((grossTotal * safePercent) / 100) : 0;
+  const total = round2(Math.max(0, grossTotal - handlingDiscountAmount));
+  return { grossTotal, handlingDiscountAmount, total, handlingDiscountPercent: safePercent };
+}
 
 export async function listTravelInvoices(req: Request, res: Response) {
   const { dateFrom, dateTo, employeeId } = req.query as any;
@@ -51,12 +70,17 @@ export async function getTravelInvoice(req: Request, res: Response) {
 
 export async function createTravelInvoice(req: Request, res: Response) {
   const data = req.body as any;
+  const handlingDiscountEnabled = Boolean(data.handlingDiscountEnabled);
+  const handlingDiscountPercent = normalizeDiscountPercent(data.handlingDiscountPercent);
   if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
-    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID" });
+    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
   }
-  const trNumber = String(data.trNumber || "").trim();
+  const trNumber = String(data.trNumber || "").trim().toUpperCase();
   if (!trNumber) {
     return res.status(400).json({ message: "Travel invoice number is required" });
+  }
+  if (!S_PREFIX_DOC_REGEX.test(trNumber)) {
+    return res.status(400).json({ message: "Travel invoice number must start with S- and follow format S-2026-001" });
   }
   const po = await prisma.purchaseOrder.findUnique({
     where: { id: data.poId },
@@ -110,6 +134,9 @@ export async function createTravelInvoice(req: Request, res: Response) {
         cgst: data.cgst,
         sgst: data.sgst,
         total: data.total,
+        handlingDiscountEnabled,
+        handlingDiscountPercent,
+        handlingDiscountAmount: Number(data.handlingDiscountAmount ?? 0),
         status: data.status ?? "DRAFT",
         advancePaid: data.advancePaid ?? 0,
         billsSubmitted: data.billsSubmitted ?? 0,
@@ -144,13 +171,22 @@ export async function createTravelInvoice(req: Request, res: Response) {
     if (finalCgst < 0 || finalSgst < 0) {
       throw new Error("Adjusted GST cannot be negative");
     }
-    const finalTotal = Number((baseSubtotal + finalCgst + finalSgst).toFixed(2));
+    const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent } = computeDiscountedTravelTotal(
+      baseSubtotal,
+      finalCgst,
+      finalSgst,
+      handlingDiscountEnabled,
+      handlingDiscountPercent
+    );
     created = await tx.travelInvoice.update({
       where: { id: created.id },
       data: {
         cgst: finalCgst,
         sgst: finalSgst,
         total: finalTotal,
+        handlingDiscountEnabled,
+        handlingDiscountPercent: safePercent,
+        handlingDiscountAmount,
       },
       include: { items: true, purchaseOrder: true, employee: true },
     });
@@ -197,7 +233,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
 
   const data = req.body as any;
   if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
-    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID" });
+    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
   }
   if (existing.irnRecord || existing.status === "CANCELLED") {
     const billsOnlyWhitelist = new Set(["billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
@@ -285,6 +321,18 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   }
 
   const poId = data.poId ?? existing.poId;
+  const handlingDiscountEnabled =
+    data.handlingDiscountEnabled == null ? Boolean(existing.handlingDiscountEnabled) : Boolean(data.handlingDiscountEnabled);
+  const handlingDiscountPercent =
+    data.handlingDiscountPercent == null
+      ? normalizeDiscountPercent(existing.handlingDiscountPercent)
+      : normalizeDiscountPercent(data.handlingDiscountPercent);
+  if (data.trNumber != null) {
+    const nextTrNumber = String(data.trNumber || "").trim().toUpperCase();
+    if (!S_PREFIX_DOC_REGEX.test(nextTrNumber)) {
+      return res.status(400).json({ message: "Travel invoice number must start with S- and follow format S-2026-001" });
+    }
+  }
   const employeeId = data.employeeId ?? existing.employeeId;
   const po = await prisma.purchaseOrder.findUnique({
     where: { id: poId },
@@ -347,7 +395,13 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     if (finalCgst < 0 || finalSgst < 0) {
       throw new Error("Adjusted GST cannot be negative");
     }
-    const finalTotal = Number((baseSubtotal + finalCgst + finalSgst).toFixed(2));
+    const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent } = computeDiscountedTravelTotal(
+      baseSubtotal,
+      finalCgst,
+      finalSgst,
+      handlingDiscountEnabled,
+      handlingDiscountPercent
+    );
 
     return tx.travelInvoice.update({
       where: { id },
@@ -361,6 +415,9 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         cgst: finalCgst,
         sgst: finalSgst,
         total: finalTotal,
+        handlingDiscountEnabled,
+        handlingDiscountPercent: safePercent,
+        handlingDiscountAmount,
         advancePaid: data.advancePaid ?? existing.advancePaid,
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,

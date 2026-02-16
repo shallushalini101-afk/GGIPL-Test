@@ -1,27 +1,39 @@
 import { z } from "zod";
 import { moneyField, positiveMoneyField, safeTextField } from "./common";
 
+const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+
 export const travelExpenseSchema = z.object({
   category: z.enum(["Flight", "Hotel", "Cab", "Train"]),
   description: safeTextField(500),
   fromDate: z.string().min(1),
   toDate: z.string().min(1),
   receiptNumber: z.string().min(1),
-  quantity: z.number().int().positive(),
+  quantity: positiveMoneyField,
   rate: moneyField,
   gstRate: moneyField,
   amount: moneyField.optional(),
 });
 
 export const travelInvoiceSchema = z.object({
-  trNumber: z.string().min(1),
+  trNumber: z.preprocess(
+    (val) => (typeof val === "string" ? val.trim().toUpperCase() : val),
+    z
+      .string()
+      .min(4)
+      .max(30)
+      .regex(S_PREFIX_DOC_REGEX, "Travel invoice number must start with S- and follow format S-2026-001")
+  ),
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
   invoiceDate: z.string().min(1),
-  status: z.enum(["DRAFT", "SUBMITTED", "PAID"]).optional(),
+  status: z.enum(["DRAFT", "SUBMITTED", "PAID", "REJECTED", "CANCELLED"]).optional(),
   subtotal: positiveMoneyField,
   cgst: moneyField,
   sgst: moneyField,
+  handlingDiscountEnabled: z.boolean().optional(),
+  handlingDiscountPercent: moneyField.optional(),
+  handlingDiscountAmount: moneyField.optional(),
   total: positiveMoneyField,
   advancePaid: moneyField.optional(),
   billsSubmitted: moneyField.optional(),

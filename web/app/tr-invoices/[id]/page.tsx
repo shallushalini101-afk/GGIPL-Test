@@ -6,23 +6,35 @@ import { AppShell } from "../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
 import { ArrowLeft, Download, Pencil, Save, Plus, Trash2, Eye } from "lucide-react";
-import { formatCurrency } from "../../../lib/formatCurrency";
+import { formatCurrency, formatRoundedTotalCurrency } from "../../../lib/formatCurrency";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
 import { DateInput } from "../../../components/ui/DateInput";
 
+const DOC_PREFIX = "S-";
+
+function withSPrefix(value: string) {
+  const upper = String(value || "").toUpperCase().trim();
+  const suffix = upper.replace(/^S-?/i, "");
+  return `${DOC_PREFIX}${suffix}`;
+}
+
 const statusBadge = (status: string) => {
-  const normalized = status === "DRAFT" || status === "SUBMITTED" || status === "PAID" ? status : "SUBMITTED";
+  const normalized =
+    status === "DRAFT" || status === "SUBMITTED" || status === "PAID" || status === "REJECTED" || status === "CANCELLED"
+      ? status
+      : "DRAFT";
   if (normalized === "PAID") return "badge badge-success";
   if (normalized === "SUBMITTED") return "badge badge-warning";
+  if (normalized === "REJECTED" || normalized === "CANCELLED") return "badge badge-danger";
   return "badge badge-muted";
 };
 
 const normalizeWorkflowStatus = (status: string | undefined) => {
-  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID") return status;
-  return "SUBMITTED";
+  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID" || status === "REJECTED" || status === "CANCELLED") return status;
+  return "DRAFT";
 };
 
 const round2 = (val: number) => Math.round(val * 100) / 100;
@@ -41,7 +53,6 @@ export default function TravelInvoiceDetailPage() {
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
-  const [poEmployeeIds, setPoEmployeeIds] = useState<string[]>([]);
   const [billsEnabled, setBillsEnabled] = useState(false);
   const [billType, setBillType] = useState<BillType>("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
@@ -60,12 +71,6 @@ export default function TravelInvoiceDetailPage() {
     return cgst + sgst > 0 ? cgst + sgst : igst;
   }
 
-  function getMappedEmployeeIds(po: any): string[] {
-    return (po?.employees || [])
-      .map((pe: any) => pe.employeeId || pe.employee?.id)
-      .filter(Boolean);
-  }
-
   async function load() {
     setLoading(true);
     const [data, settings, empData, poData, creditData, debitData] = await Promise.all([
@@ -82,12 +87,10 @@ export default function TravelInvoiceDetailPage() {
     setPos(poData || []);
     setCreditNotes(creditData || []);
     setDebitNotes(debitData || []);
-    const selectedPo = (poData || []).find((po: any) => po.id === data.poId);
-    setPoEmployeeIds(getMappedEmployeeIds(selectedPo));
     setInvoice(data);
     const normalizedStatus = normalizeWorkflowStatus(data.status);
     setForm({
-      trNumber: data.trNumber || "",
+      trNumber: withSPrefix(data.trNumber || ""),
       poId: data.poId,
       employeeId: data.employeeId,
       invoiceDate: data.invoiceDate?.slice(0, 10),
@@ -95,6 +98,10 @@ export default function TravelInvoiceDetailPage() {
       subtotal: Number(data.subtotal || 0),
       cgst: Number(data.cgst || 0),
       sgst: Number(data.sgst || 0),
+      grossTotal: round2(Number(data.subtotal || 0) + Number(data.cgst || 0) + Number(data.sgst || 0)),
+      handlingDiscountEnabled: Boolean(data.handlingDiscountEnabled || false),
+      handlingDiscountPercent: Number(data.handlingDiscountEnabled ? data.handlingDiscountPercent || 0 : 0),
+      handlingDiscountAmount: Number(data.handlingDiscountAmount || 0),
       total: Number(data.total || 0),
       billsSubmitted: Number(data.billsSubmitted || 0),
       billsPendingSubmission: Number(data.billsPendingSubmission || 0),
@@ -153,14 +160,30 @@ export default function TravelInvoiceDetailPage() {
     router.push(`/tr-invoices/${id}/preview`);
   }
 
-  function recalcTotals(nextItems: any[]) {
+  function recalcTotals(nextItems: any[], discountEnabledInput?: boolean, discountPercentInput?: number | "") {
     const subtotal = round2(nextItems.reduce((sum, item) => sum + Number(item.amount || 0), 0));
     const gstRate = getDefaultGstRate();
     const gstTotal = round2(nextItems.reduce((sum, item) => sum + (Number(item.amount || 0) * gstRate) / 100, 0));
     const cgst = round2(gstTotal / 2);
     const sgst = round2(gstTotal / 2);
-    const total = round2(Number(subtotal) + gstTotal);
-    return { subtotal, total, cgst, sgst };
+    const grossTotal = round2(Number(subtotal) + gstTotal);
+    const discountEnabled = typeof discountEnabledInput === "boolean" ? discountEnabledInput : Boolean(form?.handlingDiscountEnabled);
+    const discountPercentSource =
+      discountPercentInput === undefined ? form?.handlingDiscountPercent : discountPercentInput;
+    const rawPercent = discountPercentInput === "" ? 0 : Number(discountPercentSource || 0);
+    const handlingDiscountPercent = round2(Math.max(0, rawPercent));
+    const handlingDiscountAmount = discountEnabled ? round2((grossTotal * handlingDiscountPercent) / 100) : 0;
+    const total = round2(Math.max(0, grossTotal - handlingDiscountAmount));
+    return {
+      subtotal,
+      total,
+      cgst,
+      sgst,
+      grossTotal,
+      handlingDiscountEnabled: discountEnabled,
+      handlingDiscountPercent: discountEnabled ? handlingDiscountPercent : "",
+      handlingDiscountAmount,
+    };
   }
 
   function recalcBills(nextBills: Array<{ type: BillType; amount: number }>) {
@@ -216,7 +239,7 @@ export default function TravelInvoiceDetailPage() {
       setSaving(true);
       const gstRate = getDefaultGstRate();
       const payload = {
-        trNumber: form.trNumber,
+        trNumber: withSPrefix(form.trNumber),
         poId: form.poId,
         employeeId: form.employeeId,
         invoiceDate: form.invoiceDate,
@@ -224,6 +247,10 @@ export default function TravelInvoiceDetailPage() {
         subtotal: Number(form.subtotal || 0),
         cgst: Number(form.cgst || 0),
         sgst: Number(form.sgst || 0),
+        handlingDiscountEnabled: Boolean(form.handlingDiscountEnabled),
+        handlingDiscountPercent: Number(form.handlingDiscountEnabled ? form.handlingDiscountPercent || 0 : 0),
+        handlingDiscountAmount: Number(form.handlingDiscountAmount || 0),
+        grossTotal: Number(form.grossTotal || 0),
         total: Number(form.total || 0),
         billsSubmitted: Number(form.billsSubmitted || 0),
         billsPendingSubmission: Number(form.billsPendingSubmission || 0),
@@ -308,7 +335,7 @@ export default function TravelInvoiceDetailPage() {
   });
 
   const employeeOptions: AutocompleteOption[] = employees
-    .filter((e) => (e.isActive || e.id === form.employeeId) && poEmployeeIds.includes(e.id))
+    .filter((e) => e.isActive || e.id === form.employeeId)
     .map((e) => ({
       id: e.id,
       label: e.name,
@@ -341,7 +368,7 @@ export default function TravelInvoiceDetailPage() {
         <div className="section-card">
           <div className="section-header">
             <div>
-              <h1 className="section-title">{invoice.trNumber}</h1>
+              <h1 className="section-title">{withSPrefix(invoice.trNumber || "")}</h1>
               <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">
                 Linked Purchase Order: {invoice.purchaseOrder?.poNumber || "-"}
               </div>
@@ -365,13 +392,9 @@ export default function TravelInvoiceDetailPage() {
                     options={poOptions}
                     value={form.poId || ""}
                     onChange={(val) => {
-                      const selectedPo = pos.find((po) => po.id === val);
-                      const nextPoEmployeeIds = getMappedEmployeeIds(selectedPo);
-                      setPoEmployeeIds(nextPoEmployeeIds);
                       setForm((prev: any) => ({
                         ...prev,
                         poId: val,
-                        employeeId: nextPoEmployeeIds.includes(prev.employeeId) ? prev.employeeId : "",
                       }));
                       setDirty(true);
                     }}
@@ -434,30 +457,12 @@ export default function TravelInvoiceDetailPage() {
                   <option value="DRAFT">DRAFT</option>
                   <option value="SUBMITTED">SUBMITTED</option>
                   <option value="PAID">PAID</option>
+                  <option value="REJECTED">REJECTED</option>
+                  <option value="CANCELLED">CANCELLED</option>
                 </select>
               ) : (
                 <div className="text-base font-medium mt-1">{normalizeWorkflowStatus(invoice.status)}</div>
               )}
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Subtotal</div>
-              <div className="text-base font-medium">{formatCurrency(form.subtotal || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total CGST</div>
-              <div className="text-base font-medium">{formatCurrency(form.cgst || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total SGST</div>
-              <div className="text-base font-medium">{formatCurrency(form.sgst || 0)}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total Tax (CGST + SGST)</div>
-              <div className="text-base font-medium">{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</div>
-            </div>
-            <div>
-              <div className="text-sm text-textMuted">Total</div>
-              <div className="text-base font-bold text-red-600">{formatCurrency(form.total || 0)}</div>
             </div>
           </div>
 
@@ -583,7 +588,7 @@ export default function TravelInvoiceDetailPage() {
           <div className="form-section-title">Apply Credit / Debit Notes</div>
           <div className="text-sm text-textMuted">Credit reduces GST payable, debit increases GST payable.</div>
           <div className="text-sm text-textMuted">
-            Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatCurrency(adjustedTotal)}
+            Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatRoundedTotalCurrency(adjustedTotal)}
           </div>
           <div>
             <div className="text-sm font-medium mb-2">Credit Notes</div>
@@ -613,10 +618,10 @@ export default function TravelInvoiceDetailPage() {
                         type="number"
                         min={0}
                         max={maxAmount}
-                        value={selection.applyTaxable}
+                        value={selection.applyTaxable || ""}
                         disabled={!selection.selected || billsEditableOnly || !editMode}
                         onChange={(e) => {
-                          const nextValue = Math.min(Number(e.target.value || 0), maxAmount);
+                          const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
                           setCreditNoteSelections({
                             ...creditNoteSelections,
                             [note.id]: { ...selection, applyTaxable: nextValue },
@@ -658,10 +663,10 @@ export default function TravelInvoiceDetailPage() {
                         type="number"
                         min={0}
                         max={maxAmount}
-                        value={selection.applyTaxable}
+                        value={selection.applyTaxable || ""}
                         disabled={!selection.selected || billsEditableOnly || !editMode}
                         onChange={(e) => {
-                          const nextValue = Math.min(Number(e.target.value || 0), maxAmount);
+                          const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
                           setDebitNoteSelections({
                             ...debitNoteSelections,
                             [note.id]: { ...selection, applyTaxable: nextValue },
@@ -699,8 +704,8 @@ export default function TravelInvoiceDetailPage() {
                     amount: 0,
                   },
                 ];
-                const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                const totals = recalcTotals(nextItems);
+                setForm({ ...form, items: nextItems, ...totals });
                 setDirty(true);
               }}
             >
@@ -802,14 +807,15 @@ export default function TravelInvoiceDetailPage() {
                       <input
                         className="input h-8 text-right text-sm"
                         type="number"
-                        value={item.quantity || 1}
+                        step="0.01"
+                        value={item.quantity ?? ""}
                         onChange={(e) => {
-                          const quantity = Number(e.target.value || 0);
-                          const amount = quantity * Number(item.rate || 0);
+                          const quantity = e.target.value === "" ? undefined : Number(e.target.value);
+                          const amount = Number(quantity || 0) * Number(item.rate || 0);
                           const nextItems = [...form.items];
                           nextItems[idx] = { ...item, quantity, amount };
-                          const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                          setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                          const totals = recalcTotals(nextItems);
+                          setForm({ ...form, items: nextItems, ...totals });
                           setDirty(true);
                         }}
                         disabled={billsEditableOnly}
@@ -819,14 +825,14 @@ export default function TravelInvoiceDetailPage() {
                       <input
                         className="input h-8 text-right text-sm font-medium"
                         type="number"
-                        value={item.rate || 0}
+                        value={item.rate ?? ""}
                         onChange={(e) => {
-                          const rate = Number(e.target.value || 0);
-                          const amount = Number(item.quantity || 0) * rate;
+                          const rate = e.target.value === "" ? undefined : Number(e.target.value);
+                          const amount = Number(item.quantity || 0) * Number(rate || 0);
                           const nextItems = [...form.items];
                           nextItems[idx] = { ...item, rate, amount };
-                          const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                          setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                          const totals = recalcTotals(nextItems);
+                          setForm({ ...form, items: nextItems, ...totals });
                           setDirty(true);
                         }}
                         disabled={billsEditableOnly}
@@ -841,8 +847,8 @@ export default function TravelInvoiceDetailPage() {
                         tooltip="Remove"
                         onClick={() => {
                           const nextItems = form.items.filter((_: any, i: number) => i !== idx);
-                          const { subtotal, total, cgst, sgst } = recalcTotals(nextItems);
-                          setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
+                          const totals = recalcTotals(nextItems);
+                          setForm({ ...form, items: nextItems, ...totals });
                           setDirty(true);
                         }}
                         ariaLabel="Remove"
@@ -855,11 +861,98 @@ export default function TravelInvoiceDetailPage() {
               <tfoot>
                 <tr className="bg-gray-50/50">
                   <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
-                  <td className="text-right font-bold text-red-600 border-t border-border">{formatCurrency(form.total || 0)}</td>
+                  <td className="text-right font-bold text-red-600 border-t border-border">{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</td>
                   <td className="border-t border-border" />
                 </tr>
               </tfoot>
             </table>
+          </div>
+          <div className="mt-4 rounded-md border border-border p-3">
+            <div className="text-sm font-medium">Add Handling Charges Discount</div>
+            <div className="mt-2 flex items-center gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="handling-discount-edit"
+                  checked={!form.handlingDiscountEnabled}
+                  disabled={billsEditableOnly || !editMode}
+                  onChange={() => {
+                    const totals = recalcTotals(form.items || [], false, "");
+                    setForm({ ...form, ...totals });
+                    setDirty(true);
+                  }}
+                />
+                No
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="handling-discount-edit"
+                  checked={!!form.handlingDiscountEnabled}
+                  disabled={billsEditableOnly || !editMode}
+                  onChange={() => {
+                    const totals = recalcTotals(form.items || [], true, Number(form.handlingDiscountPercent || 0));
+                    setForm({ ...form, ...totals });
+                    setDirty(true);
+                  }}
+                />
+                Yes
+              </label>
+              {form.handlingDiscountEnabled && (
+                <div className="flex items-center gap-2">
+                  <input
+                    className="input h-8 w-28 text-right text-sm"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="0.00"
+                    value={form.handlingDiscountPercent ?? ""}
+                    disabled={billsEditableOnly || !editMode}
+                    onChange={(e) => {
+                      const nextPercent = e.target.value === "" ? "" : Number(e.target.value);
+                      const totals = recalcTotals(form.items || [], true, nextPercent);
+                      setForm({ ...form, ...totals });
+                      setDirty(true);
+                    }}
+                  />
+                  <span className="text-sm font-medium">%</span>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex justify-end mt-4">
+            <div className="section-card w-full max-w-md space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total Taxable Value</span>
+                <span>{formatCurrency(form.subtotal || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total CGST</span>
+                <span>{formatCurrency(form.cgst || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total SGST</span>
+                <span>{formatCurrency(form.sgst || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total Tax (CGST + SGST)</span>
+                <span>{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Gross Total</span>
+                <span>{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">
+                  Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
+                </span>
+                <span>-{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+              </div>
+              <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
+                <span>Grand Total (After Discount)</span>
+                <span>{formatRoundedTotalCurrency(form.total || 0)}</span>
+              </div>
+            </div>
           </div>
         </div>
 

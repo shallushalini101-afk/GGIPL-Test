@@ -6,3 +6,11 @@ export function formatCurrency(value: number) {
     maximumFractionDigits: 2,
   }).format(Number(value || 0));
 }
+
+export function roundOffTotal(value: number) {
+  return Math.round(Number(value || 0));
+}
+
+export function formatRoundedTotalCurrency(value: number) {
+  return formatCurrency(roundOffTotal(value));
+}

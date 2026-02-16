@@ -9,6 +9,12 @@ import { ArrowLeft, Download, Pencil, Send, Trash2, XCircle } from "lucide-react
 
 import { CancellationModal } from "../../../../components/CancellationModal";
 
+function withSPrefix(value: string | undefined) {
+  const upper = String(value || "").toUpperCase().trim();
+  if (!upper) return "";
+  return upper.startsWith("S-") ? upper : `S-${upper.replace(/^S-?/i, "")}`;
+}
+
 export default function InvoicePreviewPage() {
   const params = useParams();
   const router = useRouter();
@@ -131,7 +137,7 @@ export default function InvoicePreviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="text-lg font-semibold">Invoice Preview</div>
-              <div className="text-sm text-textMuted">{invoice.invoiceNumber}</div>
+              <div className="text-sm text-textMuted">{withSPrefix(invoice.invoiceNumber)}</div>
               {(() => {
                 const status = invoice.status || "-";
                 let cls = "badge badge-muted";

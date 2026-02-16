@@ -192,7 +192,7 @@ export default function CreateCreditNotePage() {
           <div className="grid grid-cols-3 gap-4 mt-3">
             <div>
               <label className="text-sm text-textMuted">Base Amount</label>
-              <input className="input mt-2" type="number" placeholder="e.g., 50000" value={form.baseAmount || 0} onChange={(e) => setForm({ ...form, baseAmount: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 50000" value={form.baseAmount ?? ""} onChange={(e) => setForm({ ...form, baseAmount: e.target.value === "" ? undefined : Number(e.target.value) })} />
               {fieldErrors.baseAmount && <div className="form-error mt-1">{fieldErrors.baseAmount}</div>}
             </div>
             <div>
@@ -205,7 +205,7 @@ export default function CreateCreditNotePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">GST Rate %</label>
-              <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.gstRate || 0} onChange={(e) => setForm({ ...form, gstRate: Number(e.target.value) })} />
+              <input className="input mt-2" type="number" placeholder="e.g., 18" value={form.gstRate ?? ""} onChange={(e) => setForm({ ...form, gstRate: e.target.value === "" ? undefined : Number(e.target.value) })} />
               {fieldErrors.gstRate && <div className="form-error mt-1">{fieldErrors.gstRate}</div>}
             </div>
           </div>

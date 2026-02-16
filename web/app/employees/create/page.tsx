@@ -8,6 +8,12 @@ import { apiFetch } from "../../../lib/api";
 import { useToast } from "../../../components/ToastProvider";
 import { EmployeeForm } from "../../../components/employees/EmployeeForm";
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export default function CreateEmployeePage() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -18,7 +24,7 @@ export default function CreateEmployeePage() {
       setSaving(true);
       const payload = {
         ...data,
-        contact: data.contact ? [data.contact.trim()] : []
+        contact: parsePhoneList(data.contact),
       };
       await apiFetch("/employees", { method: "POST", body: JSON.stringify(payload) });
       toast.push("Employee created successfully.", "success");

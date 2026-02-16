@@ -8,6 +8,12 @@ import { apiFetch } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
 import { EmployeeForm } from "../../../../components/employees/EmployeeForm";
 
+const parsePhoneList = (value: string) =>
+  String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 export default function EditEmployeePage() {
   const router = useRouter();
   const params = useParams();
@@ -29,7 +35,7 @@ export default function EditEmployeePage() {
       const data = await apiFetch<any>(`/employees/${id}`);
       setEmployee({
         ...data,
-        contact: data.contact ? data.contact[0] : "", // Flatten array for form
+        contact: Array.isArray(data.contact) ? data.contact.join(", ") : (data.contact || ""),
       });
     } catch (err: any) {
       toast.push(err.message || "Failed to load employee details.", "error");
@@ -43,7 +49,7 @@ export default function EditEmployeePage() {
       setSaving(true);
       const payload = {
         ...data,
-        contact: data.contact ? [data.contact.trim()] : []
+        contact: parsePhoneList(data.contact),
       };
       await apiFetch(`/employees/${id}`, { method: "PUT", body: JSON.stringify(payload) });
       toast.push("Employee updated successfully.", "success");

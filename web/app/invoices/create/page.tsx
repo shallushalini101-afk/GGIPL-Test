@@ -8,11 +8,24 @@ import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
-import { formatCurrency } from "../../../lib/formatCurrency";
+import { formatCurrency, formatRoundedTotalCurrency } from "../../../lib/formatCurrency";
 import { calculateInvoiceTotals, DEFAULT_GST_RATES, TaxCalculationMode } from "../../../lib/gstCalculator";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
 import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocomplete";
 import { DateInput } from "../../../components/ui/DateInput";
+
+const DOC_PREFIX = "S-";
+const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+
+function withSPrefix(value: string) {
+  const upper = String(value || "").toUpperCase().trim();
+  const suffix = upper.replace(/^S-?/i, "");
+  return `${DOC_PREFIX}${suffix}`;
+}
+
+function getSuffix(value: string) {
+  return String(value || "").toUpperCase().replace(/^S-/i, "");
+}
 
 function isTravelItem(item: any) {
   const text = `${item?.service?.name || ""} ${item?.description || ""}`.toLowerCase();
@@ -287,12 +300,12 @@ function CreateInvoicePage() {
     setMessage(null);
     setFieldErrors({});
     try {
-      const invoiceNumber = String(form.invoiceNumber || "").trim().toUpperCase();
-      if (!invoiceNumber) {
+      const invoiceNumber = withSPrefix(String(form.invoiceNumber || ""));
+      if (!getSuffix(invoiceNumber)) {
         throw new Error("Invoice number is required.");
       }
-      if (!/^[A-Z0-9][A-Z0-9/-]{2,29}$/.test(invoiceNumber) || invoiceNumber.startsWith("0")) {
-        throw new Error("Invoice number must be 3–30 characters and can contain A–Z, 0–9, /, -");
+      if (!S_PREFIX_DOC_REGEX.test(invoiceNumber)) {
+        throw new Error("Invoice number must start with S- and follow format S-2026-001");
       }
       const items = form.items || [];
       if (items.length === 0) {
@@ -512,16 +525,17 @@ function CreateInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Number</label>
-              <input
-                className="input mt-2"
-                placeholder="e.g., INV-2026-001"
-                value={form.invoiceNumber || ""}
-                onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })}
-              />
-              {fieldErrors.invoiceNumber && <div className="form-error mt-1">{fieldErrors.invoiceNumber}</div>}
-              <div className="text-xs text-textMuted mt-1">
-                Invoice number must be alphanumeric, can include /, -, uppercase only.
+              <div className="mt-2 flex items-center gap-0">
+                <span className="input inline-flex h-10 w-12 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
+                <input
+                  className="input rounded-l-none"
+                  placeholder="e.g., 2026-001"
+                  value={getSuffix(form.invoiceNumber || "")}
+                  onChange={(e) => setForm({ ...form, invoiceNumber: withSPrefix(e.target.value) })}
+                />
               </div>
+              {fieldErrors.invoiceNumber && <div className="form-error mt-1">{fieldErrors.invoiceNumber}</div>}
+              <div className="text-xs text-textMuted mt-1">Invoice number prefix is fixed as S-.</div>
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
@@ -616,9 +630,10 @@ function CreateInvoicePage() {
                           <input
                             className="input"
                             type="number"
+                            step="0.01"
                             placeholder="e.g., 2"
-                            value={i.quantity || 0}
-                            onChange={(e) => updateItem(idx, { quantity: Number(e.target.value) })}
+                            value={i.quantity ?? ""}
+                            onChange={(e) => updateItem(idx, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
                         </td>
                         <td>
@@ -626,8 +641,7 @@ function CreateInvoicePage() {
                             className="input"
                             placeholder="e.g., NOS"
                             value={i.unit || "NOS"}
-                            readOnly={Boolean(i.fromPo)}
-                            onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                            readOnly
                           />
                         </td>
                         <td>
@@ -635,8 +649,8 @@ function CreateInvoicePage() {
                             className="input"
                             type="number"
                             placeholder="e.g., 5000"
-                            value={i.rate || 0}
-                            onChange={(e) => updateItem(idx, { rate: Number(e.target.value) })}
+                            value={i.rate ?? ""}
+                            onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
                         </td>
                         <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>
@@ -681,7 +695,7 @@ function CreateInvoicePage() {
                 )}
                 <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
                   <span>Grand Total</span>
-                  <span>{formatCurrency(form.total || 0)}</span>
+                  <span>{formatRoundedTotalCurrency(form.total || 0)}</span>
                 </div>
                 {(hasCreditAdjustments || hasDebitAdjustments) && (
                   <>
@@ -691,7 +705,7 @@ function CreateInvoicePage() {
                     </div>
                     <div className="flex items-center justify-between text-base font-semibold">
                       <span>Net Payable (After Note Adjustment)</span>
-                      <span>{formatCurrency(netPayable)}</span>
+                      <span>{formatRoundedTotalCurrency(netPayable)}</span>
                     </div>
                   </>
                 )}
@@ -753,16 +767,16 @@ function CreateInvoicePage() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        <input
-                          className="input w-40"
-                          type="number"
-                          placeholder="e.g., 10000"
-                          min={0}
-                          max={remainingTaxable}
-                          value={selection.applyTaxable}
-                          disabled={!selection.selected}
-                          onChange={(e) => {
-                            const nextValue = Math.min(Number(e.target.value || 0), remainingTaxable);
+                          <input
+                            className="input w-40"
+                            type="number"
+                            placeholder="e.g., 10000"
+                            min={0}
+                            max={remainingTaxable}
+                            value={selection.applyTaxable || ""}
+                            disabled={!selection.selected}
+                            onChange={(e) => {
+                            const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), remainingTaxable);
                             setCreditNoteSelections({
                               ...creditNoteSelections,
                               [note.id]: { ...selection, applyTaxable: nextValue },
@@ -834,10 +848,10 @@ function CreateInvoicePage() {
                             placeholder="e.g., 10000"
                             min={0}
                             max={remainingTaxable}
-                            value={selection.applyTaxable}
+                            value={selection.applyTaxable || ""}
                             disabled={!selection.selected}
                             onChange={(e) => {
-                              const nextValue = Math.min(Number(e.target.value || 0), remainingTaxable);
+                              const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), remainingTaxable);
                               setDebitNoteSelections({
                                 ...debitNoteSelections,
                                 [note.id]: { ...selection, applyTaxable: nextValue },
@@ -878,3 +892,5 @@ export default function CreateInvoicePageWrapper() {
     </Suspense>
   );
 }
+
+

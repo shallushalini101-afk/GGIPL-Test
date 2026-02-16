@@ -1,4 +1,23 @@
 import { IrnPayloadDTO, TravelInvoiceIrnPayloadDTO, CreditNoteIrnPayloadDTO, DebitNoteIrnPayloadDTO } from "./documentIrnService";
+import { round2 } from "../utils/math";
+
+type IrnPayloadItem = {
+  SlNo: string;
+  PrdDesc: string;
+  IsServc: string;
+  HsnCd: string;
+  Qty: number;
+  Unit: string;
+  UnitPrice: number;
+  TotAmt: number;
+  Discount: number;
+  AssAmt: number;
+  GstRt: number;
+  CgstAmt: number;
+  SgstAmt: number;
+  IgstAmt: number;
+  TotItemVal: number;
+};
 
 function requireField(value: string | undefined | null, label: string) {
   if (!value || String(value).trim().length === 0) {
@@ -14,6 +33,29 @@ function formatDate(date: Date): string {
   return `${day}/${month}/${year}`;
 }
 
+function toNumber(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function resolveItemDiscount(item: any, totalAmount: number): number {
+  const discountType = String(item.discountType || "").toUpperCase();
+  const discountValue = toNumber(item.discountValue, 0);
+
+  let discount = 0;
+  if (discountType === "PERCENT") {
+    discount = (totalAmount * discountValue) / 100;
+  } else if (discountType === "AMOUNT") {
+    discount = discountValue;
+  }
+
+  return round2(clamp(discount, 0, totalAmount));
+}
+
 export function buildIrnPayload(
   snapshot: any,
   invoice: any
@@ -24,22 +66,51 @@ export function buildIrnPayload(
   requireField(invoice.account?.gstNumber, "Buyer GSTIN");
   requireField(invoice.account?.stateCode, "Buyer State Code");
 
-  const itemList = invoice.items.map((item: any, index: number) => ({
-    SlNo: String(index + 1),
-    PrdDesc: item.description,
-    IsServc: "Y", // Our items are service items
-    HsnCd: item.hsnSac,
-    Qty: Number(item.quantity) || 1,
-    Unit: "OTH", // Using OTH as default for services
-    UnitPrice: Number(item.rate),
-    TotAmt: Number(item.amount),
-    AssAmt: Number(item.taxableAmount || item.amount),
-    GstRt: (Number(item.cgstRate) || 0) + (Number(item.sgstRate) || 0) + (Number(item.igstRate) || 0),
-    CgstAmt: Number(item.cgstAmount || 0),
-    SgstAmt: Number(item.sgstAmount || 0),
-    IgstAmt: Number(item.igstAmount || 0),
-    TotItemVal: Number(item.totalAmount || 0),
-  }));
+  const itemList: IrnPayloadItem[] = invoice.items.map((item: any, index: number) => {
+    const qty = toNumber(item.quantity, 1) || 1;
+    const unitPrice = toNumber(item.rate, 0);
+    const totAmt = round2(qty * unitPrice);
+    const discount = resolveItemDiscount(item, totAmt);
+    const assAmt = round2(totAmt - discount);
+
+    const cgstRate = toNumber(item.cgstRate, 0);
+    const sgstRate = toNumber(item.sgstRate, 0);
+    const igstRate = toNumber(item.igstRate, 0);
+    const gstRate = round2(cgstRate + sgstRate + igstRate);
+
+    const cgstAmt = round2((assAmt * cgstRate) / 100);
+    const sgstAmt = round2((assAmt * sgstRate) / 100);
+    const igstAmt = round2((assAmt * igstRate) / 100);
+    const totItemVal = round2(assAmt + cgstAmt + sgstAmt + igstAmt);
+
+    return {
+      SlNo: String(index + 1),
+      PrdDesc: item.description,
+      IsServc: "Y", // Our items are service items
+      HsnCd: item.hsnSac,
+      Qty: qty,
+      Unit: "NOS", // Fixed unit across invoice flows
+      UnitPrice: unitPrice,
+      TotAmt: totAmt,
+      Discount: discount,
+      AssAmt: assAmt,
+      GstRt: gstRate,
+      CgstAmt: cgstAmt,
+      SgstAmt: sgstAmt,
+      IgstAmt: igstAmt,
+      TotItemVal: totItemVal,
+    };
+  });
+
+  const assVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.AssAmt, 0));
+  const cgstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.CgstAmt, 0));
+  const sgstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.SgstAmt, 0));
+  const igstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.IgstAmt, 0));
+  const itemTotal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.TotItemVal, 0));
+  const othChrg = 0;
+  const rndOffAmt = 0;
+  const invoiceDiscount = 0;
+  const totInvVal = round2(itemTotal - invoiceDiscount + othChrg + rndOffAmt);
 
   return {
     Version: "1.1",
@@ -82,11 +153,14 @@ export function buildIrnPayload(
     },
     ItemList: itemList,
     ValDtls: {
-      AssVal: Number(invoice.subtotal),
-      CgstVal: Number(invoice.cgst),
-      SgstVal: Number(invoice.sgst),
-      IgstVal: Number(invoice.igst),
-      TotInvVal: Number(invoice.total),
+      AssVal: assVal,
+      CgstVal: cgstVal,
+      SgstVal: sgstVal,
+      IgstVal: igstVal,
+      Discount: invoiceDiscount,
+      OthChrg: othChrg,
+      RndOffAmt: rndOffAmt,
+      TotInvVal: totInvVal,
     }
   };
 }
@@ -152,7 +226,7 @@ export function buildTravelInvoiceIrnPayload(
   requireField(travelInvoice.purchaseOrder?.account?.gstNumber, "Buyer GSTIN");
   requireField(travelInvoice.purchaseOrder?.account?.stateCode, "Buyer State Code");
 
-  const itemList = travelInvoice.items.map((item: any, index: number) => {
+  const itemList: IrnPayloadItem[] = travelInvoice.items.map((item: any, index: number) => {
     // Determine SAC based on category (9964: Passenger Transport, 9963: Accommodation)
     let sac = "9964";
     const category = (item.category || "").toLowerCase();
@@ -160,16 +234,20 @@ export function buildTravelInvoiceIrnPayload(
       sac = "9963";
     }
 
-    const qty = Number(item.quantity) || 1;
-    const rate = Number(item.rate) || 0;
-    const gstRate = Number(item.gstRate) || 0;
+    const qty = toNumber(item.quantity, 1) || 1;
+    const rate = toNumber(item.rate, 0);
+    const cgstRate = toNumber(item.cgstRate, 0);
+    const sgstRate = toNumber(item.sgstRate, 0);
+    const igstRate = toNumber(item.igstRate, 0);
+    const gstRate = round2(cgstRate + sgstRate + igstRate);
 
-    // For travel invoices, the item 'amount' is usually inclusive or pre-calculated.
-    // We assume AssAmt is pre-tax value.
-    const assAmt = Number(item.amount);
-    const taxAmt = (assAmt * gstRate) / 100;
-    const cgstAmt = taxAmt / 2;
-    const sgstAmt = taxAmt / 2;
+    const totAmt = round2(qty * rate);
+    const discount = resolveItemDiscount(item, totAmt);
+    const assAmt = round2(totAmt - discount);
+    const cgstAmt = round2((assAmt * cgstRate) / 100);
+    const sgstAmt = round2((assAmt * sgstRate) / 100);
+    const igstAmt = round2((assAmt * igstRate) / 100);
+    const totItemVal = round2(assAmt + cgstAmt + sgstAmt + igstAmt);
 
     return {
       SlNo: String(index + 1),
@@ -177,17 +255,28 @@ export function buildTravelInvoiceIrnPayload(
       IsServc: "Y",
       HsnCd: sac,
       Qty: qty,
-      Unit: "OTH",
+      Unit: "NOS",
       UnitPrice: rate,
-      TotAmt: assAmt,
+      TotAmt: totAmt,
+      Discount: discount,
       AssAmt: assAmt,
       GstRt: gstRate,
       CgstAmt: cgstAmt,
       SgstAmt: sgstAmt,
-      IgstAmt: 0,
-      TotItemVal: assAmt + taxAmt,
+      IgstAmt: igstAmt,
+      TotItemVal: totItemVal,
     };
   });
+
+  const assVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.AssAmt, 0));
+  const cgstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.CgstAmt, 0));
+  const sgstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.SgstAmt, 0));
+  const igstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.IgstAmt, 0));
+  const itemTotal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.TotItemVal, 0));
+  const othChrg = 0;
+  const rndOffAmt = 0;
+  const invoiceDiscount = 0;
+  const totInvVal = round2(itemTotal - invoiceDiscount + othChrg + rndOffAmt);
 
   return {
     Version: "1.1",
@@ -230,11 +319,14 @@ export function buildTravelInvoiceIrnPayload(
     },
     ItemList: itemList,
     ValDtls: {
-      AssVal: Number(travelInvoice.subtotal),
-      CgstVal: Number(travelInvoice.cgst),
-      SgstVal: Number(travelInvoice.sgst),
-      IgstVal: 0,
-      TotInvVal: Number(travelInvoice.total),
+      AssVal: assVal,
+      CgstVal: cgstVal,
+      SgstVal: sgstVal,
+      IgstVal: igstVal,
+      Discount: invoiceDiscount,
+      OthChrg: othChrg,
+      RndOffAmt: rndOffAmt,
+      TotInvVal: totInvVal,
     }
   };
 }

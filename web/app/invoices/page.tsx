@@ -14,6 +14,12 @@ import { SearchInput } from "../../components/SearchInput";
 import { IconButton } from "../../components/ui/IconButton";
 import { formatDate } from "../../lib/dateUtils";
 
+function withSPrefix(value: string | undefined) {
+  const upper = String(value || "").toUpperCase().trim();
+  if (!upper) return "";
+  return upper.startsWith("S-") ? upper : `S-${upper.replace(/^S-?/i, "")}`;
+}
+
 export default function InvoicesPage() {
   const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -138,7 +144,7 @@ export default function InvoicesPage() {
                 sortable: true,
                 render: (inv) => (
                   <div className="space-y-1">
-                    <span>{highlight(inv.invoiceNumber, search)}</span>
+                    <span>{highlight(withSPrefix(inv.invoiceNumber), search)}</span>
                   </div>
                 ),
               },
@@ -245,7 +251,7 @@ export default function InvoicesPage() {
             data={invoices.filter((inv) => {
               const q = search.trim().toLowerCase();
               if (!q) return true;
-              return [inv.invoiceNumber, inv.purchaseOrder?.poNumber || "", inv.status || ""].some((v: string) => v.toLowerCase().includes(q));
+              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || ""].some((v: string) => v.toLowerCase().includes(q));
             })}
           />
         </div>
