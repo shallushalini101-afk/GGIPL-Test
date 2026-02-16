@@ -770,20 +770,6 @@ export default function TravelInvoiceDetailPage() {
                     <td>
                       <input
                         className="input h-8 text-sm"
-                        placeholder="RCPT#"
-                        value={item.receiptNumber || ""}
-                        onChange={(e) => {
-                          const nextItems = [...form.items];
-                          nextItems[idx] = { ...item, receiptNumber: e.target.value };
-                          setForm({ ...form, items: nextItems });
-                          setDirty(true);
-                        }}
-                        disabled={billsEditableOnly}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className="input h-8 text-sm"
                         placeholder="Description"
                         value={item.description || ""}
                         onChange={(e) => {
@@ -796,24 +782,22 @@ export default function TravelInvoiceDetailPage() {
                       />
                     </td>
                     <td>
-                      <div className="space-y-1">
-                        <select
-                          className="input h-8 text-sm font-medium"
-                          value={item.category || "Flight"}
-                          onChange={(e) => {
-                            const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, category: e.target.value };
-                            setForm({ ...form, items: nextItems });
-                            setDirty(true);
-                          }}
-                          disabled={billsEditableOnly}
-                        >
-                          <option value="Flight">Flight</option>
-                          <option value="Hotel">Hotel</option>
-                          <option value="Cab">Cab</option>
-                          <option value="Train">Train</option>
-                        </select>
-                      </div>
+                      <select
+                        className="input h-8 text-sm font-medium"
+                        value={item.category || "Flight"}
+                        onChange={(e) => {
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, category: e.target.value };
+                          setForm({ ...form, items: nextItems });
+                          setDirty(true);
+                        }}
+                        disabled={billsEditableOnly}
+                      >
+                        <option value="Flight">Flight</option>
+                        <option value="Hotel">Hotel</option>
+                        <option value="Cab">Cab</option>
+                        <option value="Train">Train</option>
+                      </select>
                     </td>
                     <td>
                       <input
@@ -831,42 +815,22 @@ export default function TravelInvoiceDetailPage() {
                     </td>
                     <td>
                       <div className="space-y-1 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <input
-                            className="input h-8 w-20 text-right text-sm"
-                            type="number"
-                            step="0.01"
-                            placeholder="Qty"
-                            value={item.quantity ?? ""}
-                            onChange={(e) => {
-                              const quantity = e.target.value === "" ? undefined : Number(e.target.value);
-                              const amount = Number(quantity || 0) * Number(item.rate || 0);
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, quantity, amount };
-                              const totals = recalcTotals(nextItems);
-                              setForm({ ...form, items: nextItems, ...totals });
-                              setDirty(true);
-                            }}
-                            disabled={billsEditableOnly}
-                          />
-                          <input
-                            className="input h-8 w-24 text-right text-sm font-medium"
-                            type="number"
-                            step="0.01"
-                            placeholder="Rate"
-                            value={item.rate ?? ""}
-                            onChange={(e) => {
-                              const rate = e.target.value === "" ? undefined : Number(e.target.value);
-                              const amount = Number(item.quantity || 0) * Number(rate || 0);
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...item, rate, amount };
-                              const totals = recalcTotals(nextItems);
-                              setForm({ ...form, items: nextItems, ...totals });
-                              setDirty(true);
-                            }}
-                            disabled={billsEditableOnly}
-                          />
-                        </div>
+                        <input
+                          className="input h-8 text-right text-sm"
+                          type="number"
+                          step="0.01"
+                          placeholder="Amount"
+                          value={item.amount ?? ""}
+                          onChange={(e) => {
+                            const amount = e.target.value === "" ? undefined : Number(e.target.value);
+                            const nextItems = [...form.items];
+                            nextItems[idx] = { ...item, amount };
+                            const totals = recalcTotals(nextItems);
+                            setForm({ ...form, items: nextItems, ...totals });
+                            setDirty(true);
+                          }}
+                          disabled={billsEditableOnly}
+                        />
                         <div className="font-bold text-textPrimary">
                           {formatCurrency(Number(item.amount || 0) * (1 + (item.gstRate || getDefaultGstRate()) / 100))}
                         </div>

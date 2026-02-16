@@ -627,18 +627,6 @@ export default function CreateTravelInvoicePage() {
                         <td>
                           <input
                             className="input h-8 text-sm"
-                            placeholder="RCPT#"
-                            value={i.receiptNumber || ""}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, receiptNumber: e.target.value };
-                              recalcTotals(nextItems);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="input h-8 text-sm"
                             placeholder="Description"
                             value={i.description || ""}
                             onChange={(e) => {
@@ -649,22 +637,20 @@ export default function CreateTravelInvoicePage() {
                           />
                         </td>
                         <td>
-                          <div className="space-y-1">
-                            <select
-                              className="input h-8 text-sm font-medium"
-                              value={i.category || "Flight"}
-                              onChange={(e) => {
-                                const nextItems = [...form.items];
-                                nextItems[idx] = { ...i, category: e.target.value };
-                                recalcTotals(nextItems);
-                              }}
-                            >
-                              <option value="Flight">Flight</option>
-                              <option value="Hotel">Hotel</option>
-                              <option value="Cab">Cab</option>
-                              <option value="Train">Train</option>
-                            </select>
-                          </div>
+                          <select
+                            className="input h-8 text-sm font-medium"
+                            value={i.category || "Flight"}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, category: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          >
+                            <option value="Flight">Flight</option>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Cab">Cab</option>
+                            <option value="Train">Train</option>
+                          </select>
                         </td>
                         <td>
                           <input
@@ -680,36 +666,19 @@ export default function CreateTravelInvoicePage() {
                         </td>
                         <td>
                           <div className="space-y-1 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <input
-                                className="input h-8 w-20 text-right text-sm"
-                                type="number"
-                                step="0.01"
-                                placeholder="Qty"
-                                value={i.quantity ?? ""}
-                                onChange={(e) => {
-                                  const quantity = e.target.value === "" ? undefined : Number(e.target.value);
-                                  const amount = Number(quantity || 0) * Number(i.rate || 0);
-                                  const nextItems = [...form.items];
-                                  nextItems[idx] = { ...i, quantity, amount };
-                                  recalcTotals(nextItems);
-                                }}
-                              />
-                              <input
-                                className="input h-8 w-24 text-right text-sm font-medium"
-                                type="number"
-                                step="0.01"
-                                placeholder="Rate"
-                                value={i.rate ?? ""}
-                                onChange={(e) => {
-                                  const rate = e.target.value === "" ? undefined : Number(e.target.value);
-                                  const amount = Number(i.quantity || 0) * Number(rate || 0);
-                                  const nextItems = [...form.items];
-                                  nextItems[idx] = { ...i, rate, amount };
-                                  recalcTotals(nextItems);
-                                }}
-                              />
-                            </div>
+                            <input
+                              className="input h-8 text-right text-sm"
+                              type="number"
+                              step="0.01"
+                              placeholder="Amount"
+                              value={i.amount ?? ""}
+                              onChange={(e) => {
+                                const amount = e.target.value === "" ? undefined : Number(e.target.value);
+                                const nextItems = [...form.items];
+                                nextItems[idx] = { ...i, amount };
+                                recalcTotals(nextItems);
+                              }}
+                            />
                             <div className="font-bold text-textPrimary">
                               {formatCurrency(Number(i.amount || 0) * (1 + getDefaultGstRate() / 100))}
                             </div>
