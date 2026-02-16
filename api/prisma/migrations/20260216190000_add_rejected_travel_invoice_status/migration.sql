@@ -1,1 +1,1 @@
-ALTER TYPE "TravelInvoiceStatus" ADD VALUE IF NOT EXISTS '"'"'REJECTED'"'"';
+ALTER TYPE "TravelInvoiceStatus" ADD VALUE IF NOT EXISTS 'REJECTED';
