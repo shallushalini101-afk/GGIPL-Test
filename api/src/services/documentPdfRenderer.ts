@@ -548,24 +548,48 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.text(rupee(grandTot), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });
     y += 20;
 
-    const footerY = PAGE_HEIGHT - MARGIN - 115;
-    doc.rect(MARGIN, footerY, CONTENT_WIDTH, 115).stroke();
-    doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", MARGIN + 5, footerY + 5);
-    doc.font("Helvetica");
     const notes = dto.notes || [
-      "1. All disputes subject to Bangalore Jurisdiction only.",
-      "2. No Claim for damage of goods will be Considered unless made within 24 hours from receipt of goods.",
-      "3. Interest @24% per annum will be charged, if not paid on due date.",
-      "4. certified that the particulars given above are true and correct.",
+      "All disputes subject to Bangalore Jurisdiction only.",
+      "No Claim for damage of goods will be Considered unless made within 24 hours from receipt of goods.",
+      "Interest @24% per annum will be charged, if not paid on due date.",
+      "certified that the particulars given above are true and correct.",
     ];
-    notes.forEach((note, i) => doc.text(note, MARGIN + 5, footerY + 18 + (i * 12)));
+    const cleanedNotes = notes.map((note) => String(note).replace(/^\s*\d+[\).\s-]*/, "").trim());
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.62);
+    const notesX = MARGIN + 5;
+    const notesTitleY = PAGE_HEIGHT - MARGIN - 132;
+    const notesContentWidth = leftColWidth - 10;
+    doc.fontSize(8).font("Helvetica-Bold");
+    let notesCursorY = notesTitleY + 13;
+    cleanedNotes.forEach((note, idx) => {
+      const line = `${idx + 1}. ${note}`;
+      const h = doc.heightOfString(line, { width: notesContentWidth, align: "left" });
+      notesCursorY += h + 2;
+    });
+    const footerMinHeight = 115;
+    const footerContentHeight = Math.max(90, (notesCursorY - notesTitleY) + 8);
+    const footerHeight = Math.max(footerMinHeight, footerContentHeight);
+    const footerY = PAGE_HEIGHT - MARGIN - footerHeight;
+    doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
-    const sigX = MARGIN + CONTENT_WIDTH / 2;
-    doc.text("Prepared by", sigX + 20, footerY + 38);
-    doc.text("Checked by", sigX + 100, footerY + 38);
-    doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
-    doc.text("Receiver's signature with seal", MARGIN + 10, footerY + 95, { width: CONTENT_WIDTH - 20, align: "center" });
-    doc.text("Authorised Signatory", sigX, footerY + 95, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
+    doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 5);
+    doc.font("Helvetica");
+    let ny = footerY + 18;
+    cleanedNotes.forEach((note, idx) => {
+      const line = `${idx + 1}. ${note}`;
+      const h = doc.heightOfString(line, { width: notesContentWidth, align: "left" });
+      doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
+      ny += h + 2;
+    });
+
+    const sigX = MARGIN + leftColWidth + 8;
+    const rightColWidth = CONTENT_WIDTH - leftColWidth - 13;
+    const preparedY = Math.max(footerY + 38, ny + 4);
+    doc.text("Prepared by", sigX + 8, preparedY);
+    doc.text("Checked by", sigX + 78, preparedY);
+    doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: rightColWidth, align: "right" });
+    doc.text("Receiver's signature with seal", MARGIN + 10, footerY + footerHeight - 20, { width: CONTENT_WIDTH - 20, align: "center" });
+    doc.text("Authorised Signatory", sigX, footerY + footerHeight - 20, { width: rightColWidth, align: "right" });
 
   };
 

@@ -46,10 +46,12 @@ export async function generateTravelInvoicePdf(id: string) {
     ],
     documentInfoRight: [
       { label: "Date", value: dto.invoiceDate },
+      { label: "PO Date", value: dto.poDate },
       { label: "Range", value: dto.company.gstRange },
       { label: "Division", value: dto.company.gstDivision },
       { label: "Commissionerate", value: dto.company.gstCommissionerate },
     ],
+    poDate: dto.poDate,
     buyer: {
       name: dto.account.companyName,
       address: dto.account.address || "",

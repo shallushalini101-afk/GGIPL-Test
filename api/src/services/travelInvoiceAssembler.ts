@@ -3,6 +3,7 @@ import { prisma } from "../config/prisma";
 export type TravelInvoicePrintDTO = {
   trNumber: string;
   invoiceDate: string;
+  poDate: string;
   subtotal: number;
   cgst: number;
   sgst: number;
@@ -77,6 +78,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     total: Number(invoice.total),
     employeeName: invoice.employee?.name || "-",
     poNumber: invoice.purchaseOrder?.poNumber || "-",
+    poDate: invoice.purchaseOrder?.poDate ? formatDate(invoice.purchaseOrder.poDate) : "-",
     items: invoice.items.map((item) => ({
       category: item.category,
       description: item.description,
