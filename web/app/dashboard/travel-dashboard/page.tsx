@@ -21,7 +21,7 @@ type Row = {
   invoicesRaised: number;
   billsPending: number;
   billsPendingSubmission: number;
-  billsNotYetInvoiced: number;
+  billsPaid: number;
   amendmentsNeeded: number;
   remainingBalance: number;
   invoiceNumbers: string[];
@@ -37,14 +37,14 @@ export default function TravelDashboardPage() {
     const headers = [
       "PO Number",
       "PO Date",
-      "Invoice #s",
-      "Total Allowed",
+      "Invoice Number",
+      "PO Amount",
       "Advance Paid",
-      "Bills Submitted",
-      "Bills Pending Submission",
-      "Bills Not Yet Invoiced",
       "Invoices Raised",
       "Amendments Needed",
+      "Bills Submitted",
+      "Bills Pending Submission",
+      "Bills Paid",
       "Remaining Balance",
     ];
     const rows = filtered.map((r) => [
@@ -53,11 +53,11 @@ export default function TravelDashboardPage() {
       (r.invoiceNumbers || []).join(", "),
       String(r.totalAllowed ?? 0),
       String(r.advancePaid ?? 0),
-      String(r.billsSubmitted ?? 0),
-      String(r.billsPendingSubmission ?? 0),
-      String(r.billsNotYetInvoiced ?? 0),
       String(r.invoicesRaised ?? 0),
       String(r.amendmentsNeeded ?? 0),
+      String(r.billsSubmitted ?? 0),
+      String(r.billsPendingSubmission ?? 0),
+      String(r.billsPaid ?? 0),
       String(r.remainingBalance ?? 0),
     ]);
     const escape = (val: string) => String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -103,7 +103,7 @@ export default function TravelDashboardPage() {
   const summary = useMemo(() => {
     const totalAllowed = filtered.reduce((sum, r) => sum + Number(r.totalAllowed || 0), 0);
     const invoicesRaised = filtered.reduce((sum, r) => sum + Number(r.invoicesRaised || 0), 0);
-    const pendingInvoicing = filtered.reduce((sum, r) => sum + Number(r.billsNotYetInvoiced || 0), 0);
+    const pendingInvoicing = filtered.reduce((sum, r) => sum + Number(r.billsPendingSubmission || 0), 0);
     const remainingBalance = filtered.reduce((sum, r) => sum + Number(r.remainingBalance || 0), 0);
     const poCount = new Set(filtered.map((r) => r.poId)).size;
     return { totalAllowed, invoicesRaised, pendingInvoicing, remainingBalance, poCount };
@@ -136,7 +136,7 @@ export default function TravelDashboardPage() {
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
-            <button className="btn-black" type="button" onClick={exportToExcel}>
+            <button className="btn-action btn-action-create" type="button" onClick={exportToExcel}>
               Export Excel
             </button>
           </div>
@@ -158,16 +158,16 @@ export default function TravelDashboardPage() {
             },
             {
               key: "invoices",
-              header: "Invoice #s",
+              header: "Invoice Number",
               render: (r) => (r.invoiceNumbers && r.invoiceNumbers.length > 0) ? r.invoiceNumbers.join(", ") : "-",
             },
-            { key: "allowed", header: <span className="amount-cell block w-full">Total Allowed</span>, sortable: true, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
+            { key: "allowed", header: <span className="amount-cell block w-full">PO Amount</span>, sortable: true, render: (r) => formatCurrency(r.totalAllowed), className: "amount-cell" },
             { key: "advance", header: <span className="amount-cell block w-full">Advance Paid</span>, sortable: true, render: (r) => formatCurrency(r.advancePaid), className: "amount-cell" },
-            { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, sortable: true, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
-            { key: "pendingSubmission", header: <span className="amount-cell block w-full">Bills Pending Submission</span>, sortable: true, render: (r) => formatCurrency(r.billsPendingSubmission), className: "amount-cell" },
-            { key: "notInvoiced", header: <span className="amount-cell block w-full">Bills Not Yet Invoiced</span>, sortable: true, render: (r) => formatCurrency(r.billsNotYetInvoiced), className: "amount-cell" },
             { key: "raised", header: <span className="amount-cell block w-full">Invoices Raised</span>, sortable: true, render: (r) => formatCurrency(r.invoicesRaised), className: "amount-cell" },
             { key: "amendments", header: <span className="amount-cell block w-full">Amendments Needed</span>, sortable: true, render: (r) => formatCurrency(r.amendmentsNeeded), className: "amount-cell" },
+            { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, sortable: true, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
+            { key: "pendingSubmission", header: <span className="amount-cell block w-full">Bills Pending Submission</span>, sortable: true, render: (r) => formatCurrency(r.billsPendingSubmission), className: "amount-cell" },
+            { key: "paid", header: <span className="amount-cell block w-full">Bills Paid</span>, sortable: true, render: (r) => formatCurrency(r.billsPaid), className: "amount-cell" },
             { key: "balance", header: <span className="amount-cell block w-full">Remaining Balance</span>, sortable: true, render: (r) => formatCurrency(r.remainingBalance), className: "amount-cell" },
           ]}
           data={filtered}

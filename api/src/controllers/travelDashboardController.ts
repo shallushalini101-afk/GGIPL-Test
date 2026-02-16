@@ -59,7 +59,7 @@ export async function travelDashboard(_req: Request, res: Response) {
         invoicesRaised: 0,
         amendmentsNeeded: 0,
         billsPendingSubmission: 0,
-        billsNotYetInvoiced: 0,
+        billsPaid: 0,
         invoiceNumbers: new Set<string>(),
       });
     }
@@ -83,7 +83,9 @@ export async function travelDashboard(_req: Request, res: Response) {
     entry.billsSubmitted += Number(inv.billsSubmitted || 0);
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
     entry.billsPendingSubmission += Number(inv.billsPendingSubmission || 0);
-    entry.billsNotYetInvoiced += Number(inv.billsNotYetInvoiced || 0);
+    if (inv.status === "PAID") {
+      entry.billsPaid += Number(inv.billsSubmitted || 0);
+    }
     if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
 

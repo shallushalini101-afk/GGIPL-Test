@@ -1,6 +1,5 @@
 import { AppShell } from "../../components/AppShell";
 import { DashboardCard } from "../../components/DashboardCard";
-import { CardGrid } from "../../components/CardGrid";
 import {
   ClipboardList,
   Receipt,
@@ -23,7 +22,7 @@ export default function DashboardPage() {
   return (
     <AppShell>
       <div className="mb-4 text-[22px] font-semibold text-[#2A2A2A]">Dashboard</div>
-      <CardGrid className="gap-5">
+      <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
@@ -40,7 +39,7 @@ export default function DashboardPage() {
             />
           );
         })}
-      </CardGrid>
+      </div>
     </AppShell>
   );
 }
