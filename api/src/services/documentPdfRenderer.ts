@@ -545,12 +545,14 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
     doc.text("Receiver's signature with seal", MARGIN + 10, footerY + 95, { width: CONTENT_WIDTH - 20, align: "center" });
     doc.text("Authorised Signatory", sigX, footerY + 95, { width: CONTENT_WIDTH / 2 - 5, align: "right" });
-    doc.fontSize(7).font("Helvetica").text(
-      "Certified that the particulars given above are true and correct and the amount indicated represents the price actually charged.",
-      MARGIN + 5,
-      footerY + 108,
-      { width: CONTENT_WIDTH - 10, align: "center" },
-    );
+    if (!dto.extraTables || dto.extraTables.length === 0) {
+      doc.fontSize(7).font("Helvetica").text(
+        "Certified that the particulars given above are true and correct and the amount indicated represents the price actually charged.",
+        MARGIN + 5,
+        footerY + 108,
+        { width: CONTENT_WIDTH - 10, align: "center" },
+      );
+    }
 
   };
 
