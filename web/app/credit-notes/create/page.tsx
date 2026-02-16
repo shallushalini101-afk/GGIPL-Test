@@ -7,6 +7,7 @@ import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { formatCurrency } from "../../../lib/formatCurrency";
+import { SearchableSelect } from "../../../components/ui/SearchableSelect";
 
 export default function CreateCreditNotePage() {
   const router = useRouter();
@@ -51,15 +52,15 @@ export default function CreateCreditNotePage() {
     const sgst = Number(invoice?.sgst || 0);
     const gstType = igst > 0 ? "IGST" : "CGST_SGST";
     const gstRate = subtotal > 0 ? Number((((igst || 0) + (cgst || 0) + (sgst || 0)) / subtotal) * 100) : 0;
-    setForm({
-      ...form,
+    setForm((prev: any) => ({
+      ...prev,
       invoiceId: id,
       poNumber,
       poDate,
       creditNoteDate: invoiceDate,
       gstType,
       gstRate: Number(gstRate.toFixed(2)),
-    });
+    }));
   }
 
   const availableInvoices = invoices.filter((inv) => {
@@ -91,6 +92,12 @@ export default function CreateCreditNotePage() {
     const parts = [po.poNumber, project, employees].filter(Boolean);
     return parts.join(" - ");
   };
+
+  const poOptions = pos.map((po) => ({ value: po.id, label: poLabel(po) }));
+  const invoiceOptions = availableInvoices.map((inv) => ({
+    value: inv.id,
+    label: `${inv.invoiceNumber}${inv.employee?.name ? ` - ${inv.employee.name}` : ""}`,
+  }));
 
   const totals = computeTotals(Number(form.baseAmount || 0), form.gstType || "CGST_SGST", Number(form.gstRate || 0));
   const usedTaxable = (selectedInvoice?.creditNotes || [])
@@ -126,27 +133,29 @@ export default function CreateCreditNotePage() {
         <div className="form-grid">
           <div>
             <label className="text-sm text-textMuted">Purchase Order</label>
-            <select className="input mt-2" value={form.poId || ""} onChange={(e) => onPoChange(e.target.value)}>
-              <option value="">Select PO</option>
-              {pos.map((po) => (
-                <option key={po.id} value={po.id}>{poLabel(po)}</option>
-              ))}
-            </select>
+            <div className="mt-2">
+              <SearchableSelect
+                options={poOptions}
+                value={form.poId || ""}
+                onChange={onPoChange}
+                placeholder="Search and select PO..."
+                error={!!fieldErrors.poId}
+              />
+            </div>
             {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
           </div>
           <div>
             <label className="text-sm text-textMuted">Reference Invoice</label>
-            <select
-              className="input mt-2"
-              value={form.invoiceId || ""}
-              onChange={(e) => onInvoiceChange(e.target.value)}
-              disabled={!form.poId}
-            >
-              <option value="">{form.poId ? "Select Invoice" : "Select PO first"}</option>
-              {availableInvoices.map((inv) => (
-                <option key={inv.id} value={inv.id}>{inv.invoiceNumber}</option>
-              ))}
-            </select>
+            <div className="mt-2">
+              <SearchableSelect
+                options={invoiceOptions}
+                value={form.invoiceId || ""}
+                onChange={onInvoiceChange}
+                placeholder={form.poId ? "Search and select invoice..." : "Select PO first"}
+                disabled={!form.poId}
+                error={!!fieldErrors.invoiceId}
+              />
+            </div>
             {fieldErrors.invoiceId && <div className="form-error mt-1">{fieldErrors.invoiceId}</div>}
           </div>
           <div>
@@ -205,11 +214,11 @@ export default function CreateCreditNotePage() {
         </div>
 
         <div className="flex gap-3">
-          <button className="btn-icon" onClick={onCreate} disabled={saving || exceedsRemaining}>
+          <button className="btn-action btn-action-create" onClick={onCreate} disabled={saving || exceedsRemaining}>
             {saving ? <div className="spinner" /> : null}
             <span>{saving ? "Creating..." : "Create Credit Note"}</span>
           </button>
-          <button className="btn-ghost" type="button" onClick={() => (router.back())}>Cancel</button>
+          <button className="btn-black" type="button" onClick={() => (router.back())}>Cancel</button>
         </div>
       </div>
     </AppShell>

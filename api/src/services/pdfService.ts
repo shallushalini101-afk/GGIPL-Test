@@ -143,7 +143,11 @@ export async function generateCreditNotePdf(creditNoteId: string) {
   const igstRate = Number(dto.igst || 0) > 0 ? totalRate : 0;
   const cgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
   const sgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
-  const description = `Rejection of Invoice due to changes in value (Invoice No: ${dto.referenceInvoiceNumber}, dated ${dto.referenceInvoiceDate}, Employee Name: ${dto.employeeName}).`;
+  const refTypeLabel = dto.referenceInvoiceKind === "TRAVEL_INVOICE" ? "Travel Invoice" : "Invoice";
+  const description = [
+    `Rejection of ${refTypeLabel} Due to change in value`,
+    `Selected ${refTypeLabel} during Credit Note creation - No: ${dto.referenceInvoiceNumber} | Date: ${dto.referenceInvoiceDate} | Employee: ${dto.employeeName}`,
+  ].join("\n");
 
   const totals: DocumentPdfTotals[] = [
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
@@ -187,7 +191,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
       ].find(p => fs.existsSync(p)) || "",
     },
     documentInfoLeft: [
-      { label: "Credit Note No", value: dto.creditNoteNumber },
+      { label: "Credit Invoice No", value: dto.creditNoteNumber },
       { label: "Date", value: dto.creditNoteDate },
       { label: "Reference Type", value: "Purchase Order" },
       { label: "PO Number", value: dto.poNumber },
@@ -246,7 +250,11 @@ export async function generateDebitNotePdf(debitNoteId: string) {
   const igstRate = Number(dto.igst || 0) > 0 ? totalRate : 0;
   const cgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
   const sgstRate = Number(dto.igst || 0) > 0 ? 0 : Number((totalRate / 2).toFixed(2));
-  const description = `Debit note raised against Invoice No: ${dto.referenceInvoiceNumber}, dated ${dto.referenceInvoiceDate}, Employee Name: ${dto.employeeName}.`;
+  const refTypeLabel = dto.referenceInvoiceKind === "TRAVEL_INVOICE" ? "Travel Invoice" : "Invoice";
+  const description = [
+    `Rejection of ${refTypeLabel} Due to change in value`,
+    `Selected ${refTypeLabel} during Debit Note creation - No: ${dto.referenceInvoiceNumber} | Date: ${dto.referenceInvoiceDate} | Employee: ${dto.employeeName}`,
+  ].join("\n");
 
   const totals: DocumentPdfTotals[] = [
     { label: "Taxable Value", amount: Number(dto.taxableAmount || 0) },
@@ -286,7 +294,7 @@ export async function generateDebitNotePdf(debitNoteId: string) {
       logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
     },
     documentInfoLeft: [
-      { label: "Debit Note No", value: dto.debitNoteNumber },
+      { label: "Debit Invoice No", value: dto.debitNoteNumber },
       { label: "Date", value: dto.debitNoteDate },
       { label: "Reference Type", value: "Purchase Order" },
       { label: "PO Number", value: dto.poNumber },

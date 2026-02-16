@@ -29,9 +29,9 @@ export default function CreateTravelInvoicePage() {
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [form, setForm] = useState<any>({ items: [], status: "DRAFT", trNumber: "" });
   const [billsEnabled, setBillsEnabled] = useState(false);
-  const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced">("billsSubmitted");
+  const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission">("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
-  const [bills, setBills] = useState<Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }>>([]);
+  const [bills, setBills] = useState<Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }>>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -85,15 +85,14 @@ export default function CreateTravelInvoicePage() {
     }));
   }
 
-  function recalcBills(nextBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }>) {
+  function recalcBills(nextBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }>) {
     const submitted = nextBills.filter((b) => b.type === "billsSubmitted").reduce((sum, b) => sum + b.amount, 0);
     const pending = nextBills.filter((b) => b.type === "billsPendingSubmission").reduce((sum, b) => sum + b.amount, 0);
-    const notInvoiced = nextBills.filter((b) => b.type === "billsNotYetInvoiced").reduce((sum, b) => sum + b.amount, 0);
     setForm((prev: any) => ({
       ...prev,
       billsSubmitted: submitted,
       billsPendingSubmission: pending,
-      billsNotYetInvoiced: notInvoiced,
+      billsNotYetInvoiced: 0,
     }));
   }
 
@@ -312,8 +311,7 @@ export default function CreateTravelInvoicePage() {
                     onChange={(e) => setBillType(e.target.value as any)}
                   >
                     <option value="billsSubmitted">Bills Submitted</option>
-                    <option value="billsPendingSubmission">Bills Pending Submission</option>
-                    <option value="billsNotYetInvoiced">Bills Not Yet Invoiced</option>
+                    <option value="billsPendingSubmission">Bills Pending Invoicing</option>
                   </select>
                 </div>
                 <div>
@@ -343,7 +341,7 @@ export default function CreateTravelInvoicePage() {
                   </button>
                 </div>
                 <div className="col-span-3 text-xs text-textMuted">
-                  Current: Submitted {form.billsSubmitted || 0} - Pending {form.billsPendingSubmission || 0} - Not Yet Invoiced {form.billsNotYetInvoiced || 0}
+                  Current: Submitted {form.billsSubmitted || 0} - Pending Invoicing {form.billsPendingSubmission || 0}
                 </div>
                 {bills.length > 0 && (
                   <div className="col-span-3">
@@ -367,9 +365,7 @@ export default function CreateTravelInvoicePage() {
                               <td>
                                 {b.type === "billsSubmitted"
                                   ? "Bills Submitted"
-                                  : b.type === "billsPendingSubmission"
-                                    ? "Bills Pending Submission"
-                                    : "Bills Not Yet Invoiced"}
+                                  : "Bills Pending Invoicing"}
                               </td>
                               <td className="amount-cell text-center">{b.amount}</td>
                               <td className="text-center">

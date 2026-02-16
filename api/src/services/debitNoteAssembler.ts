@@ -10,6 +10,7 @@ export type DebitNotePrintDTO = {
   total: number;
   referenceInvoiceNumber: string;
   referenceInvoiceDate: string;
+  referenceInvoiceKind: "INVOICE" | "TRAVEL_INVOICE";
   employeeName: string;
   referenceInvoiceIrn?: string;
   poNumber: string;
@@ -59,7 +60,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
     where: { id: debitNoteId },
     include: {
       irnRecord: true,
-      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true, purchaseOrder: true, employee: true } },
+      referenceInvoice: { include: { irnRecord: true, companySnapshot: true, account: true, purchaseOrder: true, employee: true, travelItems: { select: { id: true }, take: 1 } } },
     },
   });
   if (!note) throw new Error("Debit note not found");
@@ -87,6 +88,7 @@ export async function assembleDebitNotePrint(debitNoteId: string): Promise<Debit
     referenceInvoiceDate: referenceInvoice.invoiceDate
       ? referenceInvoice.invoiceDate.toISOString().slice(0, 10)
       : "-",
+    referenceInvoiceKind: referenceInvoice.travelItems?.length ? "TRAVEL_INVOICE" : "INVOICE",
     employeeName: referenceInvoice.employee?.name || "-",
     referenceInvoiceIrn: note.referenceInvoiceIrn || referenceInvoice.irnRecord?.irnNumber || undefined,
     poNumber: referenceInvoice.purchaseOrder?.poNumber || "-",

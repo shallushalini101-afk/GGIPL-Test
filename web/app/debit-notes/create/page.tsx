@@ -7,6 +7,7 @@ import { apiFetch } from "../../../lib/api";
 import { extractFieldErrors } from "../../../lib/validationErrors";
 import { useToast } from "../../../components/ToastProvider";
 import { Plus, AlertTriangle } from "lucide-react";
+import { SearchableSelect } from "../../../components/ui/SearchableSelect";
 
 export default function CreateDebitNotePage() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function CreateDebitNotePage() {
   function onInvoiceChange(id: string) {
     const invoice = invoices.find((inv) => inv.id === id) || null;
     setSelectedInvoice(invoice);
-    setForm({ ...form, referenceInvoiceId: id });
+    setForm((prev: any) => ({ ...prev, referenceInvoiceId: id }));
   }
 
   function onPoChange(poId: string) {
@@ -62,6 +63,12 @@ export default function CreateDebitNotePage() {
     const parts = [po.poNumber, project, employees].filter(Boolean);
     return parts.join(" - ");
   };
+
+  const poOptions = pos.map((po) => ({ value: po.id, label: poLabel(po) }));
+  const invoiceOptions = availableInvoices.map((inv) => ({
+    value: inv.id,
+    label: `${inv.invoiceNumber}${inv.employee?.name ? ` - ${inv.employee.name}` : ""}`,
+  }));
 
   function getInvoiceSlab() {
     const items = selectedInvoice?.items || [];
@@ -130,33 +137,29 @@ export default function CreateDebitNotePage() {
           <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Purchase Order</label>
-              <select
-                className="input mt-2"
-                value={form.poId || ""}
-                onChange={(e) => onPoChange(e.target.value)}
-              >
-                <option value="">Select PO</option>
-                {pos.map((po) => (
-                  <option key={po.id} value={po.id}>{poLabel(po)}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <SearchableSelect
+                  options={poOptions}
+                  value={form.poId || ""}
+                  onChange={onPoChange}
+                  placeholder="Search and select PO..."
+                  error={!!fieldErrors.poId}
+                />
+              </div>
               {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Reference Invoice</label>
-              <select
-                className="input mt-2"
-                value={form.referenceInvoiceId || ""}
-                onChange={(e) => onInvoiceChange(e.target.value)}
-                disabled={!form.poId}
-              >
-                <option value="">{form.poId ? "Select Invoice" : "Select PO first"}</option>
-                {availableInvoices.map((inv) => (
-                  <option key={inv.id} value={inv.id}>
-                    {inv.invoiceNumber}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <SearchableSelect
+                  options={invoiceOptions}
+                  value={form.referenceInvoiceId || ""}
+                  onChange={onInvoiceChange}
+                  placeholder={form.poId ? "Search and select invoice..." : "Select PO first"}
+                  disabled={!form.poId}
+                  error={!!fieldErrors.referenceInvoiceId}
+                />
+              </div>
               {fieldErrors.referenceInvoiceId && <div className="form-error mt-1">{fieldErrors.referenceInvoiceId}</div>}
             </div>
             <div>
@@ -176,9 +179,12 @@ export default function CreateDebitNotePage() {
           {slabInvalid && <div className="form-error mt-2">Invoice has multiple GST slabs. Debit note requires a single slab.</div>}
           {message && <div className="form-error mt-3">{message}</div>}
           <div className="mt-4 flex gap-3">
-            <button className="btn-icon" onClick={onCreate} disabled={saving || slabInvalid}>
+            <button className="btn-action btn-action-create" onClick={onCreate} disabled={saving || slabInvalid}>
               {saving ? <div className="spinner" /> : <Plus className="h-5 w-5" />}
               <span>{saving ? "Creating..." : "Create Debit Note"}</span>
+            </button>
+            <button className="btn-black" type="button" onClick={() => router.back()}>
+              Cancel
             </button>
           </div>
         </div>

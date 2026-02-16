@@ -6,7 +6,7 @@ import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
 import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { SearchInput } from "../../components/SearchInput";
-import { Plus, Receipt, Trash2, Eye, Download, Send, Pencil } from "lucide-react";
+import { Plus, Receipt, Trash2, Eye, Download, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { highlight } from "../../lib/search";
 import { formatCurrency } from "../../lib/formatCurrency";
@@ -121,7 +121,7 @@ export default function DebitNotesPage() {
             </h2>
             <div className="flex items-center gap-3">
               <SearchInput className="max-w-sm" placeholder="Search debit notes..." value={search} onChange={setSearch} />
-              <button className="btn-icon" onClick={() => { router.push("/debit-notes/create"); }}>
+              <button className="btn-action btn-action-create" onClick={() => { router.push("/debit-notes/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create</span>
               </button>
@@ -134,6 +134,11 @@ export default function DebitNotesPage() {
           <DataTable
             columns={[
               {
+                key: "sr",
+                header: "#",
+                render: (_note, idx) => <span className="text-textMuted font-mono text-sm">{(idx + 1).toString().padStart(2, "0")}</span>,
+              },
+              {
                 key: "debitNoteNumber",
                 label: "Debit Note",
                 sortable: true,
@@ -145,13 +150,9 @@ export default function DebitNotesPage() {
                 ),
                 render: (note) => (
                   <div className="space-y-1">
-                    <button
-                      className="cell-title text-primary underline text-left font-bold"
-                      type="button"
-                      onClick={() => (router.push(`/debit-notes/${note.id}`))}
-                    >
+                    <span className="cell-title text-left font-bold">
                       {highlight(note.debitNoteNumber, search)}
-                    </button>
+                    </span>
                     <div className="cell-subtle text-xs">
                       {note.referenceInvoice?.purchaseOrder?.id ? (
                         <button
@@ -210,9 +211,10 @@ export default function DebitNotesPage() {
                   <div className="table-actions">
                     <IconButton
                       icon={<Pencil className="h-4 w-4" />}
-                      tooltip="Edit"
+                      tooltip={note.status === "DRAFT" ? "Edit" : "Edit locked after IRN generation/cancellation"}
                       onClick={() => (router.push(`/debit-notes/${note.id}`))}
                       ariaLabel="Edit"
+                      disabled={note.status !== "DRAFT"}
                     />
                     <IconButton
                       icon={<Eye className="h-4 w-4" />}

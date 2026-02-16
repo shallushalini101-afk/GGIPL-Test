@@ -43,7 +43,7 @@ export default function TravelDashboardPage() {
       "Invoices Raised",
       "Amendments Needed",
       "Bills Submitted",
-      "Bills Pending Submission",
+      "Bills Pending Invoicing",
       "Bills Paid",
       "Remaining Balance",
     ];
@@ -166,7 +166,7 @@ export default function TravelDashboardPage() {
             { key: "raised", header: <span className="amount-cell block w-full">Invoices Raised</span>, sortable: true, render: (r) => formatCurrency(r.invoicesRaised), className: "amount-cell" },
             { key: "amendments", header: <span className="amount-cell block w-full">Amendments Needed</span>, sortable: true, render: (r) => formatCurrency(r.amendmentsNeeded), className: "amount-cell" },
             { key: "submitted", header: <span className="amount-cell block w-full">Bills Submitted</span>, sortable: true, render: (r) => formatCurrency(r.billsSubmitted), className: "amount-cell" },
-            { key: "pendingSubmission", header: <span className="amount-cell block w-full">Bills Pending Submission</span>, sortable: true, render: (r) => formatCurrency(r.billsPendingSubmission), className: "amount-cell" },
+            { key: "pendingSubmission", header: <span className="amount-cell block w-full">Bills Pending Invoicing</span>, sortable: true, render: (r) => formatCurrency(r.billsPendingSubmission), className: "amount-cell" },
             { key: "paid", header: <span className="amount-cell block w-full">Bills Paid</span>, sortable: true, render: (r) => formatCurrency(r.billsPaid), className: "amount-cell" },
             { key: "balance", header: <span className="amount-cell block w-full">Remaining Balance</span>, sortable: true, render: (r) => formatCurrency(r.remainingBalance), className: "amount-cell" },
           ]}

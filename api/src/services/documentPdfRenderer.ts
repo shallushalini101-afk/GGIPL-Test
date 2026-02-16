@@ -188,7 +188,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     // --- IRN Section ---
     doc.rect(MARGIN, y, CONTENT_WIDTH, 15).stroke(); // Header
-    doc.fontSize(9).font("Helvetica-Bold").text("e-Service Invoice details", MARGIN, y + 3, { width: CONTENT_WIDTH, align: "center" });
+    doc.fontSize(9).font("Helvetica-Bold").text(dto.sectionTitle || "e-Service Invoice details", MARGIN, y + 3, { width: CONTENT_WIDTH, align: "center" });
     y += 15;
 
     const irnBoxHeight = 85;
@@ -232,7 +232,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     // Col 1
     let cy = y + 4;
-    const docNoItem = dto.documentInfoLeft.find(i => /Invoice No|Credit Note No|Debit Note No/i.test(i.label))
+    const docNoItem = dto.documentInfoLeft.find(i => /Invoice No|Credit Note No|Debit Note No|Credit Invoice No|Debit Invoice No/i.test(i.label))
       || dto.documentInfoLeft.find(i => i.label.includes("No"));
     const docNoLabel = docNoItem ? docNoItem.label : "Invoice No";
     const docNoValue = docNoItem ? docNoItem.value : (dto.invoiceNumber || "-");

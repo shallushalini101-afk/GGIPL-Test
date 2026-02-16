@@ -153,16 +153,17 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID" });
   }
   if (existing.irnRecord || existing.status === "CANCELLED") {
-    const statusOnlyWhitelist = new Set(["status"]);
-    const hasDisallowed = Object.keys(data).some((key) => !statusOnlyWhitelist.has(key));
+    const billsOnlyWhitelist = new Set(["billsSubmitted", "billsPendingSubmission"]);
+    const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
-      return res.status(400).json({ message: "Only status can be edited after IRN generation or cancellation." });
+      return res.status(400).json({ message: "Only billsSubmitted and billsPendingSubmission can be edited after IRN generation or cancellation." });
     }
 
     const invoice = await prisma.travelInvoice.update({
       where: { id },
       data: {
-        status: data.status ?? existing.status,
+        billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
+        billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
       },
       include: { items: true },
     });
@@ -173,14 +174,14 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       action: AuditAction.UPDATE,
       userId: req.user!.id,
       before: existing,
-      after: { ...invoice, auditReason: "Status correction after IRN generation/cancellation" },
+      after: { ...invoice, auditReason: "Bills correction after IRN generation/cancellation" },
     });
 
     return res.json(invoice);
   }
 
   if (existing.status !== "DRAFT") {
-    const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status"]);
+    const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status", "billsSubmitted", "billsPendingSubmission"]);
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
     if (hasDisallowed) {
       return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
@@ -216,6 +217,8 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         trNumber: data.trNumber ?? existing.trNumber,
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
         status: data.status ?? existing.status,
+        billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
+        billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
       },
       include: { items: true },
     });

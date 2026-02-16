@@ -38,9 +38,9 @@ export default function TravelInvoiceDetailPage() {
   const [pos, setPos] = useState<any[]>([]);
   const [poEmployeeIds, setPoEmployeeIds] = useState<string[]>([]);
   const [billsEnabled, setBillsEnabled] = useState(false);
-  const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced">("billsSubmitted");
+  const [billType, setBillType] = useState<"billsSubmitted" | "billsPendingSubmission">("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
-  const [bills, setBills] = useState<Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }>>([]);
+  const [bills, setBills] = useState<Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }>>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -91,7 +91,7 @@ export default function TravelInvoiceDetailPage() {
       billsPendingSubmission: Number(data.billsPendingSubmission || 0),
       amendmentNeeded: Number(data.amendmentNeeded || 0),
       invoicesRaised: Number(data.invoicesRaised || 0),
-      billsNotYetInvoiced: Number(data.billsNotYetInvoiced || 0),
+      billsNotYetInvoiced: 0,
       poBalanceRemaining: Number(data.poBalanceRemaining || 0),
       items: (data.items || []).map((item: any) => ({
         category: item.category || "Flight",
@@ -105,10 +105,9 @@ export default function TravelInvoiceDetailPage() {
         amount: Number(item.amount || 0),
       })),
     });
-    const initialBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }> = [];
+    const initialBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }> = [];
     if (Number(data.billsSubmitted || 0) > 0) initialBills.push({ type: "billsSubmitted", amount: Number(data.billsSubmitted) });
     if (Number(data.billsPendingSubmission || 0) > 0) initialBills.push({ type: "billsPendingSubmission", amount: Number(data.billsPendingSubmission) });
-    if (Number(data.billsNotYetInvoiced || 0) > 0) initialBills.push({ type: "billsNotYetInvoiced", amount: Number(data.billsNotYetInvoiced) });
     setBills(initialBills);
     setBillsEnabled(initialBills.length > 0);
     setBillType("billsSubmitted");
@@ -143,21 +142,45 @@ export default function TravelInvoiceDetailPage() {
     return { subtotal, total, cgst, sgst };
   }
 
-  function recalcBills(nextBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission" | "billsNotYetInvoiced"; amount: number }>) {
+  function recalcBills(nextBills: Array<{ type: "billsSubmitted" | "billsPendingSubmission"; amount: number }>) {
     const submitted = nextBills.filter((b) => b.type === "billsSubmitted").reduce((sum, b) => sum + b.amount, 0);
     const pending = nextBills.filter((b) => b.type === "billsPendingSubmission").reduce((sum, b) => sum + b.amount, 0);
-    const notInvoiced = nextBills.filter((b) => b.type === "billsNotYetInvoiced").reduce((sum, b) => sum + b.amount, 0);
     setForm((prev: any) => ({
       ...prev,
       billsSubmitted: submitted,
       billsPendingSubmission: pending,
-      billsNotYetInvoiced: notInvoiced,
+      billsNotYetInvoiced: 0,
     }));
+  }
+
+  async function onSaveBillsOnly() {
+    if (!form) return;
+    try {
+      setSaving(true);
+      await apiFetch(`/travel-invoices/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          billsSubmitted: Number(form.billsSubmitted || 0),
+          billsPendingSubmission: Number(form.billsPendingSubmission || 0),
+        }),
+      });
+      await load();
+      toast.push("Bills updated.", "success");
+      setDirty(false);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to update bills.", "error");
+    } finally {
+      setSaving(false);
+    }
   }
 
 
   async function onSaveDraft() {
     if (!form) return;
+    if (invoice?.irnRecord || invoice?.status === "CANCELLED") {
+      await onSaveBillsOnly();
+      return;
+    }
     if (invoice?.status !== "DRAFT") {
       await onSaveStatus();
       return;
@@ -183,7 +206,7 @@ export default function TravelInvoiceDetailPage() {
         billsPendingSubmission: Number(form.billsPendingSubmission || 0),
         amendmentNeeded: Number(form.amendmentNeeded || 0),
         invoicesRaised: Number(form.invoicesRaised || 0),
-        billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
+        billsNotYetInvoiced: 0,
         poBalanceRemaining: Number(form.poBalanceRemaining || 0),
         items: invoice.irnRecord ? undefined : (form.items || []).map((it: any) => ({ ...it, gstRate })),
       };
@@ -227,6 +250,7 @@ export default function TravelInvoiceDetailPage() {
   const canEditStatus = true;
   const statusChanged = form?.status && form.status !== normalizeWorkflowStatus(invoice.status);
   const isDraft = normalizeWorkflowStatus(invoice.status) === "DRAFT";
+  const billsEditableOnly = !!invoice.irnRecord || invoice.status === "CANCELLED";
 
   const poOptions: AutocompleteOption[] = pos.map((p) => {
     const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
@@ -294,7 +318,7 @@ export default function TravelInvoiceDetailPage() {
                       }));
                       setDirty(true);
                     }}
-                    disabled={!!invoice.irnRecord}
+                    disabled={billsEditableOnly}
                     placeholder="Search PO..."
                   />
                 </div>
@@ -313,7 +337,7 @@ export default function TravelInvoiceDetailPage() {
                       setForm({ ...form, employeeId: val });
                       setDirty(true);
                     }}
-                    disabled={!!invoice.irnRecord}
+                    disabled={billsEditableOnly}
                     placeholder="Search employee..."
                   />
                 </div>
@@ -332,7 +356,7 @@ export default function TravelInvoiceDetailPage() {
                     setForm({ ...form, invoiceDate: val });
                     setDirty(true);
                   }}
-                  disabled={!!invoice.irnRecord}
+                    disabled={billsEditableOnly}
                 />
               ) : (
                 <div className="text-base font-medium mt-1">{formatDate(invoice.invoiceDate)}</div>
@@ -348,6 +372,7 @@ export default function TravelInvoiceDetailPage() {
                     setForm({ ...form, status: e.target.value });
                     setDirty(true);
                   }}
+                  disabled={billsEditableOnly}
                 >
                   <option value="DRAFT">DRAFT</option>
                   <option value="SUBMITTED">SUBMITTED</option>
@@ -393,7 +418,7 @@ export default function TravelInvoiceDetailPage() {
                     setDirty(true);
                   }
                 }}
-                disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                disabled={!editMode || (!isDraft && !billsEditableOnly)}
               />
               Add Bills (optional)
             </label>
@@ -405,11 +430,10 @@ export default function TravelInvoiceDetailPage() {
                     className="input mt-2"
                     value={billType}
                     onChange={(e) => setBillType(e.target.value as any)}
-                    disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                    disabled={!editMode || (!isDraft && !billsEditableOnly)}
                   >
                     <option value="billsSubmitted">Bills Submitted</option>
-                    <option value="billsPendingSubmission">Bills Pending Submission</option>
-                    <option value="billsNotYetInvoiced">Bills Not Yet Invoiced</option>
+                    <option value="billsPendingSubmission">Bills Pending Invoicing</option>
                   </select>
                 </div>
                 <div>
@@ -420,14 +444,14 @@ export default function TravelInvoiceDetailPage() {
                     placeholder="e.g., 5000"
                     value={billAmount}
                     onChange={(e) => setBillAmount(e.target.value === "" ? "" : Number(e.target.value))}
-                    disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                    disabled={!editMode || (!isDraft && !billsEditableOnly)}
                   />
                 </div>
                 <div className="flex items-end">
                   <button
                     className="btn w-full"
                     type="button"
-                    disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                    disabled={!editMode || (!isDraft && !billsEditableOnly)}
                     onClick={() => {
                       const amount = Number(billAmount || 0);
                       if (!amount) return;
@@ -442,7 +466,7 @@ export default function TravelInvoiceDetailPage() {
                   </button>
                 </div>
                 <div className="col-span-3 text-xs text-textMuted">
-                  Current: Submitted {form.billsSubmitted || 0} - Pending {form.billsPendingSubmission || 0} - Not Yet Invoiced {form.billsNotYetInvoiced || 0}
+                  Current: Submitted {form.billsSubmitted || 0} - Pending Invoicing {form.billsPendingSubmission || 0}
                 </div>
                 {bills.length > 0 && (
                   <div className="col-span-3">
@@ -466,9 +490,7 @@ export default function TravelInvoiceDetailPage() {
                               <td>
                                 {b.type === "billsSubmitted"
                                   ? "Bills Submitted"
-                                  : b.type === "billsPendingSubmission"
-                                    ? "Bills Pending Submission"
-                                    : "Bills Not Yet Invoiced"}
+                                  : "Bills Pending Invoicing"}
                               </td>
                               <td className="amount-cell text-center">{b.amount}</td>
                               <td className="text-center">
@@ -482,7 +504,7 @@ export default function TravelInvoiceDetailPage() {
                                     setDirty(true);
                                   }}
                                   ariaLabel="Delete"
-                                  disabled={!editMode || !isDraft || !!invoice.irnRecord}
+                                  disabled={!editMode || (!isDraft && !billsEditableOnly)}
                                 />
                               </td>
                             </tr>
@@ -503,7 +525,7 @@ export default function TravelInvoiceDetailPage() {
             <button
               className="btn-black h-8 px-3 flex items-center gap-1"
               type="button"
-              disabled={!!invoice.irnRecord}
+              disabled={billsEditableOnly}
               onClick={() => {
                 const nextItems = [
                   ...(form.items || []),
@@ -556,7 +578,7 @@ export default function TravelInvoiceDetailPage() {
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irnRecord}
+                          disabled={billsEditableOnly}
                         />
                         <DateInput
                           className="h-8 text-xs p-1 px-2"
@@ -568,7 +590,7 @@ export default function TravelInvoiceDetailPage() {
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irnRecord}
+                          disabled={billsEditableOnly}
                         />
                       </div>
                     </td>
@@ -583,7 +605,7 @@ export default function TravelInvoiceDetailPage() {
                           setForm({ ...form, items: nextItems });
                           setDirty(true);
                         }}
-                        disabled={!!invoice.irnRecord}
+                        disabled={billsEditableOnly}
                       />
                     </td>
                     <td>
@@ -597,7 +619,7 @@ export default function TravelInvoiceDetailPage() {
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irnRecord}
+                          disabled={billsEditableOnly}
                         >
                           <option value="Flight">Flight</option>
                           <option value="Hotel">Hotel</option>
@@ -614,7 +636,7 @@ export default function TravelInvoiceDetailPage() {
                             setForm({ ...form, items: nextItems });
                             setDirty(true);
                           }}
-                          disabled={!!invoice.irnRecord}
+                          disabled={billsEditableOnly}
                         />
                       </div>
                     </td>
@@ -632,7 +654,7 @@ export default function TravelInvoiceDetailPage() {
                           setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                           setDirty(true);
                         }}
-                        disabled={!!invoice.irnRecord}
+                        disabled={billsEditableOnly}
                       />
                     </td>
                     <td>
@@ -649,7 +671,7 @@ export default function TravelInvoiceDetailPage() {
                           setForm({ ...form, items: nextItems, subtotal, total, cgst, sgst });
                           setDirty(true);
                         }}
-                        disabled={!!invoice.irnRecord}
+                        disabled={billsEditableOnly}
                       />
                     </td>
                     <td className="text-right font-bold text-textPrimary">
@@ -666,7 +688,7 @@ export default function TravelInvoiceDetailPage() {
                           setDirty(true);
                         }}
                         ariaLabel="Remove"
-                        disabled={!!invoice.irnRecord}
+                        disabled={billsEditableOnly}
                       />
                     </td>
                   </tr>
@@ -698,13 +720,13 @@ export default function TravelInvoiceDetailPage() {
             onClick={openPdf}
             ariaLabel="Download PDF"
           />
-          {editMode && isDraft && (
+          {editMode && (isDraft || billsEditableOnly) && (
             <IconButton
               icon={<Save className="h-4 w-4" />}
-              tooltip="Save Draft"
-              onClick={onSaveDraft}
+              tooltip={billsEditableOnly ? "Save Bills" : "Save Draft"}
+              onClick={billsEditableOnly ? onSaveBillsOnly : onSaveDraft}
               disabled={saving || !dirty}
-              ariaLabel="Save Draft"
+              ariaLabel={billsEditableOnly ? "Save Bills" : "Save Draft"}
               className="btn-action-success"
             />
           )}

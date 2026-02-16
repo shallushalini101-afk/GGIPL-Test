@@ -75,21 +75,19 @@ export async function travelDashboard(_req: Request, res: Response) {
     entry.invoicesRaised = Math.max(entry.invoicesRaised, Number(rec.totalInvoiced || 0));
   }
 
-  // 3. Aggregate from TravelInvoices (actual values entered in invoice forms)
+  // 3. Aggregate from TravelInvoices (use explicit values entered in travel invoice forms)
   for (const inv of invoices) {
     if (inv.status === "CANCELLED") continue;
     const entry = ensureEntry(inv.poId, inv.employeeId, inv.purchaseOrder.poNumber, inv.purchaseOrder.poDate, inv.employee.name);
-    // Show bill amounts directly from travel invoices:
-    // prefer explicit billsSubmitted, fallback to invoice total when bills section wasn't filled.
-    const explicitBills = Number(inv.billsSubmitted || 0);
-    const billAmount = explicitBills > 0 ? explicitBills : Number(inv.total || 0);
+    const submittedAmount = Number(inv.billsSubmitted || 0);
+    const pendingSubmissionAmount = Number(inv.billsPendingSubmission || 0);
     if (inv.status === "PAID") {
-      entry.billsPaid += billAmount;
-    } else if (inv.status === "SUBMITTED") {
-      entry.billsSubmitted += billAmount;
+      entry.billsPaid += submittedAmount;
+    } else {
+      entry.billsSubmitted += submittedAmount;
     }
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
-    entry.billsPendingSubmission += Number(inv.billsPendingSubmission || 0);
+    entry.billsPendingSubmission += pendingSubmissionAmount;
     if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
 
@@ -107,7 +105,7 @@ export async function travelDashboard(_req: Request, res: Response) {
     const actualAdvanceTotal = advancesSummary.get(key) ?? row.advancePaid;
 
     const totalAllowed = row.totalAllowed;
-    const billsSubmitted = row.billsSubmitted;
+    const billsSubmitted = row.billsSubmitted + row.billsPaid;
     const invoicesRaised = row.invoicesRaised;
 
     const billsPending = Math.max(0, totalAllowed - billsSubmitted);
