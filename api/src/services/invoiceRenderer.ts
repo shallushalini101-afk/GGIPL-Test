@@ -122,8 +122,8 @@ export async function renderInvoicePdf(dto: InvoicePrintDTO) {
   doc.text(`Range : ${gstRange}`, mid, y + 8)
     .text(`Division : ${gstDivision}`, mid, y + 24)
     .text(`Commissionerate : ${gstCommissionerate}`, mid, y + 40, { width: pageWidth / 2 - 12 })
-    .text(`Date : ${invoiceDate}`, mid, y + 58);
-  doc.text(`P.O. Date : ${poDate}`, mid, y + 70 - 12);
+    .text(`Date : ${invoiceDate}`, mid, y + 52)
+    .text(`P.O. Date : ${poDate}`, mid, y + 64);
   y += infoBoxHeight;
 
   // DYNAMIC BUYER/CONSIGNEE BLOCKS

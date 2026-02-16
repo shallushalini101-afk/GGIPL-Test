@@ -237,7 +237,9 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const docNoLabel = docNoItem ? docNoItem.label : "Invoice No";
     const docNoValue = docNoItem ? docNoItem.value : (dto.invoiceNumber || "-");
 
-    const poNoItem = dto.documentInfoLeft.find(i => /P\.?O\.? (No|Number)/i.test(i.label)) || dto.documentInfoLeft.find(i => i.label.includes("PO"));
+    const poNoItem =
+      dto.documentInfoLeft.find(i => /P\.?\s*O\.?\s*(No\.?|Number)/i.test(i.label)) ||
+      dto.documentInfoLeft.find(i => /PO/i.test(i.label));
     const poNoLabel = "P.O. No.";
     const poNoValue = poNoItem ? poNoItem.value : (dto.poNumber || "-");
 
@@ -258,7 +260,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       || dto.documentInfoLeft.find(i => i.label === "Date");
     const dateValue = dateItem ? dateItem.value : (dto.invoiceDate || "-");
 
-    const poDateItem = dto.documentInfoRight.find(i => /PO Date/i.test(i.label));
+    const poDateItem = dto.documentInfoRight.find(i => /P\.?\s*O\.?\s*Date/i.test(i.label));
     const poDateValue = poDateItem ? poDateItem.value : (dto.poDate || "-");
 
     doc.font("Helvetica-Bold").text("PAN No", c2x, cy).font("Helvetica").text(`: ${text(dto.company.pan)}`, c2x + 50, cy); cy += rowH;
@@ -336,6 +338,15 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const tableTopY = y;
     const items = dto.items.length > 0 ? dto.items : [{ description: "-", hsnSac: "-", quantity: 0, unit: "-", rate: 0, taxableAmount: 0, cgstRate: 0, sgstRate: 0, igstRate: 0 }];
 
+    const calcCgst = (item: DocumentPdfItem) => Number((item.cgstAmount ?? (item.taxableAmount * (item.cgstRate / 100))) || 0);
+    const calcSgst = (item: DocumentPdfItem) => Number((item.sgstAmount ?? (item.taxableAmount * (item.sgstRate / 100))) || 0);
+    const calcIgst = (item: DocumentPdfItem) => Number((item.igstAmount ?? (item.taxableAmount * (item.igstRate / 100))) || 0);
+    const calcTotal = (item: DocumentPdfItem) => {
+      const explicit = Number(item.totalAmount ?? 0);
+      if (explicit > 0) return explicit;
+      return Number(item.taxableAmount || 0) + calcCgst(item) + calcSgst(item) + calcIgst(item);
+    };
+
     // Pin footer to bottom
     const FOOTER_RESERVED = 220;
     const targetTableEndY = PAGE_HEIGHT - MARGIN - FOOTER_RESERVED;
@@ -369,10 +380,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
           case 4: return item.unit;
           case 5: return rupee(item.rate);
           case 6: return rupee(item.taxableAmount);
-          case 7: return `${item.cgstRate || 0}   ${rupee(item.cgstAmount ?? (item.taxableAmount * (item.cgstRate / 100)))}`;
-          case 8: return `${item.sgstRate || 0}   ${rupee(item.sgstAmount ?? (item.taxableAmount * (item.sgstRate / 100)))}`;
-          case 9: return `${item.igstRate || 0}   ${rupee(item.igstAmount ?? (item.taxableAmount * (item.igstRate / 100)))}`;
-          case 10: return rupee(item.totalAmount ?? 0);
+          case 7: return `${item.cgstRate || 0}   ${rupee(calcCgst(item))}`;
+          case 8: return `${item.sgstRate || 0}   ${rupee(calcSgst(item))}`;
+          case 9: return `${item.igstRate || 0}   ${rupee(calcIgst(item))}`;
+          case 10: return rupee(calcTotal(item));
           default: return "";
         }
       };
@@ -412,15 +423,15 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
         doc.font("Helvetica-Bold").text(rupee(totTaxable), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
       if (i === 7) {
-        const tot = items.reduce((sum, it) => sum + Number(it.cgstAmount ?? (it.taxableAmount * (it.cgstRate / 100))), 0);
+        const tot = items.reduce((sum, it) => sum + calcCgst(it), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
       if (i === 8) {
-        const tot = items.reduce((sum, it) => sum + Number(it.sgstAmount ?? (it.taxableAmount * (it.sgstRate / 100))), 0);
+        const tot = items.reduce((sum, it) => sum + calcSgst(it), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
       if (i === 10) {
-        const tot = items.reduce((sum, it) => sum + Number(it.totalAmount || 0), 0);
+        const tot = items.reduce((sum, it) => sum + calcTotal(it), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
       cx += w;
@@ -437,8 +448,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const labelW = cw[7] + cw[8] + cw[9];
     const valW = cw[10];
     const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
-    const totTax = items.reduce((sum, it) => sum + (it.cgstAmount || 0) + (it.sgstAmount || 0) + (it.igstAmount || 0), 0);
-    const grandTot = items.reduce((sum, it) => sum + Number(it.totalAmount || 0), 0);
+    const totTax = items.reduce((sum, it) => sum + calcCgst(it) + calcSgst(it) + calcIgst(it), 0);
+    const grandTot = items.reduce((sum, it) => sum + calcTotal(it), 0);
 
     doc.font("Helvetica").fontSize(8).text("Taxable Value", summaryX + 5, y + 6, { width: labelW - 10, align: "right" });
     doc.font("Helvetica-Bold").text(rupee(totTaxable), summaryX + labelW, y + 6, { width: valW - 4, align: "center" });

@@ -7,6 +7,8 @@ import { generateTravelInvoicePdf } from "../services/travelPdfService";
 import { documentIrnService } from "../services/documentIrnService";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
 
+const INTERNAL_WORKFLOW_STATUSES = new Set(["DRAFT", "SUBMITTED", "PAID"]);
+
 export async function listTravelInvoices(req: Request, res: Response) {
   const { dateFrom, dateTo, employeeId } = req.query as any;
   const filters: any = {};
@@ -37,6 +39,9 @@ export async function getTravelInvoice(req: Request, res: Response) {
 
 export async function createTravelInvoice(req: Request, res: Response) {
   const data = req.body as any;
+  if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
+    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID" });
+  }
   const trNumber = String(data.trNumber || "").trim();
   if (!trNumber) {
     return res.status(400).json({ message: "Travel invoice number is required" });
@@ -142,11 +147,38 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const existing = await prisma.travelInvoice.findUnique({ where: { id }, include: { items: true, irnRecord: true } });
   if (!existing) return res.status(404).json({ message: "Travel invoice not found" });
-  if (existing.status === "CANCELLED") {
-    return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
-  }
 
   const data = req.body as any;
+  if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
+    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID" });
+  }
+  if (existing.irnRecord || existing.status === "CANCELLED") {
+    const statusOnlyWhitelist = new Set(["status"]);
+    const hasDisallowed = Object.keys(data).some((key) => !statusOnlyWhitelist.has(key));
+    if (hasDisallowed) {
+      return res.status(400).json({ message: "Only status can be edited after IRN generation or cancellation." });
+    }
+
+    const invoice = await prisma.travelInvoice.update({
+      where: { id },
+      data: {
+        status: data.status ?? existing.status,
+      },
+      include: { items: true },
+    });
+
+    await logAudit({
+      entityType: "TravelInvoice",
+      entityId: invoice.id,
+      action: AuditAction.UPDATE,
+      userId: req.user!.id,
+      before: existing,
+      after: { ...invoice, auditReason: "Status correction after IRN generation/cancellation" },
+    });
+
+    return res.json(invoice);
+  }
+
   if (existing.status !== "DRAFT") {
     const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status"]);
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));

@@ -18,7 +18,7 @@ export const travelInvoiceSchema = z.object({
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
   invoiceDate: z.string().min(1),
-  status: z.enum(["DRAFT", "SUBMITTED", "PAID", "ISSUED", "CANCELLED"]).optional(),
+  status: z.enum(["DRAFT", "SUBMITTED", "PAID"]).optional(),
   subtotal: positiveMoneyField,
   cgst: moneyField,
   sgst: moneyField,

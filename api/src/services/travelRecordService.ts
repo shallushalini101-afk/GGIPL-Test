@@ -80,3 +80,17 @@ export async function applyTravelInvoice(params: { poId: string; employeeId: str
     data: { totalInvoiced: { increment: amount } },
   });
 }
+
+export async function syncAdvanceUsage(params: { poId: string; employeeId: string }) {
+  const { poId, employeeId } = params;
+  const aggregate = await prisma.travelAdvance.aggregate({
+    where: { poId, employeeId },
+    _sum: { amount: true },
+  });
+  const totalAdvance = Number(aggregate._sum.amount || 0);
+
+  await prisma.travelRecord.updateMany({
+    where: { poId, employeeId },
+    data: { advancePaid: totalAdvance },
+  });
+}

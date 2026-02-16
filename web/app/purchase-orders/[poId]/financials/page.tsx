@@ -6,7 +6,7 @@ import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { formatCurrency } from "../../../../lib/formatCurrency";
 import { useToast } from "../../../../components/ToastProvider";
-import { FileText, Wallet, Plane, Plus, Eye, ArrowLeft, Download } from "lucide-react";
+import { FileText, Wallet, Plane, Plus, Eye, ArrowLeft, Download, Pencil, Trash2 } from "lucide-react";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { formatDate } from "../../../../lib/dateUtils";
 
@@ -33,6 +33,7 @@ export default function PurchaseOrderFinancialsPage() {
   const [advanceAmount, setAdvanceAmount] = useState<number | "">("");
   const [advanceError, setAdvanceError] = useState<string | null>(null);
   const [advanceSaving, setAdvanceSaving] = useState(false);
+  const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
   const toast = useToast();
 
   async function load() {
@@ -76,16 +77,18 @@ export default function PurchaseOrderFinancialsPage() {
     }
     try {
       setAdvanceSaving(true);
-      await apiFetch(`/travel-advances`, {
-        method: "POST",
+      const isEdit = Boolean(editingAdvanceId);
+      await apiFetch(isEdit ? `/travel-advances/${editingAdvanceId}` : "/travel-advances", {
+        method: isEdit ? "PUT" : "POST",
         body: JSON.stringify({
           poId,
           employeeId: advanceEmployeeId,
           amount: Number(advanceAmount),
         }),
       });
-      toast.push("Advance recorded.", "success");
+      toast.push(isEdit ? "Advance updated." : "Advance recorded.", "success");
       setShowAdvanceModal(false);
+      setEditingAdvanceId(null);
       setAdvanceEmployeeId("");
       setAdvanceAmount("");
       await load();
@@ -93,6 +96,33 @@ export default function PurchaseOrderFinancialsPage() {
       setAdvanceError(err.message || "Failed to record advance.");
     } finally {
       setAdvanceSaving(false);
+    }
+  }
+
+  function openCreateAdvanceModal() {
+    setEditingAdvanceId(null);
+    setAdvanceEmployeeId("");
+    setAdvanceAmount("");
+    setAdvanceError(null);
+    setShowAdvanceModal(true);
+  }
+
+  function openEditAdvanceModal(adv: any) {
+    setEditingAdvanceId(adv.id);
+    setAdvanceEmployeeId(adv.employeeId || "");
+    setAdvanceAmount(Number(adv.amount || 0));
+    setAdvanceError(null);
+    setShowAdvanceModal(true);
+  }
+
+  async function onDeleteAdvance(adv: any) {
+    if (!confirm(`Delete advance of ${formatCurrency(adv.amount || 0)} for ${adv.employee?.name || "employee"}?`)) return;
+    try {
+      await apiFetch(`/travel-advances/${adv.id}`, { method: "DELETE" });
+      toast.push("Advance deleted.", "success");
+      await load();
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete advance.", "error");
     }
   }
 
@@ -136,7 +166,7 @@ export default function PurchaseOrderFinancialsPage() {
                 type="button"
                 onClick={() => {
                   if (!allowAdvance) return;
-                  setShowAdvanceModal(true);
+                  openCreateAdvanceModal();
                 }}
                 disabled={!allowAdvance}
                 title={!allowAdvance ? "Advance available only for Travel POs" : "Record Advance"}
@@ -224,12 +254,13 @@ export default function PurchaseOrderFinancialsPage() {
                       <th>Date</th>
                       <th>Employee</th>
                       <th className="text-right">Amount</th>
+                      <th className="text-center w-32">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {advances.length === 0 ? (
                       <tr>
-                        <td colSpan={3} className="text-center text-textMuted py-8">No advances recorded.</td>
+                        <td colSpan={4} className="text-center text-textMuted py-8">No advances recorded.</td>
                       </tr>
                     ) : (
                       advances.map((adv) => (
@@ -237,6 +268,22 @@ export default function PurchaseOrderFinancialsPage() {
                           <td className="text-textMuted">{formatDate(adv.createdAt)}</td>
                           <td className="font-medium text-textPrimary">{adv.employee?.name || "-"}</td>
                           <td className="text-right font-bold text-emerald-600">{formatCurrency(adv.amount || 0)}</td>
+                          <td>
+                            <div className="flex items-center justify-center gap-2">
+                              <IconButton
+                                icon={<Pencil className="h-4 w-4" />}
+                                tooltip="Edit Advance"
+                                onClick={() => openEditAdvanceModal(adv)}
+                                ariaLabel="Edit Advance"
+                              />
+                              <IconButton
+                                icon={<Trash2 className="h-4 w-4" />}
+                                tooltip="Delete Advance"
+                                onClick={() => onDeleteAdvance(adv)}
+                                ariaLabel="Delete Advance"
+                              />
+                            </div>
+                          </td>
                         </tr>
                       ))
                     )}
@@ -312,6 +359,7 @@ export default function PurchaseOrderFinancialsPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={() => {
             setShowAdvanceModal(false);
+            setEditingAdvanceId(null);
             setAdvanceError(null);
           }}
         >
@@ -320,6 +368,7 @@ export default function PurchaseOrderFinancialsPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="text-lg font-semibold">Record Advance Payment</div>
+            {editingAdvanceId && <div className="mt-1 text-sm text-textMuted">Editing existing advance record</div>}
             <div className="mt-2 text-sm text-textMuted">
               {po?.poNumber || "-"} | {po?.account?.companyName || "-"}
             </div>
@@ -363,6 +412,7 @@ export default function PurchaseOrderFinancialsPage() {
                 type="button"
                 onClick={() => {
                   setShowAdvanceModal(false);
+                  setEditingAdvanceId(null);
                   setAdvanceError(null);
                 }}
                 disabled={advanceSaving}
@@ -376,7 +426,7 @@ export default function PurchaseOrderFinancialsPage() {
                 disabled={advanceSaving || !allowAdvance}
               >
                 {advanceSaving ? <div className="spinner" /> : null}
-                <span>{advanceSaving ? "Saving..." : "Record Advance"}</span>
+                <span>{advanceSaving ? "Saving..." : editingAdvanceId ? "Update Advance" : "Record Advance"}</span>
               </button>
             </div>
           </div>

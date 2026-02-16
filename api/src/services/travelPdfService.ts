@@ -13,6 +13,7 @@ export async function generateTravelInvoicePdf(id: string) {
 
   const cgstRate = dto.subtotal ? (dto.cgst / dto.subtotal) * 100 : 0;
   const sgstRate = dto.subtotal ? (dto.sgst / dto.subtotal) * 100 : 0;
+  const taxRate = cgstRate + sgstRate;
 
   const doc: DocumentPdfDTO = {
     title: "SERVICE INVOICE",
@@ -67,6 +68,9 @@ export async function generateTravelInvoicePdf(id: string) {
         cgstRate,
         sgstRate,
         igstRate: 0,
+        cgstAmount: Number(dto.cgst || 0),
+        sgstAmount: Number(dto.sgst || 0),
+        totalAmount: Number(dto.total || 0),
       },
     ],
     totals: [
@@ -90,17 +94,25 @@ export async function generateTravelInvoicePdf(id: string) {
     extraTables: [
       {
         title: `Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`,
-        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"],
-        columnWidths: [180, 110, 70, 70, 80],
-        columnAligns: ["center", "left", "center", "center", "right"],
+        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Taxable", "Total (Incl. Tax)"],
+        columnWidths: [145, 110, 65, 65, 70, 70],
+        columnAligns: ["center", "left", "center", "center", "right", "right"],
         rows: dto.items.map((it) => [
           `${it.fromDate} - ${it.toDate}`,
           it.description,
           it.category,
           it.receiptNumber,
           Number(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          Number((it.amount || 0) * (1 + taxRate / 100)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         ]).concat([
-          ["", "", "", "Total Expenses", Number(dto.subtotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+          [
+            "",
+            "",
+            "",
+            "Total Expenses",
+            Number(dto.subtotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            Number(dto.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          ],
         ]),
       },
     ],

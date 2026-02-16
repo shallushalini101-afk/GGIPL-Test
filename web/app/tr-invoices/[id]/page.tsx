@@ -14,10 +14,15 @@ import { Autocomplete, AutocompleteOption } from "../../../components/ui/Autocom
 import { DateInput } from "../../../components/ui/DateInput";
 
 const statusBadge = (status: string) => {
-  if (status === "PAID") return "badge badge-success";
-  if (status === "SUBMITTED" || status === "ISSUED") return "badge badge-warning";
-  if (status === "CANCELLED") return "badge badge-danger";
+  const normalized = status === "DRAFT" || status === "SUBMITTED" || status === "PAID" ? status : "SUBMITTED";
+  if (normalized === "PAID") return "badge badge-success";
+  if (normalized === "SUBMITTED") return "badge badge-warning";
   return "badge badge-muted";
+};
+
+const normalizeWorkflowStatus = (status: string | undefined) => {
+  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID") return status;
+  return "SUBMITTED";
 };
 
 const round2 = (val: number) => Math.round(val * 100) / 100;
@@ -31,6 +36,7 @@ export default function TravelInvoiceDetailPage() {
   const [form, setForm] = useState<any>(null);
   const [employees, setEmployees] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
+  const [poEmployeeIds, setPoEmployeeIds] = useState<string[]>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -45,6 +51,12 @@ export default function TravelInvoiceDetailPage() {
     return cgst + sgst > 0 ? cgst + sgst : igst;
   }
 
+  function getMappedEmployeeIds(po: any): string[] {
+    return (po?.employees || [])
+      .map((pe: any) => pe.employeeId || pe.employee?.id)
+      .filter(Boolean);
+  }
+
   async function load() {
     setLoading(true);
     const [data, settings, empData, poData] = await Promise.all([
@@ -57,18 +69,20 @@ export default function TravelInvoiceDetailPage() {
     if (settings) setInvoiceSettings(settings);
     setEmployees(empData || []);
     setPos(poData || []);
+    const selectedPo = (poData || []).find((po: any) => po.id === data.poId);
+    setPoEmployeeIds(getMappedEmployeeIds(selectedPo));
     setInvoice(data);
+    const normalizedStatus = normalizeWorkflowStatus(data.status);
     setForm({
       trNumber: data.trNumber || "",
       poId: data.poId,
       employeeId: data.employeeId,
       invoiceDate: data.invoiceDate?.slice(0, 10),
-      status: data.status || "DRAFT",
+      status: normalizedStatus,
       subtotal: Number(data.subtotal || 0),
       cgst: Number(data.cgst || 0),
       sgst: Number(data.sgst || 0),
       total: Number(data.total || 0),
-      advancePaid: Number(data.advancePaid || 0),
       billsSubmitted: Number(data.billsSubmitted || 0),
       billsPendingSubmission: Number(data.billsPendingSubmission || 0),
       amendmentNeeded: Number(data.amendmentNeeded || 0),
@@ -154,6 +168,10 @@ export default function TravelInvoiceDetailPage() {
 
   async function onSaveDraft() {
     if (!form) return;
+    if (invoice?.status !== "DRAFT") {
+      await onSaveStatus();
+      return;
+    }
     try {
       if (hasMoreThanTwoDecimals(form)) {
         toast.push(PRECISION_ERROR_MESSAGE, "error");
@@ -171,7 +189,6 @@ export default function TravelInvoiceDetailPage() {
         cgst: Number(form.cgst || 0),
         sgst: Number(form.sgst || 0),
         total: Number(form.total || 0),
-        advancePaid: Number(form.advancePaid || 0),
         billsSubmitted: Number(form.billsSubmitted || 0),
         billsPendingSubmission: Number(form.billsPendingSubmission || 0),
         amendmentNeeded: Number(form.amendmentNeeded || 0),
@@ -218,7 +235,8 @@ export default function TravelInvoiceDetailPage() {
   }
 
   const canEditStatus = true;
-  const statusChanged = form?.status && form.status !== invoice.status;
+  const statusChanged = form?.status && form.status !== normalizeWorkflowStatus(invoice.status);
+  const isDraft = normalizeWorkflowStatus(invoice.status) === "DRAFT";
 
   const poOptions: AutocompleteOption[] = pos.map((p) => {
     const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
@@ -239,7 +257,7 @@ export default function TravelInvoiceDetailPage() {
   });
 
   const employeeOptions: AutocompleteOption[] = employees
-    .filter((e) => e.isActive || e.id === form.employeeId)
+    .filter((e) => (e.isActive || e.id === form.employeeId) && poEmployeeIds.includes(e.id))
     .map((e) => ({
       id: e.id,
       label: e.name,
@@ -258,7 +276,7 @@ export default function TravelInvoiceDetailPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className={statusBadge(invoice.status)}>{invoice.status || "DRAFT"}</span>
+              <span className={statusBadge(invoice.status)}>{normalizeWorkflowStatus(invoice.status)}</span>
               {invoice.irnRecord?.status && (
                 <span className={`badge ${invoice.irnRecord.status === "ACTIVE" ? "badge-success" : "badge-danger"}`}>
                   IRN: {invoice.irnRecord.status}
@@ -276,7 +294,14 @@ export default function TravelInvoiceDetailPage() {
                     options={poOptions}
                     value={form.poId || ""}
                     onChange={(val) => {
-                      setForm({ ...form, poId: val });
+                      const selectedPo = pos.find((po) => po.id === val);
+                      const nextPoEmployeeIds = getMappedEmployeeIds(selectedPo);
+                      setPoEmployeeIds(nextPoEmployeeIds);
+                      setForm((prev: any) => ({
+                        ...prev,
+                        poId: val,
+                        employeeId: nextPoEmployeeIds.includes(prev.employeeId) ? prev.employeeId : "",
+                      }));
                       setDirty(true);
                     }}
                     disabled={!!invoice.irnRecord}
@@ -339,12 +364,24 @@ export default function TravelInvoiceDetailPage() {
                   <option value="PAID">PAID</option>
                 </select>
               ) : (
-                <div className="text-base font-medium mt-1">{invoice.status || "DRAFT"}</div>
+                <div className="text-base font-medium mt-1">{normalizeWorkflowStatus(invoice.status)}</div>
               )}
             </div>
             <div>
               <div className="text-sm text-textMuted">Subtotal</div>
               <div className="text-base font-medium">{formatCurrency(form.subtotal || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total CGST</div>
+              <div className="text-base font-medium">{formatCurrency(form.cgst || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total SGST</div>
+              <div className="text-base font-medium">{formatCurrency(form.sgst || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total Tax (CGST + SGST)</div>
+              <div className="text-base font-medium">{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</div>
             </div>
             <div>
               <div className="text-sm text-textMuted">Total</div>
@@ -554,7 +591,7 @@ export default function TravelInvoiceDetailPage() {
             onClick={openPdf}
             ariaLabel="Download PDF"
           />
-          {editMode && (
+          {editMode && isDraft && (
             <IconButton
               icon={<Save className="h-4 w-4" />}
               tooltip="Save Draft"
@@ -564,7 +601,7 @@ export default function TravelInvoiceDetailPage() {
               className="btn-action-success"
             />
           )}
-          {statusChanged && !editMode && (
+          {statusChanged && (
             <IconButton
               icon={<Save className="h-4 w-4" />}
               tooltip="Save Status"

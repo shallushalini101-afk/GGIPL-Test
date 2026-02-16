@@ -31,6 +31,7 @@ export default function InvoiceDetailPage() {
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
   const [employees, setEmployees] = useState<any[]>([]);
+  const [poEmployeeIds, setPoEmployeeIds] = useState<string[]>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,8 +43,14 @@ export default function InvoiceDetailPage() {
     setLoading(true);
     const data = await apiFetch<any>(`/invoices/${id}`);
     const emp = await apiFetch<any[]>("/employees");
+    const po = await apiFetch<any>(`/purchase-orders/${data.poId}`);
     setInvoice(data);
     setEmployees(emp || []);
+    setPoEmployeeIds(
+      (po?.employees || [])
+        .map((pe: any) => pe.employeeId || pe.employee?.id)
+        .filter(Boolean)
+    );
     setIsTravel(data?.purchaseOrder?.serviceType === "TRAVEL");
     const taxType = Number(data?.igst || 0) > 0 ? "IGST" : "CGST_SGST";
     const items = (data.items || []).map((i: any) => ({
@@ -298,7 +305,7 @@ export default function InvoiceDetailPage() {
   }
 
   const employeeOptions: AutocompleteOption[] = employees
-    .filter((e) => e.isActive || e.id === form.employeeId)
+    .filter((e) => (e.isActive || e.id === form.employeeId) && poEmployeeIds.includes(e.id))
     .map((e) => ({
       id: e.id,
       label: e.name,
@@ -407,9 +414,17 @@ export default function InvoiceDetailPage() {
               <div className="text-base">{formatCurrency(isTravel ? invoice.subtotal || 0 : form.subtotal || 0)}</div>
             </div>
             <div>
-              <div className="text-sm text-textMuted">CGST / SGST / IGST</div>
+              <div className="text-sm text-textMuted">Total CGST</div>
+              <div className="text-base">{formatCurrency(isTravel ? invoice.cgst || 0 : form.cgst || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total SGST</div>
+              <div className="text-base">{formatCurrency(isTravel ? invoice.sgst || 0 : form.sgst || 0)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-textMuted">Total Tax (CGST + SGST)</div>
               <div className="text-base">
-                {formatCurrency(isTravel ? invoice.cgst || 0 : form.cgst || 0)} / {formatCurrency(isTravel ? invoice.sgst || 0 : form.sgst || 0)} / {formatCurrency(isTravel ? invoice.igst || 0 : form.igst || 0)}
+                {formatCurrency(Number(isTravel ? invoice.cgst || 0 : form.cgst || 0) + Number(isTravel ? invoice.sgst || 0 : form.sgst || 0))}
               </div>
             </div>
           </div>

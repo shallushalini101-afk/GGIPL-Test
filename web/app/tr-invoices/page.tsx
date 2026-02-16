@@ -11,6 +11,11 @@ import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
 import { formatDate } from "../../lib/dateUtils";
 
+function normalizeWorkflowStatus(status: string | undefined) {
+  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID") return status;
+  return "SUBMITTED";
+}
+
 export default function TravelInvoicesPage() {
   const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -155,21 +160,36 @@ export default function TravelInvoicesPage() {
                 header: "Status",
                 sortable: true,
                 render: (inv) => {
-                  const status = inv.status || "DRAFT";
-                  const cls =
-                    status === "PAID"
+                  const workflowStatus = normalizeWorkflowStatus(inv.status);
+                  const workflowCls =
+                    workflowStatus === "PAID"
                       ? "badge badge-success"
-                      : status === "SUBMITTED" || status === "ISSUED"
+                      : workflowStatus === "SUBMITTED"
                         ? "badge badge-warning"
-                        : status === "CANCELLED"
-                          ? "badge badge-danger"
+                        : "badge badge-muted";
+                  const irnStatus = inv.irnRecord?.status;
+                  const irnLabel =
+                    irnStatus === "ACTIVE"
+                      ? "IRN GENERATED"
+                      : irnStatus === "CANCELLED"
+                        ? "IRN CANCELLED"
+                        : irnStatus === "FAILED"
+                          ? "IRN FAILED"
+                          : null;
+                  const irnCls =
+                    irnStatus === "ACTIVE"
+                      ? "badge badge-success"
+                      : irnStatus === "CANCELLED"
+                        ? "badge badge-danger"
+                        : irnStatus === "FAILED"
+                          ? "badge badge-warning"
                           : "badge badge-muted";
                   return (
                     <div className="flex flex-col gap-1 items-start">
-                      <span className={cls}>{status}</span>
-                      {inv.irnRecord?.status && (
-                        <span className={`badge ${inv.irnRecord.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}`}>
-                          IRN: {inv.irnRecord.status}
+                      <span className={workflowCls}>{workflowStatus}</span>
+                      {irnLabel && (
+                        <span className={irnCls}>
+                          {irnLabel}
                         </span>
                       )}
                     </div>

@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma";
 import { AuditAction } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { hasTravelService, filterTravelItems } from "../utils/travelService";
-import { applyAdvancePayment, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
+import { calculatePoTotal, ensureTravelRecordsForPo, syncAdvanceUsage } from "../services/travelRecordService";
 
 export async function listTravelAdvances(req: Request, res: Response) {
   const { poId, employeeId, status } = req.query as any;
@@ -62,7 +62,7 @@ export async function createTravelAdvance(req: Request, res: Response) {
     employeeIds: [data.employeeId],
     totalAllowedAmount: poTotal,
   });
-  await applyAdvancePayment({ poId: po.id, employeeId: data.employeeId, amount });
+  await syncAdvanceUsage({ poId: po.id, employeeId: data.employeeId });
 
   await logAudit({
     entityType: "TravelAdvance",
@@ -73,4 +73,85 @@ export async function createTravelAdvance(req: Request, res: Response) {
   });
 
   return res.status(201).json(advance);
+}
+
+export async function updateTravelAdvance(req: Request, res: Response) {
+  const { id } = req.params;
+  const data = req.body as any;
+
+  const existing = await prisma.travelAdvance.findUnique({
+    where: { id },
+    include: { purchaseOrder: { include: { employees: true, items: { include: { service: true } } } } },
+  });
+  if (!existing) return res.status(404).json({ message: "Travel advance not found" });
+
+  const po = existing.purchaseOrder;
+  if (!po) return res.status(400).json({ message: "PO not found" });
+  if (po.projectStatus === "CANCELLED") {
+    return res.status(400).json({ message: "Project is cancelled. Action blocked." });
+  }
+  if (!hasTravelService(po)) {
+    return res.status(400).json({ message: "Travel advance can only be updated for POs with Travel service items" });
+  }
+
+  const nextEmployeeId = data.employeeId ?? existing.employeeId;
+  const amount = data.amount != null ? Number(data.amount) : Number(existing.amount || 0);
+  if (amount <= 0) {
+    return res.status(400).json({ message: "Amount must be greater than 0" });
+  }
+
+  const isAssigned = (po.employees || []).some((e) => e.employeeId === nextEmployeeId);
+  if (!isAssigned) {
+    return res.status(400).json({ message: "Employee not assigned to this Purchase Order" });
+  }
+
+  const updated = await prisma.travelAdvance.update({
+    where: { id },
+    data: {
+      employeeId: nextEmployeeId,
+      amount,
+      status: data.status ?? existing.status,
+    },
+    include: { employee: true },
+  });
+
+  const oldEmployeeId = existing.employeeId;
+  if (oldEmployeeId !== nextEmployeeId) {
+    await syncAdvanceUsage({ poId: existing.poId, employeeId: oldEmployeeId });
+  }
+  await syncAdvanceUsage({ poId: existing.poId, employeeId: nextEmployeeId });
+
+  await logAudit({
+    entityType: "TravelAdvance",
+    entityId: updated.id,
+    action: AuditAction.UPDATE,
+    userId: req.user!.id,
+    before: existing,
+    after: updated,
+  });
+
+  return res.json(updated);
+}
+
+export async function deleteTravelAdvance(req: Request, res: Response) {
+  const { id } = req.params;
+
+  const existing = await prisma.travelAdvance.findUnique({
+    where: { id },
+    include: { employee: true },
+  });
+  if (!existing) return res.status(404).json({ message: "Travel advance not found" });
+
+  await prisma.travelAdvance.delete({ where: { id } });
+  await syncAdvanceUsage({ poId: existing.poId, employeeId: existing.employeeId });
+
+  await logAudit({
+    entityType: "TravelAdvance",
+    entityId: existing.id,
+    action: AuditAction.DELETE,
+    userId: req.user!.id,
+    before: existing,
+  });
+
+  return res.json({ message: "Travel advance deleted" });
 }

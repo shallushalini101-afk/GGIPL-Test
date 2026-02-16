@@ -49,6 +49,14 @@ export default function CreateTravelInvoicePage() {
     return parts.join(" - ");
   };
 
+  function getMappedEmployeeIds(po: any): Set<string> {
+    return new Set(
+      (po?.employees || [])
+        .map((pe: any) => pe.employeeId || pe.employee?.id)
+        .filter(Boolean)
+    );
+  }
+
   function round2(value: number) {
     return Number(value.toFixed(2));
   }
@@ -154,7 +162,7 @@ export default function CreateTravelInvoicePage() {
         toast.push("Each expense item must have From/To dates and Receipt No.", "error");
         return;
       }
-      if (hasMoreThanTwoDecimals(form.items) || hasMoreThanTwoDecimals(form.advancePaid) || hasMoreThanTwoDecimals(bills)) {
+      if (hasMoreThanTwoDecimals(form.items) || hasMoreThanTwoDecimals(bills)) {
         toast.push(PRECISION_ERROR_MESSAGE, "error");
         return;
       }
@@ -195,7 +203,13 @@ export default function CreateTravelInvoicePage() {
   });
 
   const employeeOptions: AutocompleteOption[] = employees
-    .filter((e) => e.isActive)
+    .filter((e) => {
+      if (!form.poId) return false;
+      const selectedPo = pos.find((p) => p.id === form.poId);
+      if (!selectedPo) return false;
+      const mappedEmployeeIds = getMappedEmployeeIds(selectedPo);
+      return mappedEmployeeIds.has(e.id) && e.isActive;
+    })
     .map((e) => ({
       id: e.id,
       label: e.name,
@@ -223,7 +237,15 @@ export default function CreateTravelInvoicePage() {
                 <Autocomplete
                   options={poOptions}
                   value={form.poId || ""}
-                  onChange={(val) => setForm({ ...form, poId: val })}
+                  onChange={(val) => {
+                    const selectedPo = pos.find((p) => p.id === val);
+                    const mappedEmployeeIds = getMappedEmployeeIds(selectedPo);
+                    setForm((prev: any) => ({
+                      ...prev,
+                      poId: val,
+                      employeeId: mappedEmployeeIds.has(prev.employeeId) ? prev.employeeId : "",
+                    }));
+                  }}
                   placeholder="Search and select PO..."
                 />
               </div>
@@ -260,17 +282,6 @@ export default function CreateTravelInvoicePage() {
                 error={!!fieldErrors.invoiceDate}
               />
               {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
-            </div>
-            <div>
-              <label className="text-sm text-textMuted">Advance Paid (optional)</label>
-              <input
-                className="input mt-2"
-                type="number"
-                placeholder="e.g., 5000"
-                value={form.advancePaid || 0}
-                onChange={(e) => setForm({ ...form, advancePaid: Number(e.target.value) })}
-              />
-              {fieldErrors.advancePaid && <div className="form-error mt-1">{fieldErrors.advancePaid}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Status</label>
@@ -529,15 +540,23 @@ export default function CreateTravelInvoicePage() {
               <div className="section-card w-full max-w-md space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-textMuted">Total Taxable Value</span>
-                  <span>{form.subtotal || 0}</span>
+                  <span>{formatCurrency(form.subtotal || 0)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-textMuted">Total GST</span>
-                  <span>{Number(form.cgst || 0) + Number(form.sgst || 0)}</span>
+                  <span className="text-textMuted">Total CGST</span>
+                  <span>{formatCurrency(form.cgst || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Total SGST</span>
+                  <span>{formatCurrency(form.sgst || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Total Tax (CGST + SGST)</span>
+                  <span>{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</span>
                 </div>
                 <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
                   <span>Grand Total</span>
-                  <span>{form.total || 0}</span>
+                  <span>{formatCurrency(form.total || 0)}</span>
                 </div>
               </div>
             </div>

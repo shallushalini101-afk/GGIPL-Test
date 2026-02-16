@@ -58,6 +58,14 @@ function CreateInvoicePage() {
     return parts.join(" - ");
   };
 
+  function getMappedEmployeeIds(po: any): Set<string> {
+    return new Set(
+      (po?.employees || [])
+        .map((pe: any) => pe.employeeId || pe.employee?.id)
+        .filter(Boolean)
+    );
+  }
+
   async function load() {
     setLoading(true);
     const poData = await apiFetch<any[]>("/purchase-orders");
@@ -166,11 +174,18 @@ function CreateInvoicePage() {
     setForm((prev: any) => ({ ...prev, poId }));
     if (!poId) {
       setPoItems([]);
+      setForm((prev: any) => ({ ...prev, employeeId: "" }));
       const emptyItem = createEmptyItem();
       recalcInvoice([emptyItem], form.taxType || "CGST_SGST");
       return;
     }
     const po = await apiFetch<any>(`/purchase-orders/${poId}`);
+    const mappedEmployeeIds = getMappedEmployeeIds(po);
+    setForm((prev: any) => ({
+      ...prev,
+      poId,
+      employeeId: mappedEmployeeIds.has(prev.employeeId) ? prev.employeeId : "",
+    }));
     const items = (po?.items || []).filter((item: any) => !isTravelItem(item));
     const mapped = applyRatesForTaxType(
       items.map((i: any) => ({
@@ -352,7 +367,13 @@ function CreateInvoicePage() {
   });
 
   const employeeOptions: AutocompleteOption[] = employees
-    .filter((e) => e.isActive)
+    .filter((e) => {
+      if (!form.poId) return false;
+      const selectedPo = pos.find((p) => p.id === form.poId);
+      if (!selectedPo) return false;
+      const mappedEmployeeIds = getMappedEmployeeIds(selectedPo);
+      return mappedEmployeeIds.has(e.id) && e.isActive;
+    })
     .map((e) => ({
       id: e.id,
       label: e.name,
@@ -559,6 +580,10 @@ function CreateInvoicePage() {
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-textMuted">Total SGST</span>
                   <span>{formatCurrency(form.sgst || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Total Tax (CGST + SGST)</span>
+                  <span>{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</span>
                 </div>
                 {Number(form.igst || 0) > 0 && (
                   <div className="flex items-center justify-between text-sm">

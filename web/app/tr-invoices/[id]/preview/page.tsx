@@ -11,6 +11,11 @@ import { formatDate } from "../../../../lib/dateUtils";
 
 import { CancellationModal } from "../../../../components/CancellationModal";
 
+function normalizeWorkflowStatus(status: string | undefined) {
+  if (status === "DRAFT" || status === "SUBMITTED" || status === "PAID") return status;
+  return "SUBMITTED";
+}
+
 export default function TravelInvoicePreviewPage() {
   const params = useParams();
   const router = useRouter();
@@ -106,6 +111,7 @@ export default function TravelInvoicePreviewPage() {
   };
 
   const cancelInfo = getCancelWindowInfo();
+  const workflowStatus = normalizeWorkflowStatus(invoice?.status);
 
   if (loading || !invoice) {
     return (
@@ -124,14 +130,14 @@ export default function TravelInvoicePreviewPage() {
               <div className="text-lg font-semibold">Travel Invoice Preview</div>
               <div className="text-sm text-textMuted">{invoice.trNumber}</div>
               {(() => {
-                const status = invoice.status || "-";
+                const status = workflowStatus || "-";
                 let cls = "badge badge-muted";
-                if (status === "SUBMITTED" || status === "IRN_GENERATED") cls = "badge badge-irn-generated";
-                else if (status === "CANCELLED") cls = "badge badge-cancelled";
+                if (status === "SUBMITTED") cls = "badge badge-warning";
+                else if (status === "PAID") cls = "badge badge-success";
                 return (
                   <div className="flex items-center gap-2">
                     <span className={cls}>{status}</span>
-                    {cancelInfo.isOpen && (status === "SUBMITTED" || status === "IRN_GENERATED") && (
+                    {cancelInfo.isOpen && status === "SUBMITTED" && (
                       <span className="text-[10px] text-textMuted flex items-center gap-1">
                         <XCircle className="h-3 w-3 text-danger" />
                         {cancelInfo.message}
@@ -165,14 +171,14 @@ export default function TravelInvoicePreviewPage() {
                 tooltip={invoice.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
                 onClick={onIssueIrn}
                 ariaLabel="Generate e-Invoice"
-                disabled={saving || invoice.irnRecord?.status === "ACTIVE" || invoice.status === "CANCELLED"}
+                disabled={saving || invoice.irnRecord?.status === "ACTIVE"}
               />
               <IconButton
                 icon={<XCircle className="h-4 w-4" />}
-                tooltip={invoice.status === "CANCELLED" ? "Invoice is cancelled" : cancelInfo.message}
+                tooltip={cancelInfo.message}
                 onClick={onCancelClick}
                 ariaLabel="Cancel IRN"
-                disabled={saving || !cancelInfo.isOpen || invoice.status === "CANCELLED"}
+                disabled={saving || !cancelInfo.isOpen}
               />
               <IconButton
                 icon={<Download className="h-4 w-4" />}
@@ -185,7 +191,7 @@ export default function TravelInvoicePreviewPage() {
                 tooltip="Delete"
                 onClick={onDelete}
                 ariaLabel="Delete"
-                disabled={invoice.status !== "DRAFT" || !!invoice.irn}
+                disabled={workflowStatus !== "DRAFT" || !!invoice.irn}
               />
             </div>
           </div>
