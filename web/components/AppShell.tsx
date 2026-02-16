@@ -1,4 +1,4 @@
-"use client";
+ï»¿"use client";
 
 import type { ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
@@ -23,9 +23,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </main>
       <footer className="px-6 py-6 text-center text-xs text-textMuted border-t border-border bg-white mt-auto">
-        © 2026 GG Instruments Pvt Ltd. All rights reserved.
+        (c) 2026 GG Instruments Pvt Ltd. All rights reserved.
       </footer>
     </div>
   );
 }
-
