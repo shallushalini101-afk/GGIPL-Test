@@ -612,7 +612,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
       .filter((note) => note.length > 0);
     const termsNotes = cleanedNotes;
-    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.58);
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.46);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
     const footerTopGap = 6;
@@ -630,38 +630,29 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const signatureRowY = footerY + 40;
     const footerLineY = footerY + footerHeight - 16;
     const receiverRowY = footerLineY - 11;
-    const maxNotesHeight = Math.max(0, signatureRowY - notesStartY - 4);
 
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
     doc.fontSize(6.5).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 4);
     doc.font("Helvetica");
     let ny = notesStartY;
-    let trimmed = false;
     noteLines.forEach((line) => {
       const h = doc.fontSize(6.5).heightOfString(line, { width: notesContentWidth, align: "left" });
-      if (ny + h > notesStartY + maxNotesHeight) {
-        trimmed = true;
-        return;
-      }
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
       ny += h + 1;
     });
-    if (trimmed) {
-      doc.text("...", notesX, ny, { width: notesContentWidth, align: "left" });
-    }
 
-    const sigX = MARGIN + leftColWidth + 6;
-    const rightColWidth = CONTENT_WIDTH - leftColWidth - 10;
-    const signGap = 8;
-    const signLabelWidth = Math.max(52, Math.floor((rightColWidth - (signGap * 3)) / 2));
-    const preparedX = sigX + signGap;
+    const signBlockX = MARGIN + Math.floor(CONTENT_WIDTH * 0.18);
+    const signBlockWidth = Math.floor(CONTENT_WIDTH * 0.36);
+    const signGap = 10;
+    const signLabelWidth = Math.max(52, Math.floor((signBlockWidth - (signGap * 3)) / 2));
+    const preparedX = signBlockX + signGap;
     const checkedX = preparedX + signLabelWidth + signGap;
-    doc.fontSize(8).text("For GG Instruments Pvt Ltd", sigX, footerY + 4, { width: rightColWidth, align: "right" });
+    doc.fontSize(8).text("For GG Instruments Pvt Ltd", MARGIN + CONTENT_WIDTH - 190, footerY + 4, { width: 185, align: "right" });
     doc.fontSize(7).text("Prepared by", preparedX, signatureRowY, { width: signLabelWidth, align: "center" });
     doc.text("Checked by", checkedX, signatureRowY, { width: signLabelWidth, align: "center" });
     doc.text("Receiver's signature with seal", MARGIN + 10, receiverRowY, { width: CONTENT_WIDTH - 20, align: "center" });
-    doc.text("Authorised Signatory", sigX, receiverRowY, { width: rightColWidth, align: "right" });
+    doc.text("Authorised Signatory", MARGIN + CONTENT_WIDTH - 190, receiverRowY, { width: 185, align: "right" });
     doc.moveTo(MARGIN, footerLineY).lineTo(MARGIN + CONTENT_WIDTH, footerLineY).stroke();
 
   };
