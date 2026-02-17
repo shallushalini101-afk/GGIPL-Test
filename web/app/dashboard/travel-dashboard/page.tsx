@@ -143,7 +143,18 @@ export default function TravelDashboardPage() {
         </div>
 
         <div className="table-wrap mt-4">
-          <table className="table">
+          <table className="table table-fixed">
+            <colgroup>
+              <col style={{ width: "10rem" }} />
+              <col style={{ width: "10rem" }} />
+              <col style={{ width: "13rem" }} />
+              <col style={{ width: "11rem" }} />
+              <col style={{ width: "10rem" }} />
+              <col style={{ width: "18rem" }} />
+              <col style={{ width: "11rem" }} />
+              <col style={{ width: "11rem" }} />
+              <col style={{ width: "20rem" }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>PO</th>
@@ -214,7 +225,7 @@ export default function TravelDashboardPage() {
                           formatCurrency(Number(row.poAmount || 0))
                         )}
                       </td>
-                      <td>
+                      <td className="align-top">
                         {(row.invoiceNumbers || []).length > 0 ? (
                           <div className="space-y-1">
                             {row.invoiceNumbers.map((no) => (
@@ -227,7 +238,7 @@ export default function TravelDashboardPage() {
                           "-"
                         )}
                       </td>
-                      <td>
+                      <td className="align-top">
                         {(row.employeeNames || []).length > 0 ? (
                           <div className="space-y-1">
                             {row.employeeNames.map((name) => (
@@ -242,12 +253,12 @@ export default function TravelDashboardPage() {
                       </td>
                       <td className="text-right">{formatCurrency(Number(row.invoicesRaised || 0))}</td>
                       <td className="text-right font-semibold">{formatCurrency(Number(row.remainingBalance || 0))}</td>
-                      <td onDoubleClick={() => startEdit(row)}>
+                      <td className="align-top" onDoubleClick={() => startEdit(row)}>
                         {isEditing ? (
                           <div className="space-y-2">
                             <textarea
-                              className="input"
-                              rows={2}
+                              className="input w-full"
+                              rows={3}
                               value={editDraft!.remarks}
                               onChange={(e) => setEditDraft({ ...editDraft!, remarks: e.target.value })}
                             />
@@ -261,7 +272,7 @@ export default function TravelDashboardPage() {
                             </div>
                           </div>
                         ) : (
-                          <span className="text-sm text-textPrimary">{row.remarks || "-"}</span>
+                          <span className="text-sm text-textPrimary whitespace-pre-wrap break-words">{row.remarks || "-"}</span>
                         )}
                       </td>
                     </tr>
@@ -275,4 +286,3 @@ export default function TravelDashboardPage() {
     </AppShell>
   );
 }
-
