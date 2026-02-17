@@ -627,7 +627,6 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const footerHeight = Math.min(footerHeightNeeded, availableFooterHeight);
     const footerY = pageBottomY - footerHeight;
     const notesStartY = footerY + 14;
-    const signatureRowY = footerY + 40;
     const footerLineY = footerY + footerHeight - 16;
     const receiverRowY = footerLineY - 11;
 
@@ -641,6 +640,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
       ny += h + 1;
     });
+    const signatureRowY = Math.max(footerY + 40, ny + 4);
 
     const signBlockX = MARGIN + Math.floor(CONTENT_WIDTH * 0.18);
     const signBlockWidth = Math.floor(CONTENT_WIDTH * 0.36);
