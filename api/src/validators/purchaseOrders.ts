@@ -1,24 +1,14 @@
 import { z } from "zod";
-import { moneyField, safeTextField } from "./common";
-
-const decimalTwoPlaces = (value: number) => Number.isInteger(Number(value) * 100);
+import { moneyField, positiveMoneyField, safeTextField } from "./common";
 
 export const poItemSchema = z.object({
   serviceId: z.string().uuid("Service is required"),
   description: safeTextField(500).refine((value) => String(value || "").trim().length > 0, "Item description is required"),
-  quantity: z.number({ required_error: "Quantity is required", invalid_type_error: "Quantity must be a number" })
-    .int("Quantity must be a whole number")
-    .positive("Quantity must be greater than 0"),
-  unitPrice: z.number({ required_error: "Unit price is required", invalid_type_error: "Unit price must be a number" })
-    .nonnegative("Unit price cannot be negative")
-    .refine(decimalTwoPlaces, "Max 2 decimal places"),
-  total: z.number({ required_error: "Total is required", invalid_type_error: "Total must be a number" })
-    .positive("Total must be greater than 0")
-    .refine(decimalTwoPlaces, "Max 2 decimal places"),
+  quantity: positiveMoneyField,
+  unitPrice: moneyField,
+  total: positiveMoneyField,
   hsnSac: z.string().min(1, "HSN/SAC is required"),
-  gstRate: z.number({ required_error: "GST rate is required", invalid_type_error: "GST rate must be a number" })
-    .nonnegative("GST rate cannot be negative")
-    .refine(decimalTwoPlaces, "Max 2 decimal places"),
+  gstRate: moneyField,
   billingType: z.enum(["ONE_TIME", "MONTHLY_FEE", "REIMBURSEMENT_LIMIT"]).optional(),
 });
 
@@ -33,19 +23,13 @@ const purchaseOrderBaseSchema = z.object({
   poDate: z.string().min(1, "PO Date is required"),
   validFrom: z.string().min(1, "Start date is required"),
   validTo: z.string().min(1, "End date is required"),
-  totalAmount: z.number({ invalid_type_error: "Total amount must be a number" })
-    .nonnegative("Total amount cannot be negative")
-    .refine(decimalTwoPlaces, "Max 2 decimal places")
-    .optional(),
+  totalAmount: moneyField.optional(),
   serviceType: z.enum(["GOODS", "SERVICES", "TRAVEL"], {
     required_error: "Service type is required",
     invalid_type_error: "Invalid service type",
   }),
 
-  reimbursementLimit: z.number({ invalid_type_error: "Reimbursement limit must be a number" })
-    .nonnegative("Reimbursement limit cannot be negative")
-    .refine(decimalTwoPlaces, "Max 2 decimal places")
-    .optional(),
+  reimbursementLimit: moneyField.optional(),
   isActive: z.boolean().optional(),
   reportingManager: safeTextField(200).optional(),
   remarks: safeTextField(1000).optional(),

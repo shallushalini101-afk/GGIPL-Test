@@ -588,6 +588,7 @@ export default function InvoiceDetailPage() {
                             className="input h-9 text-right text-sm"
                             type="number"
                             step="0.01"
+                            placeholder="0.0"
                             value={i.quantity ?? ""}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
@@ -605,6 +606,7 @@ export default function InvoiceDetailPage() {
                             className="input h-9 text-right text-sm font-medium"
                             type="number"
                             step="0.01"
+                            placeholder="0.0"
                             value={i.rate === 0 || i.rate == null ? "" : i.rate}
                             disabled={!isEditable}
                             onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
@@ -702,6 +704,7 @@ export default function InvoiceDetailPage() {
                               className="input w-40"
                               type="number"
                               step="0.01"
+                              placeholder="0.0"
                               min={0}
                               max={remainingTaxable}
                               value={selection.applyTaxable || ""}
@@ -747,6 +750,7 @@ export default function InvoiceDetailPage() {
                               className="input w-40"
                               type="number"
                               step="0.01"
+                              placeholder="0.0"
                               min={0}
                               max={remainingTaxable}
                               value={selection.applyTaxable || ""}

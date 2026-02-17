@@ -396,7 +396,8 @@ export default function EditPurchaseOrderPage() {
                           <input
                             className="input"
                             type="number"
-                            placeholder="e.g., 5000"
+                            step="0.01"
+                            placeholder="0.0"
                             value={i.unitPrice ?? ""}
                             disabled={itemsLocked}
                             onChange={(e) => updateItem(idx, { unitPrice: e.target.value === "" ? undefined : Number(e.target.value) })}
@@ -406,7 +407,8 @@ export default function EditPurchaseOrderPage() {
                           <input
                             className="input"
                             type="number"
-                            placeholder="e.g., 2"
+                            step="0.01"
+                            placeholder="0.0"
                             value={i.quantity ?? ""}
                             disabled={itemsLocked}
                             onChange={(e) => updateItem(idx, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}

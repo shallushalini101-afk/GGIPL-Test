@@ -503,7 +503,7 @@ export default function TravelInvoiceDetailPage() {
                     className="input mt-2"
                     type="number"
                     step="0.01"
-                    placeholder="e.g., 5000"
+                    placeholder="0.0"
                     value={billAmount}
                     onChange={(e) => setBillAmount(e.target.value === "" ? "" : Number(e.target.value))}
                     disabled={!canEditBillsFields}
@@ -616,6 +616,7 @@ export default function TravelInvoiceDetailPage() {
                         className="input w-40"
                         type="number"
                         step="0.01"
+                        placeholder="0.0"
                         min={0}
                         max={maxAmount}
                         value={selection.applyTaxable || ""}
@@ -662,6 +663,7 @@ export default function TravelInvoiceDetailPage() {
                         className="input w-40"
                         type="number"
                         step="0.01"
+                        placeholder="0.0"
                         min={0}
                         max={maxAmount}
                         value={selection.applyTaxable || ""}
@@ -822,7 +824,7 @@ export default function TravelInvoiceDetailPage() {
                           className="input h-8 text-right text-sm"
                           type="number"
                           step="0.01"
-                          placeholder="Amount"
+                          placeholder="0.0"
                           value={item.amount === 0 || item.amount == null ? "" : item.amount}
                           onChange={(e) => {
                             const amount = e.target.value === "" ? undefined : Number(e.target.value);
@@ -904,7 +906,7 @@ export default function TravelInvoiceDetailPage() {
                     type="number"
                     min={0}
                     step="0.01"
-                    placeholder="0.00"
+                    placeholder="0.0"
                     value={form.handlingDiscountPercent ?? ""}
                     disabled={!canEditCoreFields}
                     onChange={(e) => {

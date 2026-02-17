@@ -678,7 +678,7 @@ function CreateInvoicePage() {
                             className="input"
                             type="number"
                             step="0.01"
-                            placeholder="e.g., 2"
+                            placeholder="0.0"
                             value={i.quantity ?? ""}
                             onChange={(e) => updateItem(idx, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
@@ -696,7 +696,7 @@ function CreateInvoicePage() {
                             className="input"
                             type="number"
                             step="0.01"
-                            placeholder="e.g., 5000"
+                            placeholder="0.0"
                             value={i.rate === 0 || i.rate == null ? "" : i.rate}
                             onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
                           />
@@ -819,7 +819,7 @@ function CreateInvoicePage() {
                             className="input w-40"
                             type="number"
                             step="0.01"
-                            placeholder="e.g., 10000"
+                            placeholder="0.0"
                             min={0}
                             max={remainingTaxable}
                             value={selection.applyTaxable || ""}
@@ -895,7 +895,7 @@ function CreateInvoicePage() {
                             className="input w-40"
                             type="number"
                             step="0.01"
-                            placeholder="e.g., 10000"
+                            placeholder="0.0"
                             min={0}
                             max={remainingTaxable}
                             value={selection.applyTaxable || ""}
