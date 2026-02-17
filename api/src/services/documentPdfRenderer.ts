@@ -391,7 +391,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const showQuantityColumn = !dto.hideQuantityColumn;
     const cw = showQuantityColumn
       ? [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60]
-      : [20, 125, 50, 30, 50, 60, 60, 60, 60, 65];
+      : [20, 105, 44, 30, 45, 55, 55, 55, 55, 46];
     const primaryTaxItem = dto.items.find((it) => Number(it.taxableAmount || 0) > 0) || dto.items[0];
     const fmtRate = (rate: number | undefined) => {
       const n = Number(rate || 0);
@@ -612,48 +612,41 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
       .filter((note) => note.length > 0);
     const termsNotes = cleanedNotes.filter((note) => !/^certified\b/i.test(note));
-    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.64);
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.7);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
     const footerTopGap = 6;
     const availableFooterHeight = Math.max(0, pageBottomY - (y + footerTopGap));
-    const footerHeight = Math.min(170, availableFooterHeight);
-    const footerY = pageBottomY - footerHeight;
-    const notesTitleY = footerY + 5;
     const notesContentWidth = leftColWidth - 10;
+    const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${note}`);
+    const notesBlockHeight = noteLines.reduce(
+      (sum, line) => sum + doc.font("Helvetica").fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" }) + 2,
+      0
+    );
+    const footerHeightNeeded = Math.max(150, 28 + notesBlockHeight + 36);
+    const footerHeight = Math.min(footerHeightNeeded, availableFooterHeight);
+    const footerY = pageBottomY - footerHeight;
     const notesStartY = footerY + 17;
     const notesBottomBuffer = 44;
     const maxNotesHeight = Math.max(0, footerHeight - (notesStartY - footerY) - notesBottomBuffer);
-    const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${note}`);
-    const visibleNotes: string[] = [];
-    let usedNotesHeight = 0;
-    for (const line of noteLines) {
-      const h = doc.font("Helvetica").fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" }) + 2;
-      if (usedNotesHeight + h > maxNotesHeight) break;
-      visibleNotes.push(line);
-      usedNotesHeight += h;
-    }
 
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
     doc.fontSize(7).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 5);
     doc.font("Helvetica");
     let ny = notesStartY;
-    visibleNotes.forEach((line) => {
+    noteLines.forEach((line) => {
       const h = doc.fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" });
+      if (ny + h > notesStartY + maxNotesHeight) return;
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
       ny += h + 2;
     });
-    if (visibleNotes.length < noteLines.length) {
-      doc.text("...", notesX, ny, { width: notesContentWidth, align: "left" });
-      ny += 10;
-    }
 
-    const sigX = MARGIN + leftColWidth + 8;
-    const rightColWidth = CONTENT_WIDTH - leftColWidth - 13;
+    const sigX = MARGIN + Math.floor(CONTENT_WIDTH * 0.48);
+    const rightColWidth = CONTENT_WIDTH - (sigX - MARGIN) - 8;
     const preparedY = Math.max(footerY + 58, ny + 10);
-    const signLabelWidth = Math.max(40, Math.floor(rightColWidth / 3));
-    const signGap = Math.max(20, Math.floor((rightColWidth - signLabelWidth * 2) / 3));
+    const signGap = 12;
+    const signLabelWidth = Math.max(52, Math.floor((rightColWidth - (signGap * 3)) / 2));
     const preparedX = sigX + signGap;
     const checkedX = preparedX + signLabelWidth + signGap;
     doc.fontSize(8).text("For GG Instruments Pvt Ltd", sigX, footerY + 6, { width: rightColWidth, align: "right" });

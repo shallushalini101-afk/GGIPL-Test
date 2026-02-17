@@ -15,8 +15,8 @@ export async function generateTravelInvoicePdf(id: string) {
   const dto = await assembleTravelInvoicePrint(id);
   const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
-  const cgstRate = dto.subtotal ? (dto.cgst / dto.subtotal) * 100 : 0;
-  const sgstRate = dto.subtotal ? (dto.sgst / dto.subtotal) * 100 : 0;
+  const cgstRate = Number(dto.cgst || 0) > 0 ? 9 : 0;
+  const sgstRate = Number(dto.sgst || 0) > 0 ? 9 : 0;
   const taxRate = cgstRate + sgstRate;
 
   const doc: DocumentPdfDTO = {
