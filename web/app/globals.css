@@ -277,6 +277,23 @@ button:active,
   @apply bg-gray-50 transition-colors duration-150;
 }
 
+/* Travel dashboard needs strict cell borders and flexible remarks column */
+.travel-dashboard-grid th,
+.travel-dashboard-grid td {
+  @apply border-r border-border;
+}
+
+.travel-dashboard-grid th:last-child,
+.travel-dashboard-grid td:last-child {
+  width: auto;
+  white-space: normal;
+}
+
+.travel-dashboard-grid th:last-child,
+.travel-dashboard-grid td:last-child {
+  border-right: none;
+}
+
 .table-actions {
   @apply flex items-center gap-2;
 }

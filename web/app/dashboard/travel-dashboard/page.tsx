@@ -143,7 +143,7 @@ export default function TravelDashboardPage() {
         </div>
 
         <div className="table-wrap mt-4">
-          <table className="table table-fixed">
+          <table className="table table-fixed travel-dashboard-grid">
             <colgroup>
               <col style={{ width: "7rem" }} />
               <col style={{ width: "7rem" }} />
@@ -171,7 +171,7 @@ export default function TravelDashboardPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-sm text-textMuted py-8">
+                  <td colSpan={9} className="text-center text-sm text-textMuted py-8">
                     No records found.
                   </td>
                 </tr>
