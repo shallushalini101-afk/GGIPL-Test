@@ -559,7 +559,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       "Interest @24% per annum will be charged, if not paid on due date.",
       "certified that the particulars given above are true and correct.",
     ];
-    const cleanedNotes = notes.map((note) => String(note).replace(/^\s*\d+[\).\s-]*/, "").trim());
+    const cleanedNotes = notes.map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim());
     const leftColWidth = Math.floor(CONTENT_WIDTH * 0.62);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;

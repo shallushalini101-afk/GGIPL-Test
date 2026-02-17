@@ -50,6 +50,23 @@ export default function TravelInvoicePreviewPage() {
     if (id) load();
   }, [id]);
 
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && id) {
+        load();
+      }
+    };
+    const onFocus = () => {
+      if (id) load();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [id]);
+
   function openPdf() {
     const token = getToken();
     const url = `${API_BASE_URL}/travel-invoices/${id}/pdf`;
@@ -62,6 +79,11 @@ export default function TravelInvoicePreviewPage() {
   }
 
   async function onDelete() {
+    const canDeleteDraft = workflowStatus === "DRAFT" && !invoice?.irnRecord;
+    if (!canDeleteDraft) {
+      toast.push("Cannot delete travel invoice once IRN is issued or cancelled", "error");
+      return;
+    }
     if (!confirm("Delete this travel invoice?")) return;
     try {
       await apiFetch(`/travel-invoices/${id}`, { method: "DELETE" });
@@ -73,6 +95,10 @@ export default function TravelInvoicePreviewPage() {
   }
 
   async function onIssueIrn() {
+    if (invoice?.irnRecord) {
+      toast.push(`IRN already ${String(invoice.irnRecord.status || "").toLowerCase()}. Generation is not allowed again.`, "error");
+      return;
+    }
     if (!confirm("Generate IRN for this travel invoice?")) return;
     try {
       setSaving(true);
@@ -122,6 +148,7 @@ export default function TravelInvoicePreviewPage() {
 
   const cancelInfo = getCancelWindowInfo();
   const workflowStatus = normalizeWorkflowStatus(invoice?.status);
+  const canGenerateIrn = !invoice?.irnRecord;
 
   if (loading || !invoice) {
     return (
@@ -171,8 +198,8 @@ export default function TravelInvoicePreviewPage() {
                 className="btn-action btn-action-irn"
                 type="button"
                 onClick={onIssueIrn}
-                disabled={saving || invoice.irnRecord?.status === "ACTIVE"}
-                title={invoice.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
+                disabled={saving || !canGenerateIrn}
+                title={canGenerateIrn ? "Generate e-Invoice" : `IRN already ${String(invoice.irnRecord?.status || "").toLowerCase()}`}
               >
                 <Send className="h-4 w-4" />
                 Generate e-Invoice
@@ -195,7 +222,7 @@ export default function TravelInvoicePreviewPage() {
                 className="btn-action btn-action-delete"
                 type="button"
                 onClick={onDelete}
-                disabled={workflowStatus !== "DRAFT" || !!invoice.irn}
+                disabled={workflowStatus !== "DRAFT" || !!invoice.irnRecord}
               >
                 <Trash2 className="h-4 w-4" />
                 Delete

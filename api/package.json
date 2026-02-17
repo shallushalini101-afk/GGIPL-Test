@@ -12,8 +12,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
-    "test:gst": "tsx --test tests/gstValidation.test.ts",
-    "test:guardrails": "tsx scripts/guardrails.ts"
+    "test:gst": "tsx --test tests/gstValidation.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

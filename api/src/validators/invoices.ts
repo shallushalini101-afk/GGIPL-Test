@@ -35,7 +35,7 @@ export const invoiceSchema = z.object({
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
   taxType: z.enum(["CGST_SGST", "IGST"]).optional(),
-  subtotal: z.number().optional(),
+  subtotal: moneyField.optional(),
   cgst: moneyField.optional(),
   sgst: moneyField.optional(),
   igst: moneyField.optional(),
@@ -46,7 +46,7 @@ export const invoiceSchema = z.object({
     .array(
       z.object({
         creditNoteId: z.string().uuid(),
-        applyTaxable: z.number().positive(),
+        applyTaxable: positiveMoneyField,
       })
     )
     .optional(),
@@ -54,7 +54,7 @@ export const invoiceSchema = z.object({
     .array(
       z.object({
         debitNoteId: z.string().uuid(),
-        applyTaxable: z.number().positive(),
+        applyTaxable: positiveMoneyField,
       })
     )
     .optional(),

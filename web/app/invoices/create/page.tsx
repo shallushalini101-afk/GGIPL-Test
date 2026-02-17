@@ -40,12 +40,13 @@ function hasNonTravelItems(po: any) {
 
 function CreateInvoicePage() {
   const [pos, setPos] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
-  const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS" });
+  const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS", serviceId: "" });
   const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [message, setMessage] = useState<string | null>(null);
@@ -83,7 +84,10 @@ function CreateInvoicePage() {
 
   async function load() {
     setLoading(true);
-    const poData = await apiFetch<any[]>("/purchase-orders");
+    const [poData, serviceData] = await Promise.all([
+      apiFetch<any[]>("/purchase-orders"),
+      apiFetch<any[]>("/services").catch(() => []),
+    ]);
     const mapped = (poData || [])
       .filter((po) => hasNonTravelItems(po))
       .map((po) => {
@@ -95,6 +99,7 @@ function CreateInvoicePage() {
         return { ...po, remainingAmount };
       });
     setPos(mapped);
+    setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
     const emp = await apiFetch<any[]>("/employees");
     setEmployees(emp);
     const noteData = await apiFetch<any[]>("/credit-notes?status=ISSUED");
@@ -183,6 +188,7 @@ function CreateInvoicePage() {
       ...item,
       fromPo: nextItems[idx]?.fromPo,
       gstRate: nextItems[idx]?.gstRate,
+      serviceId: nextItems[idx]?.serviceId || "",
     }));
     setForm((prev: any) => ({
       ...prev,
@@ -215,6 +221,7 @@ function CreateInvoicePage() {
     const items = (po?.items || []).filter((item: any) => !isTravelItem(item));
     const mapped = applyRatesForTaxType(
       items.map((i: any) => ({
+        serviceId: i.serviceId || "",
         description: i.description || i.service?.name || "",
         hsnSac: i.hsnSac || i.service?.hsnSac || "",
         quantity: Number(i.quantity || 0),
@@ -245,6 +252,30 @@ function CreateInvoicePage() {
   function updateItem(index: number, patch: Partial<any>) {
     const nextItems = (form.items || []).map((i: any, idx: number) => (idx === index ? { ...i, ...patch } : i));
     recalcInvoice(nextItems, form.taxType || "CGST_SGST");
+  }
+
+  function applyServiceSelection(index: number, serviceId: string) {
+    const selectedService = services.find((s: any) => s.id === serviceId);
+    const nextTaxType = form.taxType || "CGST_SGST";
+    const defaultGst = Number(selectedService?.defaultGst || 0);
+    const patch: any = {
+      serviceId,
+      description: selectedService?.name || "",
+      hsnSac: selectedService?.hsnSac || "",
+    };
+    if (defaultGst > 0) {
+      if (nextTaxType === "IGST") {
+        patch.cgstRate = 0;
+        patch.sgstRate = 0;
+        patch.igstRate = defaultGst;
+      } else {
+        patch.cgstRate = defaultGst / 2;
+        patch.sgstRate = defaultGst / 2;
+        patch.igstRate = 0;
+      }
+      patch.gstRate = defaultGst;
+    }
+    updateItem(index, patch);
   }
 
   function removeItem(index: number) {
@@ -596,6 +627,7 @@ function CreateInvoicePage() {
                 <table className="table">
                   <thead>
                     <tr>
+                      <th>Service</th>
                       <th>Description</th>
                       <th>HSN/SAC</th>
                       <th>Qty</th>
@@ -608,6 +640,21 @@ function CreateInvoicePage() {
                   <tbody>
                     {(form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
+                        <td>
+                          <select
+                            className="input"
+                            value={i.serviceId || ""}
+                            disabled={Boolean(i.fromPo)}
+                            onChange={(e) => applyServiceSelection(idx, e.target.value)}
+                          >
+                            <option value="">Select service</option>
+                            {services.map((s: any) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
                         <td>
                           <input
                             className="input"

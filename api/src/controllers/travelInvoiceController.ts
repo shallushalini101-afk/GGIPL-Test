@@ -108,11 +108,6 @@ export async function createTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
     }
   }
-  const employeeAssigned = po.employees?.some((e) => e.employeeId === data.employeeId);
-  if (!employeeAssigned) {
-    return res.status(400).json({ message: "Employee not assigned to this Purchase Order" });
-  }
-
   const normalizedItems = data.items.map((item: any) => {
     const amount = item.amount && Number(item.amount) > 0 ? Number(item.amount) : Number(item.quantity) * Number(item.rate);
     return {
@@ -236,70 +231,15 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
   }
   if (existing.irnRecord) {
-    const billsOnlyWhitelist = new Set(["billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
+    const billsOnlyWhitelist = new Set(["status", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
     const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
-      return res.status(400).json({ message: "Only billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
+      return res.status(400).json({ message: "Only status, billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
     }
 
     const invoice = await prisma.travelInvoice.update({
       where: { id },
       data: {
-        billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
-        billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
-        billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
-      },
-      include: { items: true },
-    });
-
-    await logAudit({
-      entityType: "TravelInvoice",
-      entityId: invoice.id,
-      action: AuditAction.UPDATE,
-      userId: req.user!.id,
-      before: existing,
-      after: { ...invoice, auditReason: "Bills correction after IRN generation/cancellation" },
-    });
-
-    return res.json(invoice);
-  }
-
-  if (existing.status !== "DRAFT" && existing.status !== "CANCELLED") {
-    const metadataWhitelist = new Set(["trNumber", "invoiceDate", "status", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
-    const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
-    if (hasDisallowed) {
-      return res.status(400).json({ message: "Only non-financial metadata fields can be edited after submission." });
-    }
-
-    // Strict lock: if IRN exists, block financial fields but allow status
-    if (existing.irnRecord) {
-      if (data.trNumber && data.trNumber !== existing.trNumber) {
-        return res.status(400).json({ message: "Cannot change Invoice Number after IRN generation." });
-      }
-      if (data.invoiceDate && new Date(data.invoiceDate).getTime() !== new Date(existing.invoiceDate).getTime()) {
-        return res.status(400).json({ message: "Cannot change Invoice Date after IRN generation." });
-      }
-      if (data.employeeId && data.employeeId !== existing.employeeId) {
-        return res.status(400).json({ message: "Cannot change Employee after IRN generation." });
-      }
-      // Check if items are being modified
-      if (data.items) {
-        // Ideally we should compare deep equality, but for now, any attempt to send items (which implies update) is blocked if IRN exists.
-        // The frontend should not send items if they are disabled.
-        // However, existing update logic replaces items. 
-        // Let's rely on the fact that if data.items is present, it's an attempt to update.
-        // But wait, the frontend might send items even if unchanged?
-        // Let's assume strict blocking of "items" field in payload if IRN exists, OR we could check if they are actually different.
-        // For safety and detailed requirement "must not be able to add more items", we block updates to items.
-        return res.status(400).json({ message: "Cannot change Expense Items after IRN generation." });
-      }
-    }
-
-    const invoice = await prisma.travelInvoice.update({
-      where: { id },
-      data: {
-        trNumber: data.trNumber ?? existing.trNumber,
-        invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
         status: data.status ?? existing.status,
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
@@ -314,7 +254,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       action: AuditAction.UPDATE,
       userId: req.user!.id,
       before: existing,
-      after: { ...invoice, auditReason: "Metadata correction after submission" },
+      after: { ...invoice, auditReason: "Status/Bills correction after IRN generation/cancellation" },
     });
 
     return res.json(invoice);
@@ -341,10 +281,6 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   if (!po) return res.status(400).json({ message: "PO not found" });
   if (!hasTravelService(po)) {
     return res.status(400).json({ message: "Travel invoices require Travel service items on the PO" });
-  }
-  const employeeAssigned = po.employees?.some((e) => e.employeeId === employeeId);
-  if (!employeeAssigned) {
-    return res.status(400).json({ message: "Employee not assigned to this Purchase Order" });
   }
   if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
     const used = await prisma.travelInvoice.aggregate({

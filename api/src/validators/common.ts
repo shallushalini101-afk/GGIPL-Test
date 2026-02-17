@@ -79,12 +79,26 @@ export const bankAccountField = z
 export const safeTextField = (max = 500) =>
   z.preprocess(strip, z.string().max(max).refine(disallowHtml, "HTML/Script content is not allowed"));
 
-export const moneyField = z
-  .number()
-  .nonnegative()
-  .refine((value) => Number(value.toFixed(2)) === value, "Max 2 decimal places");
+const coerceNumberInput = (val: unknown) => {
+  if (typeof val === "number") return val;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return undefined;
+    const normalized = trimmed.replace(/,/g, "");
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : val;
+  }
+  return val;
+};
 
-export const positiveMoneyField = z
-  .number()
-  .positive()
-  .refine((value) => Number(value.toFixed(2)) === value, "Max 2 decimal places");
+const hasMaxTwoDecimals = (value: number) => Number(value.toFixed(2)) === value;
+
+export const moneyField = z.preprocess(
+  coerceNumberInput,
+  z.number().nonnegative().refine(hasMaxTwoDecimals, "Max 2 decimal places")
+);
+
+export const positiveMoneyField = z.preprocess(
+  coerceNumberInput,
+  z.number().positive().refine(hasMaxTwoDecimals, "Max 2 decimal places")
+);

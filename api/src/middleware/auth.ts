@@ -16,7 +16,7 @@ declare module "express-serve-static-core" {
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  let token = authHeader?.startsWith("Bearer ")
+  const token = authHeader?.startsWith("Bearer ")
     ? authHeader.slice(7)
     : (req.query.token as string) || req.cookies?.[env.COOKIE_NAME];
 

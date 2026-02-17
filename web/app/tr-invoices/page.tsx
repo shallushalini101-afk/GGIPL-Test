@@ -226,7 +226,7 @@ export default function TravelInvoicesPage() {
                       tooltip="Generate IRN"
                       onClick={() => onIssueIrn(inv.id)}
                       ariaLabel="Generate IRN"
-                      disabled={inv.status !== "DRAFT" || !!inv.irn}
+                      disabled={inv.status !== "DRAFT" || !!inv.irnRecord}
                     /> */}
                     <IconButton
                       icon={<Download className="h-4 w-4" />}
@@ -240,7 +240,7 @@ export default function TravelInvoicesPage() {
                       tooltip="Delete"
                       onClick={() => onDelete(inv.id)}
                       ariaLabel="Delete"
-                      disabled={inv.status !== "DRAFT" || !!inv.irn}
+                      disabled={inv.status !== "DRAFT" || !!inv.irnRecord}
                     />
                   </div>
                 ),

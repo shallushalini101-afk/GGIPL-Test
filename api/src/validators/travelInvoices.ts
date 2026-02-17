@@ -46,7 +46,7 @@ export const travelInvoiceSchema = z.object({
     .array(
       z.object({
         creditNoteId: z.string().uuid(),
-        applyTaxable: z.number().positive(),
+        applyTaxable: positiveMoneyField,
       })
     )
     .optional(),
@@ -54,7 +54,7 @@ export const travelInvoiceSchema = z.object({
     .array(
       z.object({
         debitNoteId: z.string().uuid(),
-        applyTaxable: z.number().positive(),
+        applyTaxable: positiveMoneyField,
       })
     )
     .optional(),

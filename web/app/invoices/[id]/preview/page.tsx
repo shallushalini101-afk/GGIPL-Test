@@ -44,6 +44,23 @@ export default function InvoicePreviewPage() {
     if (id) load();
   }, [id]);
 
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && id) {
+        load();
+      }
+    };
+    const onFocus = () => {
+      if (id) load();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [id]);
+
   function openPdf() {
     const token = getToken();
     const url = `${API_BASE_URL}/invoices/${id}/pdf`;
@@ -121,6 +138,7 @@ export default function InvoicePreviewPage() {
   };
 
   const cancelInfo = getCancelWindowInfo();
+  const canGenerateIrn = invoice.status === "DRAFT" && !invoice.irnRecord;
 
   if (loading || !invoice) {
     return (
@@ -170,8 +188,8 @@ export default function InvoicePreviewPage() {
                 className="btn-action btn-action-irn"
                 type="button"
                 onClick={onSubmitIrn}
-                disabled={saving || invoice.irnRecord?.status === "ACTIVE" || invoice.status === "CANCELLED"}
-                title={invoice.irnRecord?.status === "ACTIVE" ? "IRN already generated" : "Generate e-Invoice"}
+                disabled={saving || !canGenerateIrn}
+                title={canGenerateIrn ? "Generate e-Invoice" : (invoice.irnRecord ? `IRN already ${String(invoice.irnRecord.status || "").toLowerCase()}` : "Only draft invoices can be submitted")}
               >
                 <Send className="h-4 w-4" />
                 Generate e-Invoice

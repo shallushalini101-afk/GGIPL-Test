@@ -276,7 +276,11 @@ export async function submitInvoice(req: Request, res: Response) {
   if (invoice.status === "CANCELLED") {
     return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
   }
-  if (invoice.status === "SUBMITTED" || invoice.status === "IRN_GENERATED") return res.json(invoice);
+  if (invoice.irnRecord) {
+    return res.status(400).json({
+      message: `IRN already ${String(invoice.irnRecord.status || "").toLowerCase()}. Generation is not allowed again.`,
+    });
+  }
   const snapshot = await prisma.invoiceCompanySnapshot.findUnique({ where: { invoiceId: id } });
   if (!snapshot) return res.status(409).json({ message: "Invoice snapshot missing" });
 

@@ -171,6 +171,15 @@ export type DebitNoteIrnPayloadDTO = {
 };
 
 export class DocumentIrnService {
+    private assertIrnGenerationAllowed(document: any, label: string) {
+        if (!document?.irnRecord) return;
+        const irnStatus = String(document.irnRecord.status || "").toUpperCase();
+        if (!irnStatus) return;
+        if (irnStatus === "ACTIVE" || irnStatus === "CANCELLED") {
+            throw { status: 400, message: `${label} IRN is already ${irnStatus}. Generation is not allowed again.` };
+        }
+        throw { status: 400, message: `${label} already has IRN record status ${irnStatus}. Generation is not allowed again.` };
+    }
 
     async submitDocumentForIrn(docType: DocumentType, docId: string, userId?: string) {
         return await prisma.$transaction(async (tx) => {
@@ -187,12 +196,12 @@ export class DocumentIrnService {
                     });
                     if (!document) throw { status: 404, message: "Invoice not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Invoice is cancelled" };
-                    if (document.irnRecord?.status === "ACTIVE") return document;
+                    this.assertIrnGenerationAllowed(document, "Invoice");
                     if (!document.companySnapshot) throw { status: 400, message: "Snapshot missing" };
                     payload = buildIrnPayload(document.companySnapshot, document);
                     break;
 
-                case "CREDIT_NOTE":
+                case "CREDIT_NOTE": {
                     document = await tx.creditNote.findUnique({
                         where: { id: docId },
                         include: {
@@ -203,22 +212,23 @@ export class DocumentIrnService {
                     });
                     if (!document) throw { status: 404, message: "Credit Note not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Credit Note is cancelled" };
-                    if (document.irnRecord?.status === "ACTIVE") return document;
+                    this.assertIrnGenerationAllowed(document, "Credit Note");
                     const refIrn = document.invoice?.irnRecord?.irnNumber;
                     if (!refIrn) throw { status: 400, message: "Reference invoice IRN missing" };
                     snapshot = document.invoice.companySnapshot;
                     if (!snapshot) throw { status: 400, message: "Snapshot missing" };
                     payload = buildCreditNoteIrnPayload(snapshot, document, document.invoice, refIrn);
                     break;
+                }
 
-                case "TRAVEL_INVOICE":
+                case "TRAVEL_INVOICE": {
                     document = await tx.travelInvoice.findUnique({
                         where: { id: docId },
                         include: { items: true, irnRecord: true, purchaseOrder: { include: { account: true } }, employee: true },
                     });
                     if (!document) throw { status: 404, message: "Travel Invoice not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Travel Invoice is cancelled" };
-                    if (document.irnRecord?.status === "ACTIVE") return document;
+                    this.assertIrnGenerationAllowed(document, "Travel Invoice");
 
                     // Fetch current settings for snapshot
                     const companySettings = await tx.companySettings.findFirst();
@@ -241,19 +251,21 @@ export class DocumentIrnService {
 
                     payload = buildTravelInvoiceIrnPayload(travelSnapshot, document);
                     break;
+                }
 
-                case "DEBIT_NOTE":
+                case "DEBIT_NOTE": {
                     document = await tx.debitNote.findUnique({
                         where: { id: docId },
                         include: { irnRecord: true, referenceInvoice: { include: { irnRecord: true } } },
                     });
                     if (!document) throw { status: 404, message: "Debit Note not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Debit Note is cancelled" };
-                    if (document.irnRecord?.status === "ACTIVE") return document;
+                    this.assertIrnGenerationAllowed(document, "Debit Note");
                     const refInvIrn = document.referenceInvoice?.irnRecord?.irnNumber;
                     if (!refInvIrn) throw { status: 400, message: "Reference invoice IRN missing" };
                     payload = buildDebitNoteIrnPayload({ debitNote: document, referenceInvoiceIrn: refInvIrn });
                     break;
+                }
 
                 default:
                     throw { status: 400, message: "Unsupported document type" };

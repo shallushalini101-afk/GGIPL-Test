@@ -35,7 +35,7 @@ const statusBadge = (status: string) => {
   return "badge badge-muted";
 };
 
-const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS" });
+const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS", serviceId: "" });
 
 export default function InvoiceDetailPage() {
   const params = useParams();
@@ -43,6 +43,7 @@ export default function InvoiceDetailPage() {
   const id = params?.id as string;
   const [invoice, setInvoice] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
+  const [services, setServices] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
@@ -59,16 +60,18 @@ export default function InvoiceDetailPage() {
   async function load() {
     setLoading(true);
     const data = await apiFetch<any>(`/invoices/${id}`);
-    const [emp, po, noteData, debitData] = await Promise.all([
+    const [emp, po, noteData, debitData, serviceData] = await Promise.all([
       apiFetch<any[]>("/employees"),
       apiFetch<any>(`/purchase-orders/${data.poId}`),
       apiFetch<any[]>("/credit-notes"),
       apiFetch<any[]>("/debit-notes"),
+      apiFetch<any[]>("/services").catch(() => []),
     ]);
     setInvoice(data);
     setEmployees(emp || []);
     setCreditNotes(noteData || []);
     setDebitNotes(debitData || []);
+    setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
     setPoEmployeeIds(
       (po?.employees || [])
         .map((pe: any) => pe.employeeId || pe.employee?.id)
@@ -77,6 +80,7 @@ export default function InvoiceDetailPage() {
     setIsTravel(data?.purchaseOrder?.serviceType === "TRAVEL");
     const taxType = Number(data?.igst || 0) > 0 ? "IGST" : "CGST_SGST";
     const items = (data.items || []).map((i: any) => ({
+      serviceId: "",
       description: i.description,
       quantity: Number(i.quantity || 0),
       unit: i.unit || "NOS",
@@ -133,6 +137,23 @@ export default function InvoiceDetailPage() {
   }, [id]);
 
   useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && id) {
+        load();
+      }
+    };
+    const onFocus = () => {
+      if (id) load();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [id]);
+
+  useEffect(() => {
     apiFetch<any>("/invoice-settings")
       .then((data) => setInvoiceSettings(data || { taxCalculationMode: "TAX_EXCLUSIVE" }))
       .catch(() => setInvoiceSettings({ taxCalculationMode: "TAX_EXCLUSIVE" }));
@@ -180,10 +201,14 @@ export default function InvoiceDetailPage() {
       applyDefaultsOnZero: true,
       useItemAmount: false,
     });
+    const mergedItems = totals.items.map((item: any, idx: number) => ({
+      ...item,
+      serviceId: nextItems[idx]?.serviceId || "",
+    }));
     setForm((prev: any) => ({
       ...prev,
       taxType: nextTaxType,
-      items: totals.items,
+      items: mergedItems,
       subtotal: totals.subtotal,
       cgst: totals.cgst,
       sgst: totals.sgst,
@@ -197,6 +222,30 @@ export default function InvoiceDetailPage() {
     const nextItems = (form.items || []).map((i: any, idx: number) => (idx === index ? { ...i, ...patch } : i));
     recalcInvoice(nextItems, form.taxType || "CGST_SGST");
     setDirty(true);
+  }
+
+  function applyServiceSelection(index: number, serviceId: string) {
+    const selectedService = services.find((s: any) => s.id === serviceId);
+    const nextTaxType = form.taxType || "CGST_SGST";
+    const defaultGst = Number(selectedService?.defaultGst || 0);
+    const patch: any = {
+      serviceId,
+      description: selectedService?.name || "",
+      hsnSac: selectedService?.hsnSac || "",
+    };
+    if (defaultGst > 0) {
+      if (nextTaxType === "IGST") {
+        patch.cgstRate = 0;
+        patch.sgstRate = 0;
+        patch.igstRate = defaultGst;
+      } else {
+        patch.cgstRate = defaultGst / 2;
+        patch.sgstRate = defaultGst / 2;
+        patch.igstRate = 0;
+      }
+      patch.gstRate = defaultGst;
+    }
+    updateItem(index, patch);
   }
 
   function addItem() {
@@ -273,7 +322,7 @@ export default function InvoiceDetailPage() {
   }
 
   async function onSaveDraft() {
-    if (invoice?.status !== "DRAFT") return;
+    if (!invoice || invoice.status !== "DRAFT" || invoice.irnRecord) return;
     try {
       setSaving(true);
       const items = form.items || [];
@@ -378,8 +427,7 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const isDraft = invoice.status === "DRAFT" || (invoice.status === "CANCELLED" && !invoice.irnRecord);
-  const isEditable = isDraft;
+  const isEditable = invoice.status === "DRAFT" && !invoice.irnRecord;
 
   return (
     <AppShell>
@@ -478,6 +526,7 @@ export default function InvoiceDetailPage() {
               <div className="table-wrap mt-3">
                 <table className="table">
                   <colgroup>
+                    <col style={{ width: "14rem" }} />
                     <col />
                     <col style={{ width: "7rem" }} />
                     <col style={{ width: "5.5rem" }} />
@@ -488,6 +537,7 @@ export default function InvoiceDetailPage() {
                   </colgroup>
                   <thead>
                     <tr>
+                      <th>Service</th>
                       <th>Description</th>
                       <th>HSN/SAC</th>
                       <th className="text-right">Qty</th>
@@ -500,6 +550,21 @@ export default function InvoiceDetailPage() {
                   <tbody>
                     {(form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
+                        <td>
+                          <select
+                            className="input h-9 text-sm"
+                            value={i.serviceId || ""}
+                            disabled={!isEditable}
+                            onChange={(e) => applyServiceSelection(idx, e.target.value)}
+                          >
+                            <option value="">Select service</option>
+                            {services.map((s: any) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
                         <td>
                           <input
                             className="input h-9 text-sm"
@@ -562,7 +627,7 @@ export default function InvoiceDetailPage() {
                   </tbody>
                   <tfoot>
                     <tr className="bg-gray-50/50">
-                      <td colSpan={5} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                      <td colSpan={6} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
                       <td className="text-right font-bold text-red-600 border-t border-border">
                         {formatCurrency(isTravel ? invoice.subtotal || 0 : form.subtotal || 0)}
                       </td>
@@ -721,16 +786,16 @@ export default function InvoiceDetailPage() {
               <Download className="h-4 w-4" />
               Print / Save as PDF
             </button>
-            {isDraft && (
+            {isEditable && (
               <button className="btn-action btn-action-delete" type="button" onClick={onDelete}>
                 <Trash2 className="h-4 w-4" />
                 Delete
               </button>
             )}
-            {isDraft && (
+            {isEditable && (
               <button className="btn-action btn-action-save" type="button" onClick={onSaveDraft} disabled={saving}>
                 <Save className="h-4 w-4" />
-                Save Draft
+                Save
               </button>
             )}
           </div>
