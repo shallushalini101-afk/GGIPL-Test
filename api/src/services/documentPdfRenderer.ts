@@ -618,7 +618,30 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const footerTopGap = 6;
     const availableFooterHeight = Math.max(0, pageBottomY - (y + footerTopGap));
     const notesContentWidth = leftColWidth - 12;
-    const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${note}`);
+    const wrapTermsText = (input: string, maxCharsPerLine = 58) => {
+      const withPreferredBreak = String(input || "").replace(/\bunless\s+/i, "unless\n");
+      const seededLines = withPreferredBreak
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const lines: string[] = [];
+      seededLines.forEach((seed) => {
+        const words = seed.split(/\s+/).filter(Boolean);
+        let current = "";
+        words.forEach((word) => {
+          const next = current ? `${current} ${word}` : word;
+          if (next.length > maxCharsPerLine && current) {
+            lines.push(current);
+            current = word;
+          } else {
+            current = next;
+          }
+        });
+        if (current) lines.push(current);
+      });
+      return lines.join("\n");
+    };
+    const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${wrapTermsText(String(note || ""))}`);
     const notesBlockHeight = noteLines.reduce(
       (sum, line) => sum + doc.font("Helvetica").fontSize(6.5).heightOfString(line, { width: notesContentWidth, align: "left" }) + 1,
       0
