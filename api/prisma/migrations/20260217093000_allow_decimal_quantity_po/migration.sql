@@ -1,0 +1,3 @@
+ALTER TABLE "POItem"
+ALTER COLUMN "quantity" TYPE DECIMAL(12,2)
+USING "quantity"::DECIMAL(12,2);

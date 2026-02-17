@@ -123,7 +123,7 @@ model POItem {
   poId          String
   serviceId     String
   description   String
-  quantity      Int
+  quantity      Decimal       @db.Decimal(12, 2)
   unitPrice     Decimal       @db.Decimal(12, 2)
   total         Decimal       @db.Decimal(12, 2)
   hsnSac        String
