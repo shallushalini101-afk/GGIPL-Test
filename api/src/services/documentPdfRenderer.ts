@@ -167,10 +167,18 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
         y += 18;
       }
 
-      const widths = table.columnWidths && table.columnWidths.length === table.columns.length
+      const baseWidths = table.columnWidths && table.columnWidths.length === table.columns.length
         ? table.columnWidths
         : new Array(table.columns.length).fill(CONTENT_WIDTH / table.columns.length);
-      const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+      const baseTotalWidth = baseWidths.reduce((sum, w) => sum + w, 0);
+      const scale = baseTotalWidth > CONTENT_WIDTH ? (CONTENT_WIDTH / baseTotalWidth) : 1;
+      const widths = baseWidths.map((w) => Math.max(45, Math.floor(w * scale)));
+      let totalWidth = widths.reduce((sum, w) => sum + w, 0);
+      if (totalWidth > CONTENT_WIDTH) {
+        const overflow = totalWidth - CONTENT_WIDTH;
+        widths[widths.length - 1] = Math.max(45, widths[widths.length - 1] - overflow);
+        totalWidth = widths.reduce((sum, w) => sum + w, 0);
+      }
       const startX = MARGIN + Math.max(0, (CONTENT_WIDTH - totalWidth) / 2);
 
       const headerH = 22;
@@ -183,14 +191,22 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       });
       y += headerH;
 
-      const rowH = 22;
       table.rows.forEach((row) => {
+        const rowH = Math.max(
+          22,
+          ...widths.map((w, idx) =>
+            doc.font("Helvetica").fontSize(8).heightOfString(text(row[idx], "-"), {
+              width: w - 6,
+              align: (table.columnAligns?.[idx] as "left" | "center" | "right" | undefined) || "left",
+            }) + 8
+          )
+        );
         doc.rect(startX, y, totalWidth, rowH).stroke();
         cx = startX;
         widths.forEach((w, idx) => {
           if (idx > 0) drawVLine(cx, y, rowH);
           const align = table.columnAligns?.[idx] as "left" | "center" | "right" | undefined;
-          doc.font("Helvetica").fontSize(8).text(text(row[idx], "-"), cx + 3, y + 7, { width: w - 6, align: align || "left" });
+          doc.font("Helvetica").fontSize(8).text(text(row[idx], "-"), cx + 3, y + 5, { width: w - 6, align: align || "left" });
           cx += w;
         });
         y += rowH;

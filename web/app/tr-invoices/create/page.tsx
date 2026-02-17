@@ -54,6 +54,7 @@ export default function CreateTravelInvoicePage() {
     handlingDiscountEnabled: false,
     handlingDiscountPercent: "",
     handlingDiscountAmount: 0,
+    taxableWithHandling: 0,
     grossTotal: 0,
   });
   const [billsEnabled, setBillsEnabled] = useState(false);
@@ -112,6 +113,7 @@ export default function CreateTravelInvoicePage() {
       handlingDiscountEnabled: discountEnabled,
       handlingDiscountPercent: discountEnabled ? handlingDiscountPercent : "",
       handlingDiscountAmount,
+      taxableWithHandling,
       total,
       items: items.map((it) => ({
         ...it,
@@ -292,7 +294,8 @@ export default function CreateTravelInvoicePage() {
     return sum + Number(sel.applyTaxable || 0) * rate;
   }, 0);
   const adjustedGst = Math.max(0, Number((Number(form.cgst || 0) + Number(form.sgst || 0) - creditGstApplied + debitGstApplied).toFixed(2)));
-  const adjustedTotal = Number((Number(form.subtotal || 0) + adjustedGst).toFixed(2));
+  const adjustedTaxableWithHandling = Number(form.taxableWithHandling || 0);
+  const adjustedTotal = Number((adjustedTaxableWithHandling + adjustedGst).toFixed(2));
 
   if (loading) {
     return (
@@ -795,6 +798,10 @@ export default function CreateTravelInvoicePage() {
                     Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
                   </span>
                   <span>+{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">Total After Handling Charges</span>
+                  <span>{formatCurrency(form.taxableWithHandling || 0)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-textMuted">Total CGST</span>

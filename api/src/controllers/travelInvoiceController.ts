@@ -15,6 +15,26 @@ function round2(value: number) {
   return Math.round(value * 100) / 100;
 }
 
+function normalizeTravelItem(item: any) {
+  const quantity = round2(Number(item.quantity ?? 1));
+  const safeQuantity = quantity > 0 ? quantity : 1;
+  const rawRate = Number(item.rate);
+  const hasRate = Number.isFinite(rawRate);
+  const rawAmount = Number(item.amount);
+  const hasAmount = Number.isFinite(rawAmount) && rawAmount > 0;
+  const amount = hasAmount ? round2(rawAmount) : round2(safeQuantity * (hasRate ? rawRate : 0));
+  const rate = hasRate ? round2(rawRate) : round2(safeQuantity > 0 ? amount / safeQuantity : 0);
+
+  return {
+    ...item,
+    quantity: safeQuantity,
+    rate,
+    amount,
+    fromDate: new Date(item.fromDate),
+    toDate: new Date(item.toDate),
+  };
+}
+
 function normalizeDiscountPercent(value: unknown) {
   const parsed = Number(value ?? 0);
   if (!Number.isFinite(parsed)) return 0;
@@ -113,15 +133,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
     }
   }
-  const normalizedItems = data.items.map((item: any) => {
-    const amount = item.amount && Number(item.amount) > 0 ? Number(item.amount) : Number(item.quantity) * Number(item.rate);
-    return {
-      ...item,
-      amount,
-      fromDate: new Date(item.fromDate),
-      toDate: new Date(item.toDate),
-    };
-  });
+  const normalizedItems = data.items.map(normalizeTravelItem);
 
   const invoice = await prisma.$transaction(async (tx) => {
     let created = await tx.travelInvoice.create({
@@ -299,15 +311,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     }
   }
 
-  const normalizedItems = (data.items || existing.items || []).map((item: any) => {
-    const amount = item.amount && Number(item.amount) > 0 ? Number(item.amount) : Number(item.quantity) * Number(item.rate);
-    return {
-      ...item,
-      amount,
-      fromDate: new Date(item.fromDate),
-      toDate: new Date(item.toDate),
-    };
-  });
+  const normalizedItems = (data.items || existing.items || []).map(normalizeTravelItem);
 
   const invoice = await prisma.$transaction(async (tx) => {
     const adjustmentTotals = await replaceDocumentNoteApplications(tx, {

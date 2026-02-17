@@ -104,6 +104,7 @@ export default function TravelInvoiceDetailPage() {
       handlingDiscountEnabled: Boolean(data.handlingDiscountEnabled || false),
       handlingDiscountPercent: Number(data.handlingDiscountEnabled ? data.handlingDiscountPercent || 0 : 0),
       handlingDiscountAmount: Number(data.handlingDiscountAmount || 0),
+      taxableWithHandling: round2(Number(data.subtotal || 0) + Number(data.handlingDiscountAmount || 0)),
       total: Number(data.total || 0),
       billsSubmitted: Number(data.billsSubmitted || 0),
       billsPendingSubmission: Number(data.billsPendingSubmission || 0),
@@ -204,6 +205,7 @@ export default function TravelInvoiceDetailPage() {
       handlingDiscountEnabled: discountEnabled,
       handlingDiscountPercent: discountEnabled ? handlingDiscountPercent : "",
       handlingDiscountAmount,
+      taxableWithHandling,
     };
   }
 
@@ -362,7 +364,8 @@ export default function TravelInvoiceDetailPage() {
     return sum + Number(sel.applyTaxable || 0) * rate;
   }, 0);
   const adjustedGst = Math.max(0, Number((Number(form.cgst || 0) + Number(form.sgst || 0) - creditGstApplied + debitGstApplied).toFixed(2)));
-  const adjustedTotal = Number((Number(form.subtotal || 0) + adjustedGst).toFixed(2));
+  const adjustedTaxableWithHandling = Number(form.taxableWithHandling || 0);
+  const adjustedTotal = Number((adjustedTaxableWithHandling + adjustedGst).toFixed(2));
 
   return (
     <AppShell>
@@ -968,6 +971,10 @@ export default function TravelInvoiceDetailPage() {
                   Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
                 </span>
                 <span>+{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-textMuted">Total After Handling Charges</span>
+                <span>{formatCurrency(form.taxableWithHandling || 0)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-textMuted">Total CGST</span>

@@ -4,6 +4,16 @@ import { normalizeTravelServiceType, TRAVEL_SERVICE_TYPES } from "../constants/t
 
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
 
+const travelCategoryField = z.preprocess(
+  (val) => String(val ?? "").trim(),
+  z
+    .string()
+    .min(1, "Category is required")
+    .refine((value) => (TRAVEL_SERVICE_TYPES as readonly string[]).includes(normalizeTravelServiceType(value)), {
+      message: `Category must be one of: ${TRAVEL_SERVICE_TYPES.join(", ")}`,
+    })
+);
+
 export const invoiceItemSchema = z.object({
   description: safeTextField(500),
   quantity: positiveMoneyField,
@@ -66,7 +76,7 @@ export const invoiceUpdateSchema = invoiceSchema.partial().extend({
 }).omit({ poId: true });
 
 export const travelInvoiceItemSchema = z.object({
-  category: z.preprocess((val) => normalizeTravelServiceType(val), z.enum(TRAVEL_SERVICE_TYPES)),
+  category: travelCategoryField,
   description: safeTextField(500).refine((value) => String(value || "").trim().length > 0, "Description is required"),
   fromDate: z.string().min(1, "From date is required"),
   toDate: z.string().min(1, "To date is required"),

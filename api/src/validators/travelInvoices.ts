@@ -4,8 +4,18 @@ import { normalizeTravelServiceType, TRAVEL_SERVICE_TYPES } from "../constants/t
 
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
 
+const travelCategoryField = z.preprocess(
+  (val) => String(val ?? "").trim(),
+  z
+    .string()
+    .min(1, "Category is required")
+    .refine((value) => (TRAVEL_SERVICE_TYPES as readonly string[]).includes(normalizeTravelServiceType(value)), {
+      message: `Category must be one of: ${TRAVEL_SERVICE_TYPES.join(", ")}`,
+    })
+);
+
 export const travelExpenseSchema = z.object({
-  category: z.preprocess((val) => normalizeTravelServiceType(val), z.enum(TRAVEL_SERVICE_TYPES)),
+  category: travelCategoryField,
   description: safeTextField(500),
   fromDate: z.string().min(1),
   toDate: z.string().min(1),
