@@ -559,7 +559,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       "Interest @24% per annum will be charged, if not paid on due date.",
       "certified that the particulars given above are true and correct.",
     ];
-    const cleanedNotes = notes.map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim());
+    const cleanedNotes = notes
+      .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
+      .filter((note) => note.length > 0);
+    const termsNotes = cleanedNotes.filter((note) => !/^certified\b/i.test(note));
     const leftColWidth = Math.floor(CONTENT_WIDTH * 0.62);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
@@ -569,14 +572,14 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const footerY = pageBottomY - footerHeight;
     const notesTitleY = footerY + 5;
     const notesContentWidth = leftColWidth - 10;
-    const notesStartY = footerY + 18;
-    const notesBottomBuffer = 30;
+    const notesStartY = footerY + 15;
+    const notesBottomBuffer = 44;
     const maxNotesHeight = Math.max(0, footerHeight - (notesStartY - footerY) - notesBottomBuffer);
     const visibleNotes: string[] = [];
     let usedNotesHeight = 0;
-    cleanedNotes.forEach((note, idx) => {
+    termsNotes.forEach((note, idx) => {
       const line = `${idx + 1}. ${note}`;
-      const h = doc.font("Helvetica").fontSize(8).heightOfString(line, { width: notesContentWidth, align: "left" }) + 2;
+      const h = doc.font("Helvetica").fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" }) + 1;
       if (usedNotesHeight + h <= maxNotesHeight) {
         visibleNotes.push(line);
         usedNotesHeight += h;
@@ -585,27 +588,28 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
 
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
-    doc.fontSize(8).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 5);
+    doc.fontSize(7).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 5);
     doc.font("Helvetica");
     let ny = notesStartY;
     visibleNotes.forEach((line) => {
-      const h = doc.heightOfString(line, { width: notesContentWidth, align: "left" });
+      const h = doc.fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" });
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
-      ny += h + 2;
+      ny += h + 1;
     });
-    if (visibleNotes.length < cleanedNotes.length) {
+    if (visibleNotes.length < termsNotes.length) {
       doc.text("...", notesX, ny, { width: notesContentWidth, align: "left" });
       ny += 10;
     }
 
     const sigX = MARGIN + leftColWidth + 8;
     const rightColWidth = CONTENT_WIDTH - leftColWidth - 13;
-    const preparedY = Math.max(footerY + 38, ny + 4);
-    doc.text("Prepared by", sigX + 8, preparedY);
+    const preparedY = Math.max(footerY + 48, ny + 8);
+    doc.fontSize(8).text("For GG Instruments Pvt Ltd", sigX, footerY + 6, { width: rightColWidth, align: "right" });
+    doc.fontSize(7).text("Prepared by", sigX + 8, preparedY);
     doc.text("Checked by", sigX + 78, preparedY);
-    doc.text("For GG Instruments Pvt Ltd", sigX, footerY + 5, { width: rightColWidth, align: "right" });
-    doc.text("Receiver's signature with seal", MARGIN + 10, footerY + footerHeight - 20, { width: CONTENT_WIDTH - 20, align: "center" });
-    doc.text("Authorised Signatory", sigX, footerY + footerHeight - 20, { width: rightColWidth, align: "right" });
+    doc.text("Receiver's signature with seal", MARGIN + 10, footerY + footerHeight - 28, { width: CONTENT_WIDTH - 20, align: "center" });
+    doc.text("Authorised Signatory", sigX, footerY + footerHeight - 28, { width: rightColWidth, align: "right" });
+    doc.moveTo(MARGIN, footerY + footerHeight - 16).lineTo(MARGIN + CONTENT_WIDTH, footerY + footerHeight - 16).stroke();
 
   };
 
