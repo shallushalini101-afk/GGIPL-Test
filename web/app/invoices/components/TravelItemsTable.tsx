@@ -7,6 +7,7 @@ import { formatCurrency, formatRoundedTotalCurrency } from "../../../lib/formatC
 import { Save, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { hasMoreThanTwoDecimals, PRECISION_ERROR_MESSAGE } from "../../../lib/precision";
+import { DEFAULT_TRAVEL_SERVICE_TYPE, normalizeTravelServiceType, TRAVEL_SERVICE_TYPES } from "../../../lib/travelServiceTypes";
 
 type TravelItem = {
   id: string;
@@ -38,7 +39,7 @@ type Props = {
 };
 
 const emptyNewItem: NewTravelItem = {
-  category: "",
+  category: DEFAULT_TRAVEL_SERVICE_TYPE,
   description: "",
   fromDate: "",
   toDate: "",
@@ -59,6 +60,7 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
   function getDraft(item: TravelItem): EditableTravelItem {
     return drafts[item.id] || {
       ...item,
+      category: normalizeTravelServiceType(item.category),
       fromDate: item.fromDate?.slice(0, 10),
       toDate: item.toDate?.slice(0, 10),
       amount: Number(item.amount || 0),
@@ -200,13 +202,18 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                   </td>
                   <td>
                     <div className="space-y-1">
-                      <input
+                      <select
                         className="input h-8 text-sm font-medium"
-                        placeholder="Category"
-                        value={draft.category || ""}
+                        value={normalizeTravelServiceType(draft.category || DEFAULT_TRAVEL_SERVICE_TYPE)}
                         disabled={!canEdit}
                         onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, category: e.target.value } })}
-                      />
+                      >
+                        {TRAVEL_SERVICE_TYPES.map((serviceType) => (
+                          <option key={serviceType} value={serviceType}>
+                            {serviceType}
+                          </option>
+                        ))}
+                      </select>
                       <input
                         className="input h-8 text-sm"
                         placeholder="Description"
@@ -264,7 +271,17 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                 </td>
                 <td>
                   <div className="space-y-1">
-                    <input className="input h-8 text-sm font-medium border-dashed" placeholder="Category" value={newItem.category} onChange={(e) => setNewItem({ ...newItem, category: e.target.value })} />
+                    <select
+                      className="input h-8 text-sm font-medium border-dashed"
+                      value={normalizeTravelServiceType(newItem.category || DEFAULT_TRAVEL_SERVICE_TYPE)}
+                      onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
+                    >
+                      {TRAVEL_SERVICE_TYPES.map((serviceType) => (
+                        <option key={serviceType} value={serviceType}>
+                          {serviceType}
+                        </option>
+                      ))}
+                    </select>
                     <input className="input h-8 text-sm border-dashed" placeholder="Description" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
                   </div>
                 </td>

@@ -2,21 +2,21 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 
 export async function travelDashboard(_req: Request, res: Response) {
-  // 1. Fetch all data sources
-  const [records, invoices, advances, allPos] = await Promise.all([
+  const [records, invoices, advances, allPos, poEmployees] = await Promise.all([
     prisma.travelRecord.findMany({ include: { employee: true, purchaseOrder: true } }),
     prisma.travelInvoice.findMany({ include: { employee: true, purchaseOrder: true } }),
     prisma.travelAdvance.findMany({ include: { employee: true, purchaseOrder: true } }),
-    prisma.purchaseOrder.findMany({ select: { id: true, accountId: true, poNumber: true, poDate: true, parentPoId: true } }),
+    prisma.purchaseOrder.findMany({
+      select: { id: true, poNumber: true, poDate: true, parentPoId: true, totalAmount: true, remarks: true },
+    }),
+    prisma.purchaseOrderEmployee.findMany({ include: { employee: { select: { name: true } } } }),
   ]);
 
-  // Create lookup maps
   const poMap = new Map<string, any>();
   allPos.forEach((p) => poMap.set(p.id, p));
 
   const normalizePo = (num: string) => (num || "").trim().toUpperCase();
 
-  // Recursive root PO resolution
   const rootPoIdCache = new Map<string, string>();
   const getRootPoId = (poId: string): string => {
     if (rootPoIdCache.has(poId)) return rootPoIdCache.get(poId)!;
@@ -40,83 +40,112 @@ export async function travelDashboard(_req: Request, res: Response) {
     return `${rootId}:${employeeId}`;
   };
 
-  const consolidatedMap = new Map<string, any>();
+  const perPo = new Map<string, any>();
 
-  const ensureEntry = (poId: string, employeeId: string, poNumber: string, poDate: Date | null, employeeName: string) => {
-    const key = getLogicalKey(poId, employeeId);
-    if (!consolidatedMap.has(key)) {
-      const rootId = getRootPoId(poId);
-      const rootPo = poMap.get(rootId) || { poNumber, poDate };
-      consolidatedMap.set(key, {
+  const ensureEntry = (poId: string) => {
+    const rootId = getRootPoId(poId);
+    if (!perPo.has(rootId)) {
+      const rootPo = poMap.get(rootId) || {};
+      perPo.set(rootId, {
         poId: rootId,
         poNumber: normalizePo(rootPo.poNumber),
         poDate: rootPo.poDate?.toISOString().slice(0, 10) || null,
-        employeeId,
-        employeeName,
-        totalAllowed: 0,
+        poAmount: 0,
         advancePaid: 0,
-        billsSubmitted: 0,
         invoicesRaised: 0,
         amendmentsNeeded: 0,
-        billsPendingSubmission: 0,
-        billsPaid: 0,
+        remarks: rootPo.remarks || "",
+        employeeNames: new Set<string>(),
         invoiceNumbers: new Set<string>(),
       });
     }
-    return consolidatedMap.get(key);
+    return perPo.get(rootId);
   };
 
-  // 2. Aggregate from TravelRecords (Budgets and base stats)
+  // Sum PO amount across root + amendments to show consolidated PO amount.
+  allPos.forEach((po) => {
+    const entry = ensureEntry(po.id);
+    entry.poAmount += Number(po.totalAmount || 0);
+  });
+
+  // Attach mapped PO employees as names in same row.
+  poEmployees.forEach((pe) => {
+    const entry = ensureEntry(pe.poId);
+    if (pe.employee?.name) entry.employeeNames.add(pe.employee.name);
+  });
+
   for (const rec of records) {
-    const entry = ensureEntry(rec.poId, rec.employeeId, rec.purchaseOrder.poNumber, rec.purchaseOrder.poDate, rec.employee.name);
-    // Cumulative fields should use Math.max across amendments
-    entry.totalAllowed = Math.max(entry.totalAllowed, Number(rec.totalAllowedAmount || 0));
-    entry.advancePaid = Math.max(entry.advancePaid, Number(rec.advancePaid || 0));
-    entry.invoicesRaised = Math.max(entry.invoicesRaised, Number(rec.totalInvoiced || 0));
+    const entry = ensureEntry(rec.poId);
+    if (rec.employee?.name) entry.employeeNames.add(rec.employee.name);
   }
 
-  // 3. Aggregate from TravelInvoices (use explicit values entered in travel invoice forms)
   for (const inv of invoices) {
     if (inv.status === "CANCELLED") continue;
-    const entry = ensureEntry(inv.poId, inv.employeeId, inv.purchaseOrder.poNumber, inv.purchaseOrder.poDate, inv.employee.name);
-    const submittedAmount = Number(inv.billsSubmitted || 0);
-    const paidAmount = Number(inv.billsPendingSubmission || 0);
-    const notYetInvoicedAmount = Number(inv.billsNotYetInvoiced || 0);
-    entry.billsSubmitted += submittedAmount;
-    entry.billsPaid += paidAmount;
+    const entry = ensureEntry(inv.poId);
+    if (inv.employee?.name) entry.employeeNames.add(inv.employee.name);
+    entry.invoicesRaised += Number(inv.invoicesRaised || inv.total || 0);
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
-    entry.billsPendingSubmission += notYetInvoicedAmount;
     if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
 
-  // 4. Aggregate from TravelAdvances (Sum actual transactions)
-  const advancesSummary = new Map<string, number>();
   for (const adv of advances) {
-    const key = getLogicalKey(adv.poId, adv.employeeId);
-    advancesSummary.set(key, (advancesSummary.get(key) || 0) + Number(adv.amount || 0));
+    const entry = ensureEntry(adv.poId);
+    if (adv.employee?.name) entry.employeeNames.add(adv.employee.name);
+    entry.advancePaid += Number(adv.amount || 0);
   }
 
-  const rows = Array.from(consolidatedMap.values()).map((row) => {
-    const key = getLogicalKey(row.poId, row.employeeId);
-
-    // Explicit advances take precedence over record-level field if present
-    const actualAdvanceTotal = advancesSummary.get(key) ?? row.advancePaid;
-
-    const totalAllowed = row.totalAllowed;
-    const billsSubmitted = row.billsSubmitted + row.billsPaid;
-    const invoicesRaised = row.invoicesRaised;
-
-    const billsPending = Math.max(0, totalAllowed - billsSubmitted);
-    const remainingBalance = Math.max(0, totalAllowed - actualAdvanceTotal - invoicesRaised);
-
+  const rows = Array.from(perPo.values()).map((row) => {
+    const remainingBalance = Math.max(0, Number(row.poAmount || 0) - Number(row.advancePaid || 0) - Number(row.invoicesRaised || 0));
     return {
-      ...row,
-      advancePaid: actualAdvanceTotal,
-      billsPending,
-      remainingBalance,
+      poId: row.poId,
+      poNumber: row.poNumber,
+      poDate: row.poDate,
+      poAmount: Number(row.poAmount || 0),
+      amendmentsNeeded: Number(row.amendmentsNeeded || 0),
       invoiceNumbers: Array.from(row.invoiceNumbers),
+      employeeNames: Array.from(row.employeeNames),
+      invoicesRaised: Number(row.invoicesRaised || 0),
+      remainingBalance,
+      remarks: row.remarks || "",
     };
   });
 
   return res.json(rows);
+}
+
+export async function updateTravelDashboardRow(req: Request, res: Response) {
+  const { poId } = req.params;
+  const { poNumber, poDate, poAmount, remarks } = req.body || {};
+
+  const existing = await prisma.purchaseOrder.findUnique({ where: { id: poId } });
+  if (!existing) return res.status(404).json({ message: "PO not found" });
+
+  const payload: any = {};
+  if (poNumber !== undefined) payload.poNumber = String(poNumber || "").trim().toUpperCase();
+  if (poDate !== undefined) {
+    const dt = new Date(poDate);
+    if (Number.isNaN(dt.getTime())) {
+      return res.status(400).json({ message: "Invalid PO date" });
+    }
+    payload.poDate = dt;
+  }
+  if (poAmount !== undefined) {
+    const val = Number(poAmount);
+    if (!Number.isFinite(val) || val < 0) {
+      return res.status(400).json({ message: "Invalid PO amount" });
+    }
+    payload.totalAmount = val;
+  }
+  if (remarks !== undefined) payload.remarks = String(remarks || "").trim();
+
+  if (Object.keys(payload).length === 0) {
+    return res.status(400).json({ message: "No fields to update" });
+  }
+
+  await prisma.purchaseOrder.update({
+    where: { id: poId },
+    data: payload,
+  });
+
+  return res.json({ message: "Updated" });
 }

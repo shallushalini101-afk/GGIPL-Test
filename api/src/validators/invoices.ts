@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { moneyField, positiveMoneyField, safeTextField } from "./common";
+import { normalizeTravelServiceType, TRAVEL_SERVICE_TYPES } from "../constants/travelServiceTypes";
 
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
 
@@ -65,7 +66,7 @@ export const invoiceUpdateSchema = invoiceSchema.partial().extend({
 }).omit({ poId: true });
 
 export const travelInvoiceItemSchema = z.object({
-  category: safeTextField(200).refine((value) => String(value || "").trim().length > 0, "Category is required"),
+  category: z.preprocess((val) => normalizeTravelServiceType(val), z.enum(TRAVEL_SERVICE_TYPES)),
   description: safeTextField(500).refine((value) => String(value || "").trim().length > 0, "Description is required"),
   fromDate: z.string().min(1, "From date is required"),
   toDate: z.string().min(1, "To date is required"),

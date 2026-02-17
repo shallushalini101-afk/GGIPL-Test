@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { moneyField, positiveMoneyField, safeTextField } from "./common";
+import { normalizeTravelServiceType, TRAVEL_SERVICE_TYPES } from "../constants/travelServiceTypes";
 
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
 
 export const travelExpenseSchema = z.object({
-  category: z.enum(["Flight", "Hotel", "Cab", "Train"]),
+  category: z.preprocess((val) => normalizeTravelServiceType(val), z.enum(TRAVEL_SERVICE_TYPES)),
   description: safeTextField(500),
   fromDate: z.string().min(1),
   toDate: z.string().min(1),
