@@ -272,8 +272,6 @@ export default function EditPurchaseOrderPage() {
                     onChange={(ids) => setForm({ ...form, employeeIds: ids })}
                     placeholder="Select employees..."
                     disabled={metadataOnly}
-                    onAddClick={() => window.open("/employees/create", "_blank")}
-                    addTooltip="Add New Employee"
                   />
                 </div>
                 {fieldErrors.employeeIds && <div className="form-error mt-2">{fieldErrors.employeeIds}</div>}

@@ -89,6 +89,7 @@ export async function generateTravelInvoicePdf(id: string) {
     checkedBy: "GG Instruments Pvt Ltd",
     amountInWords: amountToWords(roundedInvoiceTotal),
     displayTotalAmount: roundedInvoiceTotal,
+    hideQuantityColumn: true,
     irn: dto.irn
       ? {
         irnNumber: dto.irn.irnNumber,
@@ -101,16 +102,15 @@ export async function generateTravelInvoicePdf(id: string) {
     extraTables: [
       {
         title: `Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`,
-        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Taxable", "Total (Incl. Tax)"],
-        columnWidths: [145, 110, 65, 65, 70, 70],
-        columnAligns: ["center", "left", "center", "center", "right", "right"],
+        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Taxable"],
+        columnWidths: [175, 145, 95, 95, 110],
+        columnAligns: ["center", "left", "center", "center", "right"],
         rows: dto.items.map((it) => [
           `${it.fromDate} - ${it.toDate}`,
           it.description,
           it.category,
           it.receiptNumber,
           Number(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          Number((it.amount || 0) * (1 + taxRate / 100)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         ]).concat([
           [
             "",
@@ -118,7 +118,6 @@ export async function generateTravelInvoicePdf(id: string) {
             "",
             "Total Expenses",
             Number(dto.subtotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-            Number(roundedInvoiceTotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
           ],
         ]),
       },

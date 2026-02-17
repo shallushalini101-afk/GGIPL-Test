@@ -90,18 +90,19 @@ export default function CreateTravelInvoicePage() {
 
   function recalcTotals(items: any[], discountEnabledInput?: boolean, discountPercentInput?: number | "") {
     const subtotal = items.reduce((sum, it) => sum + Number(it.amount || 0), 0);
-    const gstRate = getDefaultGstRate();
-    const gstTotal = round2(items.reduce((sum, it) => sum + (Number(it.amount || 0) * gstRate) / 100, 0));
-    const cgst = round2(gstTotal / 2);
-    const sgst = round2(gstTotal / 2);
-    const grossTotal = round2(subtotal + gstTotal);
     const discountEnabled = typeof discountEnabledInput === "boolean" ? discountEnabledInput : Boolean(form.handlingDiscountEnabled);
     const discountPercentSource =
       discountPercentInput === undefined ? form.handlingDiscountPercent : discountPercentInput;
     const rawPercent = discountPercentInput === "" ? 0 : Number(discountPercentSource || 0);
     const handlingDiscountPercent = round2(Math.max(0, rawPercent));
-    const handlingDiscountAmount = discountEnabled ? round2((grossTotal * handlingDiscountPercent) / 100) : 0;
-    const total = round2(Math.max(0, grossTotal - handlingDiscountAmount));
+    const handlingDiscountAmount = discountEnabled ? round2((subtotal * handlingDiscountPercent) / 100) : 0;
+    const taxableWithHandling = round2(subtotal + handlingDiscountAmount);
+    const gstRate = getDefaultGstRate();
+    const gstTotal = round2((taxableWithHandling * gstRate) / 100);
+    const cgst = round2(gstTotal / 2);
+    const sgst = round2(gstTotal / 2);
+    const grossTotal = round2(taxableWithHandling + gstTotal);
+    const total = grossTotal;
     setForm((prev: any) => ({
       ...prev,
       subtotal: round2(subtotal),
@@ -549,7 +550,7 @@ export default function CreateTravelInvoicePage() {
                           />
                         </td>
                         <td>
-                          <select
+                      <select
                             className="input h-8 text-sm font-medium"
                             value={normalizeTravelServiceType(i.category || DEFAULT_TRAVEL_SERVICE_TYPE)}
                             onChange={(e) => {
@@ -558,6 +559,7 @@ export default function CreateTravelInvoicePage() {
                               recalcTotals(nextItems);
                             }}
                           >
+                            <option value="">..</option>
                             {TRAVEL_SERVICE_TYPES.map((serviceType) => (
                               <option key={serviceType} value={serviceType}>
                                 {serviceType}
@@ -578,7 +580,7 @@ export default function CreateTravelInvoicePage() {
                           />
                         </td>
                         <td>
-                          <div className="space-y-1 text-right">
+                          <div className="text-right">
                             <input
                               className="input h-8 text-right text-sm"
                               type="number"
@@ -592,9 +594,6 @@ export default function CreateTravelInvoicePage() {
                                 recalcTotals(nextItems);
                               }}
                             />
-                            <div className="font-bold text-textPrimary">
-                              {formatCurrency(Number(i.amount || 0) * (1 + getDefaultGstRate() / 100))}
-                            </div>
                           </div>
                         </td>
                         <td className="text-center">
@@ -792,6 +791,12 @@ export default function CreateTravelInvoicePage() {
                   <span>{formatCurrency(form.subtotal || 0)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
+                  <span className="text-textMuted">
+                    Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
+                  </span>
+                  <span>+{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
                   <span className="text-textMuted">Total CGST</span>
                   <span>{formatCurrency(form.cgst || 0)}</span>
                 </div>
@@ -803,18 +808,8 @@ export default function CreateTravelInvoicePage() {
                   <span className="text-textMuted">Total Tax (CGST + SGST)</span>
                   <span>{formatCurrency(Number(form.cgst || 0) + Number(form.sgst || 0))}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-textMuted">Gross Total</span>
-                  <span>{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-textMuted">
-                    Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
-                  </span>
-                  <span>-{formatCurrency(form.handlingDiscountAmount || 0)}</span>
-                </div>
                 <div className="border-t border-border pt-2 flex items-center justify-between text-base font-semibold">
-                  <span>Grand Total (After Discount)</span>
+                  <span>Grand Total</span>
                   <span>{formatRoundedTotalCurrency(form.total || 0)}</span>
                 </div>
               </div>

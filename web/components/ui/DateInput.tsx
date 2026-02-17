@@ -31,11 +31,18 @@ export function DateInput({
     const formatDate = (dateString: string | undefined | null) => {
         if (!dateString) return "";
         try {
+            const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+            const m = dateString.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m) {
+                const monthIdx = Number(m[2]) - 1;
+                const mon = months[monthIdx] || m[2];
+                return `${m[3]}-${mon}-${m[1]}`;
+            }
+
             const date = new Date(dateString);
             if (isNaN(date.getTime())) return dateString;
-
             const day = date.getDate().toString().padStart(2, '0');
-            const month = date.toLocaleString('default', { month: 'short' }).toUpperCase();
+            const month = months[date.getMonth()];
             const year = date.getFullYear();
 
             return `${day}-${month}-${year}`;

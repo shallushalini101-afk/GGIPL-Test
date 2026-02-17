@@ -1,5 +1,12 @@
 import { prisma } from "../config/prisma";
 
+const formatDateDDMMYYYY = (date: Date) => {
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+};
+
 export type InvoicePrintDTO = {
   invoiceNumber: string;
   invoiceDate: string;
@@ -97,7 +104,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
 
   return {
     invoiceNumber: invoice.invoiceNumber,
-    invoiceDate: invoice.invoiceDate.toISOString().slice(0, 10),
+    invoiceDate: formatDateDDMMYYYY(invoice.invoiceDate),
     subtotal: Number(invoice.subtotal),
     cgst: Number(invoice.cgst),
     sgst: Number(invoice.sgst),
@@ -105,13 +112,13 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     total: Number(invoice.total),
     employeeName: invoice.employee.name,
     poNumber: invoice.purchaseOrder.poNumber,
-    poDate: invoice.purchaseOrder.poDate.toISOString().slice(0, 10),
+    poDate: formatDateDDMMYYYY(invoice.purchaseOrder.poDate),
     serviceType: invoice.purchaseOrder.serviceType,
     travelItems: (invoice.travelItems || []).map((item) => ({
       category: item.category,
       description: item.description,
-      fromDate: item.fromDate.toISOString().slice(0, 10),
-      toDate: item.toDate.toISOString().slice(0, 10),
+      fromDate: formatDateDDMMYYYY(item.fromDate),
+      toDate: formatDateDDMMYYYY(item.toDate),
       mode: item.mode,
       receiptNo: item.receiptNo,
       amount: Number(item.amount || 0),
@@ -169,7 +176,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
         irnNumber: invoice.irnRecord.irnNumber || '',
         signedQr: invoice.irnRecord.signedQr || '',
         ackNumber: invoice.irnRecord.ackNumber || undefined,
-        ackDate: invoice.irnRecord.ackDate ? invoice.irnRecord.ackDate.toISOString().slice(0, 10) : undefined,
+        ackDate: invoice.irnRecord.ackDate ? formatDateDDMMYYYY(invoice.irnRecord.ackDate) : undefined,
       }
       : undefined,
   };

@@ -21,12 +21,17 @@ function normalizeDiscountPercent(value: unknown) {
   return Math.max(0, Math.min(100, round2(parsed)));
 }
 
-function computeDiscountedTravelTotal(subtotal: number, cgst: number, sgst: number, enabled: boolean, percent: number) {
-  const grossTotal = round2(Number(subtotal || 0) + Number(cgst || 0) + Number(sgst || 0));
+function computeDiscountedTravelTotal(subtotal: number, _cgst: number, _sgst: number, enabled: boolean, percent: number) {
   const safePercent = normalizeDiscountPercent(percent);
-  const handlingDiscountAmount = enabled ? round2((grossTotal * safePercent) / 100) : 0;
-  const total = round2(Math.max(0, grossTotal - handlingDiscountAmount));
-  return { grossTotal, handlingDiscountAmount, total, handlingDiscountPercent: safePercent };
+  const handlingDiscountAmount = enabled ? round2((Number(subtotal || 0) * safePercent) / 100) : 0;
+  const taxableWithHandling = round2(Number(subtotal || 0) + handlingDiscountAmount);
+  const effectiveTaxRate = Number(subtotal || 0) > 0 ? (Number(_cgst || 0) + Number(_sgst || 0)) / Number(subtotal || 0) : 0;
+  const totalTax = round2(taxableWithHandling * effectiveTaxRate);
+  const cgst = round2(totalTax / 2);
+  const sgst = round2(totalTax / 2);
+  const grossTotal = round2(taxableWithHandling + totalTax);
+  const total = grossTotal;
+  return { grossTotal, handlingDiscountAmount, total, handlingDiscountPercent: safePercent, cgst, sgst };
 }
 
 export async function listTravelInvoices(req: Request, res: Response) {
@@ -166,7 +171,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
     if (finalCgst < 0 || finalSgst < 0) {
       throw new Error("Adjusted GST cannot be negative");
     }
-    const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent } = computeDiscountedTravelTotal(
+    const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent, cgst: recomputedCgst, sgst: recomputedSgst } = computeDiscountedTravelTotal(
       baseSubtotal,
       finalCgst,
       finalSgst,
@@ -176,8 +181,8 @@ export async function createTravelInvoice(req: Request, res: Response) {
     created = await tx.travelInvoice.update({
       where: { id: created.id },
       data: {
-        cgst: finalCgst,
-        sgst: finalSgst,
+        cgst: recomputedCgst,
+        sgst: recomputedSgst,
         total: finalTotal,
         handlingDiscountEnabled,
         handlingDiscountPercent: safePercent,
@@ -331,7 +336,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     if (finalCgst < 0 || finalSgst < 0) {
       throw new Error("Adjusted GST cannot be negative");
     }
-    const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent } = computeDiscountedTravelTotal(
+    const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent, cgst: recomputedCgst, sgst: recomputedSgst } = computeDiscountedTravelTotal(
       baseSubtotal,
       finalCgst,
       finalSgst,
@@ -348,8 +353,8 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
         status: data.status ?? existing.status,
         subtotal: baseSubtotal,
-        cgst: finalCgst,
-        sgst: finalSgst,
+        cgst: recomputedCgst,
+        sgst: recomputedSgst,
         total: finalTotal,
         handlingDiscountEnabled,
         handlingDiscountPercent: safePercent,

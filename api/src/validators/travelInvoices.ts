@@ -11,7 +11,7 @@ export const travelExpenseSchema = z.object({
   toDate: z.string().min(1),
   receiptNumber: z.string().min(1),
   quantity: positiveMoneyField,
-  rate: moneyField,
+  rate: moneyField.optional(),
   gstRate: moneyField,
   amount: moneyField.optional(),
 });

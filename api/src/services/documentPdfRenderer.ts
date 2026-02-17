@@ -1,3 +1,4 @@
+
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import fs from "node:fs";
@@ -94,6 +95,7 @@ export type DocumentPdfDTO = {
   debitNoteNumber?: string;
   debitNoteDate?: string;
   displayTotalAmount?: number;
+  hideQuantityColumn?: boolean;
 };
 
 const rupee = (value: number) =>
@@ -370,8 +372,22 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     y += buyerBoxHeight;
 
     // --- Items Table ---
-    const cw = [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60];
-    const headers = ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", "CGST", "SGST", "IGST", "Total"];
+    const showQuantityColumn = !dto.hideQuantityColumn;
+    const cw = showQuantityColumn
+      ? [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60]
+      : [20, 125, 50, 30, 50, 60, 60, 60, 60, 65];
+    const primaryTaxItem = dto.items.find((it) => Number(it.taxableAmount || 0) > 0) || dto.items[0];
+    const fmtRate = (rate: number | undefined) => {
+      const n = Number(rate || 0);
+      if (!Number.isFinite(n)) return "0";
+      return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+    };
+    const cgstHeader = `CGST @ ${fmtRate(primaryTaxItem?.cgstRate)}`;
+    const sgstHeader = `SGST @ ${fmtRate(primaryTaxItem?.sgstRate)}`;
+    const igstHeader = `IGST @ ${fmtRate(primaryTaxItem?.igstRate)}`;
+    const headers = showQuantityColumn
+      ? ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"]
+      : ["Sl No.", "Item Description", "HSN/SAC Code", "Unit", "Price", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"];
 
     const tableHeaderHeight = 30;
     doc.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight).stroke();
@@ -380,10 +396,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     cw.forEach((w, i) => {
       if (i > 0) drawVLine(cx, y, tableHeaderHeight);
       doc.fontSize(7).font("Helvetica-Bold");
-      if (["CGST", "SGST", "IGST"].includes(headers[i])) {
+      if ([cgstHeader, sgstHeader, igstHeader].includes(headers[i])) {
         doc.text(headers[i], cx, y + 2, { width: w, align: "center" });
         doc.moveTo(cx, y + 15).lineTo(cx + w, y + 15).stroke();
-        doc.text("%   Amt (Rs.)", cx, y + 17, { width: w, align: "center" });
+        doc.text("Amt (Rs.)", cx, y + 17, { width: w, align: "center" });
       } else {
         doc.text(headers[i], cx, y + 10, { width: w, align: "center" });
       }
@@ -427,26 +443,36 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       });
 
       cx = MARGIN;
-      const getVal = (i: number) => {
-        switch (i) {
-          case 0: return String(idx + 1);
-          case 1: return item.description;
-          case 2: return item.hsnSac;
-          case 3: return String(item.quantity);
-          case 4: return item.unit;
-          case 5: return rupee(item.rate);
-          case 6: return rupee(item.taxableAmount);
-          case 7: return `${item.cgstRate || 0}   ${rupee(calcCgst(item))}`;
-          case 8: return `${item.sgstRate || 0}   ${rupee(calcSgst(item))}`;
-          case 9: return `${item.igstRate || 0}   ${rupee(calcIgst(item))}`;
-          case 10: return rupee(calcTotal(item));
-          default: return "";
-        }
-      };
+      const rowValues = showQuantityColumn
+        ? [
+          String(idx + 1),
+          item.description,
+          item.hsnSac,
+          String(item.quantity),
+          item.unit,
+          rupee(item.rate),
+          rupee(item.taxableAmount),
+          rupee(calcCgst(item)),
+          rupee(calcSgst(item)),
+          rupee(calcIgst(item)),
+          rupee(calcTotal(item)),
+        ]
+        : [
+          String(idx + 1),
+          item.description,
+          item.hsnSac,
+          item.unit,
+          rupee(item.rate),
+          rupee(item.taxableAmount),
+          rupee(calcCgst(item)),
+          rupee(calcSgst(item)),
+          rupee(calcIgst(item)),
+          rupee(calcTotal(item)),
+        ];
 
       doc.fontSize(7).font("Helvetica");
       cw.forEach((w, i) => {
-        doc.text(getVal(i), cx + 2, y + 6, { width: w - 4, align: i === 1 ? "left" : "center" });
+        doc.text(rowValues[i] || "", cx + 2, y + 6, { width: w - 4, align: i === 1 ? "left" : "center" });
         cx += w;
       });
       y += rowHeight;
@@ -464,29 +490,36 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     }
 
     // --- Footer / Totals ---
+    const descCol = 1;
+    const qtyCol = showQuantityColumn ? 3 : -1;
+    const taxableCol = showQuantityColumn ? 6 : 5;
+    const cgstCol = showQuantityColumn ? 7 : 6;
+    const sgstCol = showQuantityColumn ? 8 : 7;
+    const totalCol = showQuantityColumn ? 10 : 9;
+
     const totalRowHeight = 20;
     doc.rect(MARGIN, y, CONTENT_WIDTH, totalRowHeight).stroke();
     cx = MARGIN;
     cw.forEach((w, i) => {
       if (i > 0) drawVLine(cx, y, totalRowHeight);
-      if (i === 1) doc.font("Helvetica-Bold").text("Total", cx + 2, y + 6, { width: w - 4, align: "right" });
-      if (i === 3) {
+      if (i === descCol) doc.font("Helvetica-Bold").text("Total", cx + 2, y + 6, { width: w - 4, align: "right" });
+      if (qtyCol >= 0 && i === qtyCol) {
         const totQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
         doc.font("Helvetica-Bold").text(String(totQty), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 6) {
+      if (i === taxableCol) {
         const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
         doc.font("Helvetica-Bold").text(rupee(totTaxable), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 7) {
+      if (i === cgstCol) {
         const tot = items.reduce((sum, it) => sum + calcCgst(it), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 8) {
+      if (i === sgstCol) {
         const tot = items.reduce((sum, it) => sum + calcSgst(it), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
-      if (i === 10) {
+      if (i === totalCol) {
         const tot = items.reduce((sum, it) => sum + calcTotal(it), 0);
         doc.font("Helvetica-Bold").text(rupee(tot), cx + 2, y + 6, { width: w - 4, align: "center" });
       }
@@ -494,11 +527,12 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     });
     y += totalRowHeight;
 
-    const summaryBoxWidth = cw[7] + cw[8] + cw[9] + cw[10];
+    const summaryStartCol = showQuantityColumn ? 7 : 6;
+    const summaryBoxWidth = cw.slice(summaryStartCol).reduce((sum, w) => sum + w, 0);
     const summaryX = MARGIN + CONTENT_WIDTH - summaryBoxWidth;
 
-    const labelW = cw[7] + cw[8] + cw[9];
-    const valW = cw[10];
+    const labelW = cw.slice(summaryStartCol, cw.length - 1).reduce((sum, w) => sum + w, 0);
+    const valW = cw[cw.length - 1];
     const totTaxable = items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
     const totCgst = items.reduce((sum, it) => sum + calcCgst(it), 0);
     const totSgst = items.reduce((sum, it) => sum + calcSgst(it), 0);
@@ -506,7 +540,6 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const totalTaxAmount = totCgst + totSgst + totIgst;
     const grandTot = items.reduce((sum, it) => sum + calcTotal(it), 0);
     const invoiceTotalDisplay = dto.displayTotalAmount != null ? Number(dto.displayTotalAmount || 0) : grandTot;
-    const primaryTaxItem = items.find((it) => Number(it.taxableAmount || 0) > 0) || items[0];
     const cgstRateLabel = Number(primaryTaxItem?.cgstRate || 0).toFixed(0);
     const sgstRateLabel = Number(primaryTaxItem?.sgstRate || 0).toFixed(0);
     const igstRateLabel = Number(primaryTaxItem?.igstRate || 0).toFixed(0);
@@ -563,28 +596,27 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
       .filter((note) => note.length > 0);
     const termsNotes = cleanedNotes.filter((note) => !/^certified\b/i.test(note));
-    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.62);
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.64);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
     const footerTopGap = 6;
     const availableFooterHeight = Math.max(0, pageBottomY - (y + footerTopGap));
-    const footerHeight = Math.min(130, availableFooterHeight);
+    const footerHeight = Math.min(170, availableFooterHeight);
     const footerY = pageBottomY - footerHeight;
     const notesTitleY = footerY + 5;
     const notesContentWidth = leftColWidth - 10;
-    const notesStartY = footerY + 15;
+    const notesStartY = footerY + 17;
     const notesBottomBuffer = 44;
     const maxNotesHeight = Math.max(0, footerHeight - (notesStartY - footerY) - notesBottomBuffer);
+    const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${note}`);
     const visibleNotes: string[] = [];
     let usedNotesHeight = 0;
-    termsNotes.forEach((note, idx) => {
-      const line = `${idx + 1}. ${note}`;
-      const h = doc.font("Helvetica").fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" }) + 1;
-      if (usedNotesHeight + h <= maxNotesHeight) {
-        visibleNotes.push(line);
-        usedNotesHeight += h;
-      }
-    });
+    for (const line of noteLines) {
+      const h = doc.font("Helvetica").fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" }) + 2;
+      if (usedNotesHeight + h > maxNotesHeight) break;
+      visibleNotes.push(line);
+      usedNotesHeight += h;
+    }
 
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
@@ -594,19 +626,23 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     visibleNotes.forEach((line) => {
       const h = doc.fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" });
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
-      ny += h + 1;
+      ny += h + 2;
     });
-    if (visibleNotes.length < termsNotes.length) {
+    if (visibleNotes.length < noteLines.length) {
       doc.text("...", notesX, ny, { width: notesContentWidth, align: "left" });
       ny += 10;
     }
 
     const sigX = MARGIN + leftColWidth + 8;
     const rightColWidth = CONTENT_WIDTH - leftColWidth - 13;
-    const preparedY = Math.max(footerY + 48, ny + 8);
+    const preparedY = Math.max(footerY + 58, ny + 10);
+    const signLabelWidth = Math.max(40, Math.floor(rightColWidth / 3));
+    const signGap = Math.max(20, Math.floor((rightColWidth - signLabelWidth * 2) / 3));
+    const preparedX = sigX + signGap;
+    const checkedX = preparedX + signLabelWidth + signGap;
     doc.fontSize(8).text("For GG Instruments Pvt Ltd", sigX, footerY + 6, { width: rightColWidth, align: "right" });
-    doc.fontSize(7).text("Prepared by", sigX + 8, preparedY);
-    doc.text("Checked by", sigX + 78, preparedY);
+    doc.fontSize(7).text("Prepared by", preparedX, preparedY, { width: signLabelWidth, align: "center" });
+    doc.text("Checked by", checkedX, preparedY, { width: signLabelWidth, align: "center" });
     doc.text("Receiver's signature with seal", MARGIN + 10, footerY + footerHeight - 28, { width: CONTENT_WIDTH - 20, align: "center" });
     doc.text("Authorised Signatory", sigX, footerY + footerHeight - 28, { width: rightColWidth, align: "right" });
     doc.moveTo(MARGIN, footerY + footerHeight - 16).lineTo(MARGIN + CONTENT_WIDTH, footerY + footerHeight - 16).stroke();
