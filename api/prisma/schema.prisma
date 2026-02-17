@@ -216,7 +216,7 @@ model InvoiceItem {
 model TravelInvoiceItem {
   id          String   @id @default(uuid())
   invoiceId   String
-  category    String
+  category    String  @default("..")
   description String
   fromDate    DateTime
   toDate      DateTime
@@ -367,7 +367,7 @@ model TravelAdvance {
 model TravelExpenseItem {
   id              String        @id @default(uuid())
   travelInvoiceId String
-  category        String
+  category        String       @default("..")
   description     String
   fromDate        DateTime
   toDate          DateTime
@@ -591,3 +591,4 @@ enum InvoiceIrnStatus {
   FAILED
   CANCELLED
 }
+

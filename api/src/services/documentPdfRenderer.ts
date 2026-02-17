@@ -611,8 +611,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const cleanedNotes = notes
       .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
       .filter((note) => note.length > 0);
-    const termsNotes = cleanedNotes.filter((note) => !/^certified\b/i.test(note));
-    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.7);
+    const termsNotes = cleanedNotes;
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.58);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
     const footerTopGap = 6;
@@ -620,41 +620,49 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const notesContentWidth = leftColWidth - 10;
     const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${note}`);
     const notesBlockHeight = noteLines.reduce(
-      (sum, line) => sum + doc.font("Helvetica").fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" }) + 2,
+      (sum, line) => sum + doc.font("Helvetica").fontSize(6.5).heightOfString(line, { width: notesContentWidth, align: "left" }) + 1,
       0
     );
-    const footerHeightNeeded = Math.max(150, 28 + notesBlockHeight + 36);
+    const footerHeightNeeded = Math.max(102, 30 + notesBlockHeight + 28);
     const footerHeight = Math.min(footerHeightNeeded, availableFooterHeight);
     const footerY = pageBottomY - footerHeight;
-    const notesStartY = footerY + 17;
-    const notesBottomBuffer = 44;
-    const maxNotesHeight = Math.max(0, footerHeight - (notesStartY - footerY) - notesBottomBuffer);
+    const notesStartY = footerY + 14;
+    const signatureRowY = footerY + 40;
+    const footerLineY = footerY + footerHeight - 16;
+    const receiverRowY = footerLineY - 11;
+    const maxNotesHeight = Math.max(0, signatureRowY - notesStartY - 4);
 
     doc.rect(MARGIN, footerY, CONTENT_WIDTH, footerHeight).stroke();
 
-    doc.fontSize(7).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 5);
+    doc.fontSize(6.5).font("Helvetica-Bold").text("Terms & Conditions :", notesX, footerY + 4);
     doc.font("Helvetica");
     let ny = notesStartY;
+    let trimmed = false;
     noteLines.forEach((line) => {
-      const h = doc.fontSize(7).heightOfString(line, { width: notesContentWidth, align: "left" });
-      if (ny + h > notesStartY + maxNotesHeight) return;
+      const h = doc.fontSize(6.5).heightOfString(line, { width: notesContentWidth, align: "left" });
+      if (ny + h > notesStartY + maxNotesHeight) {
+        trimmed = true;
+        return;
+      }
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
-      ny += h + 2;
+      ny += h + 1;
     });
+    if (trimmed) {
+      doc.text("...", notesX, ny, { width: notesContentWidth, align: "left" });
+    }
 
-    const sigX = MARGIN + Math.floor(CONTENT_WIDTH * 0.48);
-    const rightColWidth = CONTENT_WIDTH - (sigX - MARGIN) - 8;
-    const preparedY = Math.max(footerY + 58, ny + 10);
-    const signGap = 12;
+    const sigX = MARGIN + leftColWidth + 6;
+    const rightColWidth = CONTENT_WIDTH - leftColWidth - 10;
+    const signGap = 8;
     const signLabelWidth = Math.max(52, Math.floor((rightColWidth - (signGap * 3)) / 2));
     const preparedX = sigX + signGap;
     const checkedX = preparedX + signLabelWidth + signGap;
-    doc.fontSize(8).text("For GG Instruments Pvt Ltd", sigX, footerY + 6, { width: rightColWidth, align: "right" });
-    doc.fontSize(7).text("Prepared by", preparedX, preparedY, { width: signLabelWidth, align: "center" });
-    doc.text("Checked by", checkedX, preparedY, { width: signLabelWidth, align: "center" });
-    doc.text("Receiver's signature with seal", MARGIN + 10, footerY + footerHeight - 28, { width: CONTENT_WIDTH - 20, align: "center" });
-    doc.text("Authorised Signatory", sigX, footerY + footerHeight - 28, { width: rightColWidth, align: "right" });
-    doc.moveTo(MARGIN, footerY + footerHeight - 16).lineTo(MARGIN + CONTENT_WIDTH, footerY + footerHeight - 16).stroke();
+    doc.fontSize(8).text("For GG Instruments Pvt Ltd", sigX, footerY + 4, { width: rightColWidth, align: "right" });
+    doc.fontSize(7).text("Prepared by", preparedX, signatureRowY, { width: signLabelWidth, align: "center" });
+    doc.text("Checked by", checkedX, signatureRowY, { width: signLabelWidth, align: "center" });
+    doc.text("Receiver's signature with seal", MARGIN + 10, receiverRowY, { width: CONTENT_WIDTH - 20, align: "center" });
+    doc.text("Authorised Signatory", sigX, receiverRowY, { width: rightColWidth, align: "right" });
+    doc.moveTo(MARGIN, footerLineY).lineTo(MARGIN + CONTENT_WIDTH, footerLineY).stroke();
 
   };
 

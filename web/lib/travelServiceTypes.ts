@@ -1,13 +1,15 @@
 export const TRAVEL_SERVICE_TYPES = [
+  "..",
   "Flight",
   "Cab",
   "Train",
   "Bus",
 ] as const;
 
-export const DEFAULT_TRAVEL_SERVICE_TYPE = "";
+export const DEFAULT_TRAVEL_SERVICE_TYPE = "..";
 
 const LEGACY_SERVICE_TYPE_MAP: Record<string, (typeof TRAVEL_SERVICE_TYPES)[number]> = {
+  "..": "..",
   flight: "Flight",
   "flight charges": "Flight",
   cab: "Cab",

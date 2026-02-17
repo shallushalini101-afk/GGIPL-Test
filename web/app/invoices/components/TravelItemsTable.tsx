@@ -208,7 +208,6 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                         disabled={!canEdit}
                         onChange={(e) => setDrafts({ ...drafts, [item.id]: { ...draft, category: e.target.value } })}
                       >
-                        <option value="">..</option>
                         {TRAVEL_SERVICE_TYPES.map((serviceType) => (
                           <option key={serviceType} value={serviceType}>
                             {serviceType}
@@ -277,7 +276,6 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
                       value={normalizeTravelServiceType(newItem.category || DEFAULT_TRAVEL_SERVICE_TYPE)}
                       onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
                     >
-                      <option value="">..</option>
                       {TRAVEL_SERVICE_TYPES.map((serviceType) => (
                         <option key={serviceType} value={serviceType}>
                           {serviceType}
@@ -310,3 +308,4 @@ export function TravelItemsTable({ invoiceId, items, canEdit, onRefresh }: Props
     </div>
   );
 }
+

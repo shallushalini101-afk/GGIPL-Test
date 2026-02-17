@@ -562,7 +562,6 @@ export default function CreateTravelInvoicePage() {
                               recalcTotals(nextItems);
                             }}
                           >
-                            <option value="">..</option>
                             {TRAVEL_SERVICE_TYPES.map((serviceType) => (
                               <option key={serviceType} value={serviceType}>
                                 {serviceType}
@@ -837,3 +836,4 @@ export default function CreateTravelInvoicePage() {
     </AppShell>
   );
 }
+

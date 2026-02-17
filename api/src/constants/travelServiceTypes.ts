@@ -1,4 +1,5 @@
 export const TRAVEL_SERVICE_TYPES = [
+  "..",
   "Flight",
   "Cab",
   "Train",
@@ -8,6 +9,7 @@ export const TRAVEL_SERVICE_TYPES = [
 export type TravelServiceType = (typeof TRAVEL_SERVICE_TYPES)[number];
 
 const LEGACY_SERVICE_TYPE_MAP: Record<string, TravelServiceType> = {
+  "..": "..",
   flight: "Flight",
   "flight charges": "Flight",
   cab: "Cab",
@@ -23,5 +25,5 @@ export function normalizeTravelServiceType(value: unknown): TravelServiceType {
   }
   const mapped = LEGACY_SERVICE_TYPE_MAP[raw.toLowerCase()];
   if (mapped) return mapped;
-  return raw as TravelServiceType;
+  return "..";
 }

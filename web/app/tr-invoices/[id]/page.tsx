@@ -703,7 +703,6 @@ export default function TravelInvoiceDetailPage() {
                         }}
                         disabled={!canEditCoreFields}
                       >
-                        <option value="">..</option>
                         {TRAVEL_SERVICE_TYPES.map((serviceType) => (
                           <option key={serviceType} value={serviceType}>
                             {serviceType}
@@ -1026,3 +1025,4 @@ export default function TravelInvoiceDetailPage() {
     </AppShell>
   );
 }
+
