@@ -612,12 +612,12 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
       .filter((note) => note.length > 0);
     const termsNotes = cleanedNotes;
-    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.56);
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.5);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
     const footerTopGap = 6;
     const availableFooterHeight = Math.max(0, pageBottomY - (y + footerTopGap));
-    const notesContentWidth = leftColWidth - 10;
+    const notesContentWidth = leftColWidth - 12;
     const noteLines = termsNotes.map((note, idx) => `${idx + 1}. ${note}`);
     const notesBlockHeight = noteLines.reduce(
       (sum, line) => sum + doc.font("Helvetica").fontSize(6.5).heightOfString(line, { width: notesContentWidth, align: "left" }) + 1,
@@ -640,11 +640,11 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
       ny += h + 1;
     });
-    const signatureRowY = footerY + 44;
+    const signatureRowY = footerY + 36;
 
-    const signBlockX = MARGIN + leftColWidth + 6;
-    const signBlockWidth = Math.max(140, CONTENT_WIDTH - leftColWidth - 12);
-    const signGap = 10;
+    const signBlockX = MARGIN + leftColWidth + 10;
+    const signBlockWidth = Math.max(170, CONTENT_WIDTH - leftColWidth - 16);
+    const signGap = 22;
     const signLabelWidth = Math.max(52, Math.floor((signBlockWidth - (signGap * 3)) / 2));
     const preparedX = signBlockX + signGap;
     const checkedX = preparedX + signLabelWidth + signGap;
