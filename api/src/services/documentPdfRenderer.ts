@@ -642,9 +642,9 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     });
     const signatureRowY = footerY + 36;
 
-    const signBlockX = MARGIN + leftColWidth + 10;
+    const signBlockX = MARGIN + leftColWidth - 8;
     const signBlockWidth = Math.max(170, CONTENT_WIDTH - leftColWidth - 16);
-    const signGap = 22;
+    const signGap = 12;
     const signLabelWidth = Math.max(52, Math.floor((signBlockWidth - (signGap * 3)) / 2));
     const preparedX = signBlockX + signGap;
     const checkedX = preparedX + signLabelWidth + signGap;
