@@ -149,7 +149,7 @@ export default function InvoicePreviewPage() {
   };
 
   const cancelInfo = getCancelWindowInfo();
-  const canGenerateIrn = invoice.status === "DRAFT" && !invoice.irnRecord;
+  const canGenerateIrn = invoice?.status === "DRAFT" && !invoice?.irnRecord;
 
   if (loading || !invoice) {
     return (
