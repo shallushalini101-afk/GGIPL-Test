@@ -6,6 +6,7 @@ import { apiFetch } from "../../../lib/api";
 import { SearchInput } from "../../../components/SearchInput";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { useToast } from "../../../components/ToastProvider";
+import { ArrowUpDown, Download } from "lucide-react";
 
 type Row = {
   poId: string;
@@ -27,11 +28,26 @@ type EditDraft = {
   remarks: string;
 };
 
+type SortKey =
+  | "poNumber"
+  | "poDate"
+  | "amendmentsNeeded"
+  | "poAmount"
+  | "invoiceNo"
+  | "employeeName"
+  | "invoicesRaised"
+  | "remainingBalance"
+  | "remarks";
+
+type SortDir = "asc" | "desc";
+
 export default function TravelDashboardPage() {
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("poDate");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [editingPoId, setEditingPoId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -76,6 +92,38 @@ export default function TravelDashboardPage() {
     );
   }, [rows, search, yearFilter]);
 
+  const sortedRows = useMemo(() => {
+    const list = [...filtered];
+    const dir = sortDir === "asc" ? 1 : -1;
+    list.sort((a, b) => {
+      const getValue = (row: Row): string | number => {
+        if (sortKey === "poNumber") return row.poNumber || "";
+        if (sortKey === "poDate") return row.poDate ? new Date(row.poDate).getTime() : 0;
+        if (sortKey === "amendmentsNeeded") return Number(row.amendmentsNeeded || 0);
+        if (sortKey === "poAmount") return Number(row.poAmount || 0);
+        if (sortKey === "invoiceNo") return (row.invoiceNumbers || []).join(" ");
+        if (sortKey === "employeeName") return (row.employeeNames || []).join(" ");
+        if (sortKey === "invoicesRaised") return Number(row.invoicesRaised || 0);
+        if (sortKey === "remainingBalance") return Number(row.remainingBalance || 0);
+        return row.remarks || "";
+      };
+      const va = getValue(a);
+      const vb = getValue(b);
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+      return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: "base" }) * dir;
+    });
+    return list;
+  }, [filtered, sortKey, sortDir]);
+
+  function toggleSort(nextKey: SortKey) {
+    if (sortKey === nextKey) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortKey(nextKey);
+    setSortDir("asc");
+  }
+
   function startEdit(row: Row) {
     setEditingPoId(row.poId);
     setEditDraft({
@@ -114,17 +162,64 @@ export default function TravelDashboardPage() {
     }
   }
 
+  function exportToExcel() {
+    const rowsToExport = filtered.map((row) => ({
+      PO: row.poNumber || "-",
+      "PO Date": row.poDate ? new Date(row.poDate).toLocaleDateString("en-IN") : "-",
+      "Amendment Needed": Number(row.amendmentsNeeded || 0),
+      "PO Amount": Number(row.poAmount || 0),
+      "Invoice No": (row.invoiceNumbers || []).join(" | ") || "-",
+      "Employee Name": (row.employeeNames || []).join(" | ") || "-",
+      "Invoice Raised": Number(row.invoicesRaised || 0),
+      Balance: Number(row.remainingBalance || 0),
+      Remarks: row.remarks || "-",
+    }));
+
+    const headers = Object.keys(rowsToExport[0] || {
+      PO: "",
+      "PO Date": "",
+      "Amendment Needed": "",
+      "PO Amount": "",
+      "Invoice No": "",
+      "Employee Name": "",
+      "Invoice Raised": "",
+      Balance: "",
+      Remarks: "",
+    });
+
+    const csv = [
+      headers.join(","),
+      ...rowsToExport.map((r) =>
+        headers
+          .map((h) => `"${String((r as any)[h] ?? "").replace(/"/g, '""')}"`)
+          .join(",")
+      ),
+    ].join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `travel-dashboard-${dateTag}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <AppShell>
       <div className="section-card">
         <div className="section-header">
           <div>
             <h1 className="section-title">Travel Dashboard</h1>
-            <div className="text-[11px] text-textMuted uppercase tracking-widest mt-1">
-              Double click PO / PO Date / PO Amount / Remarks to edit inline
-            </div>
           </div>
           <div className="flex items-center gap-3">
+            <button className="btn-action btn-action-create h-10 px-4" type="button" onClick={exportToExcel}>
+              <Download className="h-4 w-4" />
+              <span>Export Excel</span>
+            </button>
             <SearchInput
               className="w-72"
               placeholder="Search PO, Invoice, Employee, Remarks..."
@@ -157,26 +252,62 @@ export default function TravelDashboardPage() {
             </colgroup>
             <thead>
               <tr>
-                <th>PO</th>
-                <th>PO Date</th>
-                <th className="text-right">Amendment Needed</th>
-                <th className="text-right">PO Amount</th>
-                <th>Invoice No</th>
-                <th>Employee Name</th>
-                <th className="text-right">Invoice Raised</th>
-                <th className="text-right">Balance</th>
-                <th>Remarks</th>
+                <th>
+                  <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("poNumber")}>
+                    PO <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th>
+                  <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("poDate")}>
+                    PO Date <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th className="text-right">
+                  <button className="inline-flex items-center gap-1 ml-auto" type="button" onClick={() => toggleSort("amendmentsNeeded")}>
+                    Amendment Needed <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th className="text-right">
+                  <button className="inline-flex items-center gap-1 ml-auto" type="button" onClick={() => toggleSort("poAmount")}>
+                    PO Amount <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th>
+                  <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("invoiceNo")}>
+                    Invoice No <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th>
+                  <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("employeeName")}>
+                    Employee Name <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th className="text-right">
+                  <button className="inline-flex items-center gap-1 ml-auto" type="button" onClick={() => toggleSort("invoicesRaised")}>
+                    Invoice Raised <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th className="text-right">
+                  <button className="inline-flex items-center gap-1 ml-auto" type="button" onClick={() => toggleSort("remainingBalance")}>
+                    Balance <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th>
+                  <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("remarks")}>
+                    Remarks <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {sortedRows.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="text-center text-sm text-textMuted py-8">
                     No records found.
                   </td>
                 </tr>
               ) : (
-                filtered.map((row) => {
+                sortedRows.map((row) => {
                   const isEditing = editingPoId === row.poId && editDraft;
                   return (
                     <tr key={row.poId}>
