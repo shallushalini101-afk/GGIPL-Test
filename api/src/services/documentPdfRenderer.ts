@@ -642,15 +642,14 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     });
     const signatureRowY = footerY + 36;
 
-    const signBlockX = MARGIN + leftColWidth - 8;
-    const signBlockWidth = Math.max(170, CONTENT_WIDTH - leftColWidth - 16);
-    const signGap = 12;
-    const signLabelWidth = Math.max(52, Math.floor((signBlockWidth - (signGap * 3)) / 2));
-    const preparedX = signBlockX + signGap;
+    const signBlockX = MARGIN + leftColWidth - 26;
+    const signLabelWidth = 72;
+    const signGap = 10;
+    const preparedX = signBlockX;
     const checkedX = preparedX + signLabelWidth + signGap;
     doc.fontSize(8).text("For GG Instruments Pvt Ltd", MARGIN + CONTENT_WIDTH - 190, footerY + 4, { width: 185, align: "right" });
-    doc.fontSize(7).text("Prepared by", preparedX, signatureRowY, { width: signLabelWidth, align: "center" });
-    doc.text("Checked by", checkedX, signatureRowY, { width: signLabelWidth, align: "center" });
+    doc.fontSize(7).text("Prepared by", preparedX, signatureRowY, { width: signLabelWidth, align: "left" });
+    doc.text("Checked by", checkedX, signatureRowY, { width: signLabelWidth, align: "left" });
     doc.text("Receiver's signature with seal", MARGIN + 10, receiverRowY, { width: CONTENT_WIDTH - 20, align: "center" });
     doc.text("Authorised Signatory", MARGIN + CONTENT_WIDTH - 190, receiverRowY, { width: 185, align: "right" });
     doc.moveTo(MARGIN, footerLineY).lineTo(MARGIN + CONTENT_WIDTH, footerLineY).stroke();
