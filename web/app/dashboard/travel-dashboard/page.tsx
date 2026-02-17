@@ -145,15 +145,15 @@ export default function TravelDashboardPage() {
         <div className="table-wrap mt-4">
           <table className="table table-fixed">
             <colgroup>
-              <col style={{ width: "10rem" }} />
-              <col style={{ width: "10rem" }} />
-              <col style={{ width: "13rem" }} />
-              <col style={{ width: "11rem" }} />
-              <col style={{ width: "10rem" }} />
-              <col style={{ width: "18rem" }} />
-              <col style={{ width: "11rem" }} />
-              <col style={{ width: "11rem" }} />
-              <col style={{ width: "20rem" }} />
+              <col style={{ width: "8rem" }} />
+              <col style={{ width: "8rem" }} />
+              <col style={{ width: "8rem" }} />
+              <col style={{ width: "9rem" }} />
+              <col style={{ width: "9rem" }} />
+              <col style={{ width: "14rem" }} />
+              <col style={{ width: "8rem" }} />
+              <col style={{ width: "8rem" }} />
+              <col style={{ width: "30rem" }} />
             </colgroup>
             <thead>
               <tr>
@@ -171,7 +171,7 @@ export default function TravelDashboardPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-sm text-textMuted py-8">
+                  <td colSpan={6} className="text-center text-sm text-textMuted py-8">
                     No records found.
                   </td>
                 </tr>
