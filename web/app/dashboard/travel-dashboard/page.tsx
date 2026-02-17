@@ -145,15 +145,15 @@ export default function TravelDashboardPage() {
         <div className="table-wrap mt-4">
           <table className="table table-fixed">
             <colgroup>
+              <col style={{ width: "7rem" }} />
+              <col style={{ width: "7rem" }} />
+              <col style={{ width: "7rem" }} />
               <col style={{ width: "8rem" }} />
               <col style={{ width: "8rem" }} />
-              <col style={{ width: "8rem" }} />
-              <col style={{ width: "9rem" }} />
-              <col style={{ width: "9rem" }} />
-              <col style={{ width: "14rem" }} />
-              <col style={{ width: "8rem" }} />
-              <col style={{ width: "8rem" }} />
-              <col style={{ width: "30rem" }} />
+              <col style={{ width: "12rem" }} />
+              <col style={{ width: "7rem" }} />
+              <col style={{ width: "7rem" }} />
+              <col />
             </colgroup>
             <thead>
               <tr>
