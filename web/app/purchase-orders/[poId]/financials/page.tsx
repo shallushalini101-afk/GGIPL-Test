@@ -178,7 +178,7 @@ export default function PurchaseOrderFinancialsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <div className="section-card border-2 border-red-200">
             <div className="section-header">
               <div className="flex items-center gap-2 font-bold text-red-700">

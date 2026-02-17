@@ -53,6 +53,7 @@ export default function TravelInvoiceDetailPage() {
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
+  const [showNoteDetails, setShowNoteDetails] = useState(false);
   const [billsEnabled, setBillsEnabled] = useState(false);
   const [billType, setBillType] = useState<BillType>("billsSubmitted");
   const [billAmount, setBillAmount] = useState<number | "">("");
@@ -137,6 +138,7 @@ export default function TravelInvoiceDetailPage() {
     });
     setCreditNoteSelections(nextCredit);
     setDebitNoteSelections(nextDebit);
+    setShowNoteDetails((data.noteApplications || []).length > 0);
     setDirty(false);
     setLoading(false);
   }
@@ -585,104 +587,138 @@ export default function TravelInvoiceDetailPage() {
 
         <div className="section-card space-y-4">
           <div className="form-section-title">Apply Credit / Debit Notes</div>
-          <div className="text-sm text-textMuted">Credit reduces GST payable, debit increases GST payable.</div>
-          <div className="text-sm text-textMuted">
-            Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatRoundedTotalCurrency(adjustedTotal)}
-          </div>
-          <div>
-            <div className="text-sm font-medium mb-2">Credit Notes</div>
-            {filteredCreditNotes.length === 0 && <div className="text-sm text-textMuted">No issued credit notes for this PO.</div>}
-            {filteredCreditNotes.length > 0 && (
-              <div className="space-y-2">
-                {filteredCreditNotes.map((note) => {
-                  const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
-                  const maxAmount = Number(note.remainingTaxable ?? note.taxableAmount ?? 0);
-                  return (
-                    <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
-                      <input
-                        type="checkbox"
-                        checked={selection.selected}
-                        disabled={!canEditCoreFields}
-                        onChange={(e) => {
-                          setCreditNoteSelections({
-                            ...creditNoteSelections,
-                            [note.id]: { ...selection, selected: e.target.checked },
-                          });
-                          setDirty(true);
-                        }}
-                      />
-                      <div className="flex-1 text-sm">{note.creditNoteNumber}</div>
-                      <input
-                        className="input w-40"
-                        type="number"
-                        step="0.01"
-                        placeholder="0.0"
-                        min={0}
-                        max={maxAmount}
-                        value={selection.applyTaxable || ""}
-                        disabled={!selection.selected || !canEditCoreFields}
-                        onChange={(e) => {
-                          const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
-                          setCreditNoteSelections({
-                            ...creditNoteSelections,
-                            [note.id]: { ...selection, applyTaxable: nextValue },
-                          });
-                          setDirty(true);
-                        }}
-                      />
-                    </div>
+          <div className="mt-2 mb-1 flex items-center gap-6 text-sm">
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="radio"
+                name="apply-notes-travel-edit"
+                checked={showNoteDetails}
+                onChange={() => setShowNoteDetails(true)}
+              />
+              <span>Yes</span>
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="radio"
+                name="apply-notes-travel-edit"
+                checked={!showNoteDetails}
+                onChange={() => {
+                  setShowNoteDetails(false);
+                  if (!canEditCoreFields) return;
+                  setCreditNoteSelections((prev) =>
+                    Object.fromEntries(Object.keys(prev).map((noteId) => [noteId, { selected: false, applyTaxable: 0 }]))
                   );
-                })}
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="text-sm font-medium mb-2">Debit Notes</div>
-            {filteredDebitNotes.length === 0 && <div className="text-sm text-textMuted">No issued debit notes for this PO.</div>}
-            {filteredDebitNotes.length > 0 && (
-              <div className="space-y-2">
-                {filteredDebitNotes.map((note) => {
-                  const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
-                  const maxAmount = Number(note.remainingTaxable ?? note.taxableAmount ?? 0);
-                  return (
-                    <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
-                      <input
-                        type="checkbox"
-                        checked={selection.selected}
-                        disabled={!canEditCoreFields}
-                        onChange={(e) => {
-                          setDebitNoteSelections({
-                            ...debitNoteSelections,
-                            [note.id]: { ...selection, selected: e.target.checked },
-                          });
-                          setDirty(true);
-                        }}
-                      />
-                      <div className="flex-1 text-sm">{note.debitNoteNumber}</div>
-                      <input
-                        className="input w-40"
-                        type="number"
-                        step="0.01"
-                        placeholder="0.0"
-                        min={0}
-                        max={maxAmount}
-                        value={selection.applyTaxable || ""}
-                        disabled={!selection.selected || !canEditCoreFields}
-                        onChange={(e) => {
-                          const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
-                          setDebitNoteSelections({
-                            ...debitNoteSelections,
-                            [note.id]: { ...selection, applyTaxable: nextValue },
-                          });
-                          setDirty(true);
-                        }}
-                      />
-                    </div>
+                  setDebitNoteSelections((prev) =>
+                    Object.fromEntries(Object.keys(prev).map((noteId) => [noteId, { selected: false, applyTaxable: 0 }]))
                   );
-                })}
-              </div>
-            )}
+                  setDirty(true);
+                }}
+              />
+              <span>No</span>
+            </label>
           </div>
+          {showNoteDetails && (
+            <>
+              <div className="text-sm text-textMuted">Credit reduces GST payable, debit increases GST payable.</div>
+              <div className="text-sm text-textMuted">
+                Estimated GST after notes: {formatCurrency(adjustedGst)} | Estimated Total: {formatRoundedTotalCurrency(adjustedTotal)}
+              </div>
+              <div>
+                <div className="text-sm font-medium mb-2">Credit Notes</div>
+                {filteredCreditNotes.length === 0 && <div className="text-sm text-textMuted">No issued credit notes for this PO.</div>}
+                {filteredCreditNotes.length > 0 && (
+                  <div className="space-y-2">
+                    {filteredCreditNotes.map((note) => {
+                      const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                      const maxAmount = Number(note.remainingTaxable ?? note.taxableAmount ?? 0);
+                      return (
+                        <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
+                          <input
+                            type="checkbox"
+                            checked={selection.selected}
+                            disabled={!canEditCoreFields}
+                            onChange={(e) => {
+                              setCreditNoteSelections({
+                                ...creditNoteSelections,
+                                [note.id]: { ...selection, selected: e.target.checked },
+                              });
+                              setDirty(true);
+                            }}
+                          />
+                          <div className="flex-1 text-sm">{note.creditNoteNumber}</div>
+                          <input
+                            className="input w-40"
+                            type="number"
+                            step="0.01"
+                            placeholder="0.0"
+                            min={0}
+                            max={maxAmount}
+                            value={selection.applyTaxable || ""}
+                            disabled={!selection.selected || !canEditCoreFields}
+                            onChange={(e) => {
+                              const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
+                              setCreditNoteSelections({
+                                ...creditNoteSelections,
+                                [note.id]: { ...selection, applyTaxable: nextValue },
+                              });
+                              setDirty(true);
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="text-sm font-medium mb-2">Debit Notes</div>
+                {filteredDebitNotes.length === 0 && <div className="text-sm text-textMuted">No issued debit notes for this PO.</div>}
+                {filteredDebitNotes.length > 0 && (
+                  <div className="space-y-2">
+                    {filteredDebitNotes.map((note) => {
+                      const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                      const maxAmount = Number(note.remainingTaxable ?? note.taxableAmount ?? 0);
+                      return (
+                        <div key={note.id} className="flex items-center gap-3 border border-border rounded p-2">
+                          <input
+                            type="checkbox"
+                            checked={selection.selected}
+                            disabled={!canEditCoreFields}
+                            onChange={(e) => {
+                              setDebitNoteSelections({
+                                ...debitNoteSelections,
+                                [note.id]: { ...selection, selected: e.target.checked },
+                              });
+                              setDirty(true);
+                            }}
+                          />
+                          <div className="flex-1 text-sm">{note.debitNoteNumber}</div>
+                          <input
+                            className="input w-40"
+                            type="number"
+                            step="0.01"
+                            placeholder="0.0"
+                            min={0}
+                            max={maxAmount}
+                            value={selection.applyTaxable || ""}
+                            disabled={!selection.selected || !canEditCoreFields}
+                            onChange={(e) => {
+                              const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), maxAmount);
+                              setDebitNoteSelections({
+                                ...debitNoteSelections,
+                                [note.id]: { ...selection, applyTaxable: nextValue },
+                              });
+                              setDirty(true);
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="section-card">

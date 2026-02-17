@@ -29,9 +29,15 @@ export default function InvoicesPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any[]>("/invoices");
-    setInvoices(data);
-    setLoading(false);
+    try {
+      const data = await apiFetch<any[]>("/invoices");
+      setInvoices(Array.isArray(data) ? data : []);
+    } catch {
+      setInvoices([]);
+      toast.push("Failed to load invoices.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -61,12 +67,20 @@ export default function InvoicesPage() {
 
 
   function openPdf(id: string) {
+    if (!id) {
+      toast.push("Invalid invoice record.", "error");
+      return;
+    }
     const token = getToken();
     const url = `${API_BASE_URL}/invoices/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
   function openDetails(id: string) {
+    if (!id) {
+      toast.push("Invalid invoice record.", "error");
+      return;
+    }
     router.push(`/invoices/${id}`);
   }
 
@@ -89,6 +103,10 @@ export default function InvoicesPage() {
   }
 
   function openPreview(id: string) {
+    if (!id) {
+      toast.push("Invalid invoice record.", "error");
+      return;
+    }
     router.push(`/invoices/${id}/preview`);
   }
 
@@ -193,7 +211,7 @@ export default function InvoicesPage() {
                 key: "creditNotes",
                 header: "Credit Notes",
                 render: (inv) =>
-                  inv.creditNotes && inv.creditNotes.length > 0 ? (
+                  Array.isArray(inv.creditNotes) && inv.creditNotes.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
                       {inv.creditNotes.map((c: any) => (
                         <button
@@ -251,7 +269,8 @@ export default function InvoicesPage() {
             data={invoices.filter((inv) => {
               const q = search.trim().toLowerCase();
               if (!q) return true;
-              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || ""].some((v: string) => v.toLowerCase().includes(q));
+              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || ""]
+                .some((v) => String(v || "").toLowerCase().includes(q));
             })}
           />
         </div>

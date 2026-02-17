@@ -30,9 +30,15 @@ export default function CreditNotesPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any[]>("/credit-notes");
-    setNotes(data);
-    setLoading(false);
+    try {
+      const data = await apiFetch<any[]>("/credit-notes");
+      setNotes(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setNotes([]);
+      toast.push(err?.message || "Failed to load credit notes.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -261,7 +267,7 @@ export default function CreditNotesPage() {
                 note.creditNoteNumber,
                 note.poNumber || "",
                 note.status || "",
-              ].some((v: string) => v.toLowerCase().includes(q));
+              ].some((v) => String(v || "").toLowerCase().includes(q));
             })}
           />
         </div>

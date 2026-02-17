@@ -64,7 +64,7 @@ export default function AccountsPage() {
     const q = search.trim().toLowerCase();
     if (!q) return accounts;
     return accounts.filter((a) =>
-      [a.companyName, a.gstNumber, a.pan].some((v) => v.toLowerCase().includes(q))
+      [a.companyName, a.gstNumber, a.pan].some((v) => String(v || "").toLowerCase().includes(q))
     );
   }, [accounts, search]);
 

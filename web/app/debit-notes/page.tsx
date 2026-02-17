@@ -29,9 +29,15 @@ export default function DebitNotesPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any[]>("/debit-notes");
-    setNotes(data);
-    setLoading(false);
+    try {
+      const data = await apiFetch<any[]>("/debit-notes");
+      setNotes(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setNotes([]);
+      toast.push(err?.message || "Failed to load debit notes.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -254,7 +260,7 @@ export default function DebitNotesPage() {
                 note.debitNoteNumber,
                 note.referenceInvoice?.invoiceNumber || "",
                 note.status || "",
-              ].some((v: string) => v.toLowerCase().includes(q));
+              ].some((v) => String(v || "").toLowerCase().includes(q));
             })}
           />
         </div>

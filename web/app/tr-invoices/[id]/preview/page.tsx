@@ -39,11 +39,22 @@ export default function TravelInvoicePreviewPage() {
   };
 
   async function load() {
+    if (!id) {
+      toast.push("Invalid travel invoice id.", "error");
+      router.replace("/tr-invoices");
+      return;
+    }
     setLoading(true);
-    const data = await apiFetch<any>(`/travel-invoices/${id}`);
-    setInvoice(data);
-    setPreviewUrl(buildPdfUrl());
-    setLoading(false);
+    try {
+      const data = await apiFetch<any>(`/travel-invoices/${id}`);
+      setInvoice(data);
+      setPreviewUrl(buildPdfUrl());
+    } catch (err: any) {
+      toast.push(err?.message || "Failed to load travel invoice preview.", "error");
+      router.replace("/tr-invoices");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {

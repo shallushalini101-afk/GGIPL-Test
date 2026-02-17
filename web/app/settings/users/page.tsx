@@ -242,8 +242,8 @@ export default function UsersPage() {
               const q = search.trim().toLowerCase();
               if (!q) return true;
               const phone = Array.isArray(u.phone) ? u.phone.join(" ") : (u.phone || "");
-              return [u.name, u.email, u.role, phone, u.label || ""].some((v: string) =>
-                v.toLowerCase().includes(q)
+              return [u.name, u.email, u.role, phone, u.label || ""].some((v) =>
+                String(v || "").toLowerCase().includes(q)
               );
             })}
           />

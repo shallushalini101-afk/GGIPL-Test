@@ -31,9 +31,15 @@ export default function TravelInvoicesPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any[]>("/travel-invoices");
-    setInvoices(data);
-    setLoading(false);
+    try {
+      const data = await apiFetch<any[]>("/travel-invoices");
+      setInvoices(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setInvoices([]);
+      toast.push(err?.message || "Failed to load travel invoices.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -55,20 +61,36 @@ export default function TravelInvoicesPage() {
   }, []);
 
   function openPdf(id: string) {
+    if (!id) {
+      toast.push("Invalid travel invoice record.", "error");
+      return;
+    }
     const token = getToken();
     const url = `${API_BASE_URL}/travel-invoices/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
   function openDetails(id: string) {
+    if (!id) {
+      toast.push("Invalid travel invoice record.", "error");
+      return;
+    }
     router.push(`/tr-invoices/${id}`);
   }
 
   function openEdit(id: string) {
+    if (!id) {
+      toast.push("Invalid travel invoice record.", "error");
+      return;
+    }
     router.push(`/tr-invoices/${id}?edit=1`);
   }
 
   function openPreview(id: string) {
+    if (!id) {
+      toast.push("Invalid travel invoice record.", "error");
+      return;
+    }
     router.push(`/tr-invoices/${id}/preview`);
   }
 

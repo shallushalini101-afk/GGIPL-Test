@@ -1,11 +1,26 @@
 ﻿"use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
 import { ProfileMenu } from "./ProfileMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onMutated = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        window.location.reload();
+      }, 400);
+    };
+    window.addEventListener("ggipl:data-mutated", onMutated as EventListener);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("ggipl:data-mutated", onMutated as EventListener);
+    };
+  }, []);
+
   return (
     <div className="shell flex flex-col min-h-screen">
       <header className="app-header">

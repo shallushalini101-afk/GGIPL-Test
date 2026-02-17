@@ -384,7 +384,7 @@ export default function PurchaseOrdersPage() {
                     po.poNumber,
                     po.account?.companyName || "",
                     (po.employees || []).map((pe: any) => pe.employee?.name).join(" "),
-                  ].some((v: string) => v.toLowerCase().includes(q));
+                  ].some((v) => String(v || "").toLowerCase().includes(q));
                 })}
               />
             </div>

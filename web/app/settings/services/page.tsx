@@ -65,7 +65,7 @@ export default function ServicesPage() {
     const q = search.trim().toLowerCase();
     if (!q) return services;
     return services.filter((s) =>
-      [s.name, s.hsnSac, s.description || ""].some((v) => v.toLowerCase().includes(q))
+      [s.name, s.hsnSac, s.description || ""].some((v) => String(v || "").toLowerCase().includes(q))
     );
   }, [services, search]);
 

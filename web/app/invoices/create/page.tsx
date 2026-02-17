@@ -46,6 +46,7 @@ function CreateInvoicePage() {
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
+  const [showNoteDetails, setShowNoteDetails] = useState(false);
   const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS", serviceId: "" });
   const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "" });
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
@@ -763,161 +764,193 @@ function CreateInvoicePage() {
 
           <div className="mt-6">
             <div className="form-section-title">Apply Credit / Debit Notes</div>
-            <div className="text-sm text-textMuted mb-2">
-              Select notes and apply taxable amount. Credit notes reduce payable, debit notes increase payable.
+            <div className="mt-2 mb-3 flex items-center gap-6 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="apply-notes-invoice-create"
+                  checked={showNoteDetails}
+                  onChange={() => setShowNoteDetails(true)}
+                />
+                <span>Yes</span>
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="apply-notes-invoice-create"
+                  checked={!showNoteDetails}
+                  onChange={() => {
+                    setShowNoteDetails(false);
+                    setCreditNoteSelections((prev) =>
+                      Object.fromEntries(Object.keys(prev).map((id) => [id, { selected: false, applyTaxable: 0 }]))
+                    );
+                    setDebitNoteSelections((prev) =>
+                      Object.fromEntries(Object.keys(prev).map((id) => [id, { selected: false, applyTaxable: 0 }]))
+                    );
+                  }}
+                />
+                <span>No</span>
+              </label>
             </div>
-            {filteredCreditNotes.length > 0 && (
-              <div className="text-sm text-textMuted mb-2">
-                Total Available Credit:{" "}
-                {formatCurrency(
-                  filteredCreditNotes.reduce((sum, note) => {
-                    const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
-                    return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
-                  }, 0)
-                )}
-              </div>
-            )}
-            {filteredCreditNotes.length === 0 && (
-              <div className="text-sm text-textMuted">No issued credit notes available for selected PO.</div>
-            )}
-            {filteredCreditNotes.length > 0 && (
-              <div className="space-y-3">
-                {filteredCreditNotes.map((note) => {
-                  const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
-                  const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
-                  const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
-                  const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
-                  const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
-                  const appliedTaxable = Number(selection.applyTaxable || 0);
-                  const appliedCgst = appliedTaxable * cgstRate;
-                  const appliedSgst = appliedTaxable * sgstRate;
-                  const appliedIgst = appliedTaxable * igstRate;
-                  const availableTotal = remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
-                  return (
-                    <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
-                      <input
-                        type="checkbox"
-                        checked={selection.selected}
-                        onChange={(e) =>
-                          setCreditNoteSelections({
-                            ...creditNoteSelections,
-                            [note.id]: { ...selection, selected: e.target.checked },
-                          })
-                        }
-                      />
-                      <div className="flex-1">
-                        <div className="text-sm font-semibold">{note.creditNoteNumber}</div>
-                        <div className="text-xs text-textMuted">
-                          Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
-                        </div>
-                        <div className="text-xs text-textMuted">
-                          Available Credit: {formatCurrency(availableTotal)}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-2">
-                          <input
-                            className="input w-40"
-                            type="number"
-                            step="0.01"
-                            placeholder="0.0"
-                            min={0}
-                            max={remainingTaxable}
-                            value={selection.applyTaxable || ""}
-                            disabled={!selection.selected}
-                            onChange={(e) => {
-                            const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), remainingTaxable);
-                            setCreditNoteSelections({
-                              ...creditNoteSelections,
-                              [note.id]: { ...selection, applyTaxable: nextValue },
-                            });
-                          }}
-                        />
-                        <div className="text-xs text-textMuted">
-                          CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)} | IGST: {formatCurrency(appliedIgst)}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <div className="mt-4">
-              {filteredDebitNotes.length > 0 && (
+            {showNoteDetails && (
+              <>
                 <div className="text-sm text-textMuted mb-2">
-                  Total Available Debit:{" "}
-                  {formatCurrency(
-                    filteredDebitNotes.reduce((sum, note) => {
-                      const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
-                      return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
-                    }, 0)
+                  Select notes and apply taxable amount. Credit notes reduce payable, debit notes increase payable.
+                </div>
+                {filteredCreditNotes.length > 0 && (
+                  <div className="text-sm text-textMuted mb-2">
+                    Total Available Credit:{" "}
+                    {formatCurrency(
+                      filteredCreditNotes.reduce((sum, note) => {
+                        const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
+                        return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                      }, 0)
+                    )}
+                  </div>
+                )}
+                {filteredCreditNotes.length === 0 && (
+                  <div className="text-sm text-textMuted">No issued credit notes available for selected PO.</div>
+                )}
+                {filteredCreditNotes.length > 0 && (
+                  <div className="space-y-3">
+                    {filteredCreditNotes.map((note) => {
+                      const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingBalances(note);
+                      const selection = creditNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                      const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+                      const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+                      const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+                      const appliedTaxable = Number(selection.applyTaxable || 0);
+                      const appliedCgst = appliedTaxable * cgstRate;
+                      const appliedSgst = appliedTaxable * sgstRate;
+                      const appliedIgst = appliedTaxable * igstRate;
+                      const availableTotal = remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                      return (
+                        <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
+                          <input
+                            type="checkbox"
+                            checked={selection.selected}
+                            onChange={(e) =>
+                              setCreditNoteSelections({
+                                ...creditNoteSelections,
+                                [note.id]: { ...selection, selected: e.target.checked },
+                              })
+                            }
+                          />
+                          <div className="flex-1">
+                            <div className="text-sm font-semibold">{note.creditNoteNumber}</div>
+                            <div className="text-xs text-textMuted">
+                              Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
+                            </div>
+                            <div className="text-xs text-textMuted">
+                              Available Credit: {formatCurrency(availableTotal)}
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                              <input
+                                className="input w-40"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.0"
+                                min={0}
+                                max={remainingTaxable}
+                                value={selection.applyTaxable || ""}
+                                disabled={!selection.selected}
+                                onChange={(e) => {
+                                  const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), remainingTaxable);
+                                  setCreditNoteSelections({
+                                    ...creditNoteSelections,
+                                    [note.id]: { ...selection, applyTaxable: nextValue },
+                                  });
+                                }}
+                              />
+                            <div className="text-xs text-textMuted">
+                              CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)} | IGST: {formatCurrency(appliedIgst)}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="mt-4">
+                  {filteredDebitNotes.length > 0 && (
+                    <div className="text-sm text-textMuted mb-2">
+                      Total Available Debit:{" "}
+                      {formatCurrency(
+                        filteredDebitNotes.reduce((sum, note) => {
+                          const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
+                          return sum + remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                        }, 0)
+                      )}
+                    </div>
+                  )}
+                  {filteredDebitNotes.length === 0 && (
+                    <div className="text-sm text-textMuted">No issued debit notes available for selected PO.</div>
+                  )}
+                  {filteredDebitNotes.length > 0 && (
+                    <div className="space-y-3">
+                      {filteredDebitNotes.map((note) => {
+                        const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
+                        const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
+                        const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
+                        const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
+                        const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
+                        const appliedTaxable = Number(selection.applyTaxable || 0);
+                        const appliedCgst = appliedTaxable * cgstRate;
+                        const appliedSgst = appliedTaxable * sgstRate;
+                        const appliedIgst = appliedTaxable * igstRate;
+                        const availableTotal = remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
+                        return (
+                          <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
+                            <input
+                              type="checkbox"
+                              checked={selection.selected}
+                              onChange={(e) =>
+                                setDebitNoteSelections({
+                                  ...debitNoteSelections,
+                                  [note.id]: { ...selection, selected: e.target.checked },
+                                })
+                              }
+                            />
+                            <div className="flex-1">
+                              <div className="text-sm font-semibold">{note.debitNoteNumber}</div>
+                              <div className="text-xs text-textMuted">
+                                Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
+                              </div>
+                              <div className="text-xs text-textMuted">
+                                Available Debit: {formatCurrency(availableTotal)}
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-2">
+                              <input
+                                className="input w-40"
+                                type="number"
+                                step="0.01"
+                                placeholder="0.0"
+                                min={0}
+                                max={remainingTaxable}
+                                value={selection.applyTaxable || ""}
+                                disabled={!selection.selected}
+                                onChange={(e) => {
+                                  const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), remainingTaxable);
+                                  setDebitNoteSelections({
+                                    ...debitNoteSelections,
+                                    [note.id]: { ...selection, applyTaxable: nextValue },
+                                  });
+                                }}
+                              />
+                              <div className="text-xs text-textMuted">
+                                CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)} | IGST: {formatCurrency(appliedIgst)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
-              )}
-              {filteredDebitNotes.length === 0 && (
-                <div className="text-sm text-textMuted">No issued debit notes available for selected PO.</div>
-              )}
-              {filteredDebitNotes.length > 0 && (
-                <div className="space-y-3">
-                  {filteredDebitNotes.map((note) => {
-                    const { remainingTaxable, remainingCgst, remainingSgst, remainingIgst } = remainingDebitBalances(note);
-                    const selection = debitNoteSelections[note.id] || { selected: false, applyTaxable: 0 };
-                    const cgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.cgst || 0) / Number(note.taxableAmount || 0) : 0;
-                    const sgstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.sgst || 0) / Number(note.taxableAmount || 0) : 0;
-                    const igstRate = Number(note.taxableAmount || 0) > 0 ? Number(note.igst || 0) / Number(note.taxableAmount || 0) : 0;
-                    const appliedTaxable = Number(selection.applyTaxable || 0);
-                    const appliedCgst = appliedTaxable * cgstRate;
-                    const appliedSgst = appliedTaxable * sgstRate;
-                    const appliedIgst = appliedTaxable * igstRate;
-                    const availableTotal = remainingTaxable + remainingCgst + remainingSgst + remainingIgst;
-                    return (
-                      <div key={note.id} className="flex items-center gap-4 border border-border rounded-md p-3">
-                        <input
-                          type="checkbox"
-                          checked={selection.selected}
-                          onChange={(e) =>
-                            setDebitNoteSelections({
-                              ...debitNoteSelections,
-                              [note.id]: { ...selection, selected: e.target.checked },
-                            })
-                          }
-                        />
-                        <div className="flex-1">
-                          <div className="text-sm font-semibold">{note.debitNoteNumber}</div>
-                          <div className="text-xs text-textMuted">
-                            Remaining Taxable: {formatCurrency(remainingTaxable)} | CGST: {formatCurrency(remainingCgst)} | SGST: {formatCurrency(remainingSgst)} | IGST: {formatCurrency(remainingIgst)}
-                          </div>
-                          <div className="text-xs text-textMuted">
-                            Available Debit: {formatCurrency(availableTotal)}
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          <input
-                            className="input w-40"
-                            type="number"
-                            step="0.01"
-                            placeholder="0.0"
-                            min={0}
-                            max={remainingTaxable}
-                            value={selection.applyTaxable || ""}
-                            disabled={!selection.selected}
-                            onChange={(e) => {
-                              const nextValue = e.target.value === "" ? 0 : Math.min(Number(e.target.value), remainingTaxable);
-                              setDebitNoteSelections({
-                                ...debitNoteSelections,
-                                [note.id]: { ...selection, applyTaxable: nextValue },
-                              });
-                            }}
-                          />
-                          <div className="text-xs text-textMuted">
-                            CGST: {formatCurrency(appliedCgst)} | SGST: {formatCurrency(appliedSgst)} | IGST: {formatCurrency(appliedIgst)}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
           {message && <div className="form-error mt-2">{message}</div>}
           <div className="mt-4 flex gap-3">

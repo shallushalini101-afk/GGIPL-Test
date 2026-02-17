@@ -33,11 +33,22 @@ export default function InvoicePreviewPage() {
   };
 
   async function load() {
+    if (!id) {
+      toast.push("Invalid invoice id.", "error");
+      router.replace("/invoices");
+      return;
+    }
     setLoading(true);
-    const data = await apiFetch<any>(`/invoices/${id}`);
-    setInvoice(data);
-    setPreviewUrl(buildPdfUrl());
-    setLoading(false);
+    try {
+      const data = await apiFetch<any>(`/invoices/${id}`);
+      setInvoice(data);
+      setPreviewUrl(buildPdfUrl());
+    } catch (err: any) {
+      toast.push(err?.message || "Failed to load invoice preview.", "error");
+      router.replace("/invoices");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {

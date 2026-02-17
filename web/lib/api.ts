@@ -43,7 +43,10 @@ async function performRefresh(): Promise<string | null> {
   }
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit & { silent?: boolean } = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { silent?: boolean; skipAutoRefresh?: boolean } = {}
+): Promise<T> {
   const headers = new Headers(options.headers || {});
   headers.set("Content-Type", "application/json");
 
@@ -84,7 +87,15 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
         credentials: "include",
       });
 
-      if (retryRes.ok) return retryRes.json();
+      if (retryRes.ok) {
+        const retryData = await retryRes.json();
+        const method = String(options.method || "GET").toUpperCase();
+        const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+        if (isMutation && !options.skipAutoRefresh && typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("ggipl:data-mutated"));
+        }
+        return retryData;
+      }
       res = retryRes; // If still failing, fall through to error handling
     } else {
       throw new Error("Unauthorized");
@@ -123,5 +134,11 @@ export async function apiFetch<T>(path: string, options: RequestInit & { silent?
     throw err;
   }
 
-  return res.json();
+  const data = await res.json();
+  const method = String(options.method || "GET").toUpperCase();
+  const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+  if (isMutation && !options.skipAutoRefresh && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("ggipl:data-mutated"));
+  }
+  return data;
 }

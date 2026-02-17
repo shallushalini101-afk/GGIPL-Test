@@ -159,8 +159,8 @@ export default function EmployeesPage() {
               const q = search.trim().toLowerCase();
               if (!q) return true;
               const contact = Array.isArray(e.contact) ? e.contact.join(" ") : (e.contact || "");
-              return [e.name || "", contact].some((v: string) =>
-                v.toLowerCase().includes(q)
+              return [e.name || "", contact].some((v) =>
+                String(v || "").toLowerCase().includes(q)
               );
             })}
           />
