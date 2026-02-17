@@ -612,7 +612,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       .map((note) => String(note).replace(/^\s*\d+[).\s-]*/, "").trim())
       .filter((note) => note.length > 0);
     const termsNotes = cleanedNotes;
-    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.46);
+    const leftColWidth = Math.floor(CONTENT_WIDTH * 0.56);
     const notesX = MARGIN + 5;
     const pageBottomY = PAGE_HEIGHT - MARGIN;
     const footerTopGap = 6;
@@ -640,10 +640,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       doc.text(line, notesX, ny, { width: notesContentWidth, align: "left" });
       ny += h + 1;
     });
-    const signatureRowY = Math.max(footerY + 40, ny + 4);
+    const signatureRowY = footerY + 44;
 
-    const signBlockX = MARGIN + Math.floor(CONTENT_WIDTH * 0.18);
-    const signBlockWidth = Math.floor(CONTENT_WIDTH * 0.36);
+    const signBlockX = MARGIN + leftColWidth + 6;
+    const signBlockWidth = Math.max(140, CONTENT_WIDTH - leftColWidth - 12);
     const signGap = 10;
     const signLabelWidth = Math.max(52, Math.floor((signBlockWidth - (signGap * 3)) / 2));
     const preparedX = signBlockX + signGap;
