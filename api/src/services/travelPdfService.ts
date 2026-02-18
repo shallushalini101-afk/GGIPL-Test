@@ -102,13 +102,13 @@ export async function generateTravelInvoicePdf(id: string) {
     extraTables: [
       {
         title: `Details for invoice no. ${dto.trNumber} dated ${dto.invoiceDate}`,
-        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Taxable"],
+        columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"],
         columnWidths: [175, 145, 95, 95, 110],
         columnAligns: ["center", "left", "center", "center", "right"],
         rows: dto.items.map((it) => [
-          `${it.fromDate} - ${it.toDate}`,
+          it.fromDate === it.toDate ? it.fromDate : `${it.fromDate} - ${it.toDate}`,
           it.description,
-          it.category,
+          it.mode || it.category,
           it.receiptNumber,
           Number(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         ]).concat([

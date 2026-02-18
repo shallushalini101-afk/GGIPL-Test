@@ -131,6 +131,10 @@ export async function apiFetch<T>(
     const err: any = new Error(message);
     err.status = res.status;
     err.rawMessage = raw.message;
+    if (Array.isArray(raw.errors)) {
+      err.errors = raw.errors;
+    }
+    err.raw = raw;
     throw err;
   }
 

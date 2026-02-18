@@ -227,7 +227,10 @@ export class DocumentIrnService {
                         include: { items: true, irnRecord: true, purchaseOrder: { include: { account: true } }, employee: true },
                     });
                     if (!document) throw { status: 404, message: "Travel Invoice not found" };
-                    if (document.status === "CANCELLED") throw { status: 400, message: "Travel Invoice is cancelled" };
+                    // IRN lifecycle is independent of internal workflow status.
+                    if (document.irnStatus && document.irnStatus !== "IRN_DRAFT") {
+                        throw { status: 400, message: `Travel Invoice IRN is already ${String(document.irnStatus).toUpperCase()}. Generation is not allowed again.` };
+                    }
                     this.assertIrnGenerationAllowed(document, "Travel Invoice");
 
                     // Fetch current settings for snapshot
@@ -544,31 +547,31 @@ export class DocumentIrnService {
                 throw { status: 502, message: "Cancellation request failed", details: err.response?.data || err.message };
             }
 
-            const baseUpdate: any = { status: "CANCELLED", immutableAt: new Date(), immutableReason: "IRN Cancelled" };
+            const baseImmutable: any = { immutableAt: new Date(), immutableReason: "IRN Cancelled" };
 
             switch (docType) {
                 case "INVOICE":
                     return await tx.invoice.update({
                         where: { id: docId },
-                        data: { ...baseUpdate, cancellationReason: remark, irnStatus: "CANCELLED" },
+                        data: { ...baseImmutable, cancellationReason: remark, irnStatus: "CANCELLED", status: "CANCELLED" },
                         include: { irnRecord: true }
                     });
                 case "CREDIT_NOTE":
                     return await tx.creditNote.update({
                         where: { id: docId },
-                        data: baseUpdate,
+                        data: { ...baseImmutable, status: "CANCELLED" },
                         include: { irnRecord: true }
                     });
                 case "TRAVEL_INVOICE":
                     return await tx.travelInvoice.update({
                         where: { id: docId },
-                        data: baseUpdate,
+                        data: { ...baseImmutable, irnStatus: "IRN_CANCELLED" },
                         include: { irnRecord: true }
                     });
                 case "DEBIT_NOTE":
                     return await tx.debitNote.update({
                         where: { id: docId },
-                        data: baseUpdate,
+                        data: { ...baseImmutable, status: "CANCELLED" },
                         include: { irnRecord: true }
                     });
             }
@@ -595,7 +598,7 @@ export class DocumentIrnService {
         } else if (docType === "CREDIT_NOTE" || docType === "DEBIT_NOTE") {
             updateData.status = "ISSUED";
         } else { // TRAVEL_INVOICE
-            updateData.status = "SUBMITTED";
+            updateData.irnStatus = "IRN_GENERATED";
         }
 
         switch (docType) {

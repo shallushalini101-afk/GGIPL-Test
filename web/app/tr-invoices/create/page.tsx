@@ -49,7 +49,7 @@ export default function CreateTravelInvoicePage() {
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [form, setForm] = useState<any>({
     items: [],
-    status: "DRAFT",
+    internalStatus: "DRAFT",
     trNumber: "",
     handlingDiscountEnabled: false,
     handlingDiscountPercent: "",
@@ -167,6 +167,7 @@ export default function CreateTravelInvoicePage() {
         description: "",
         fromDate: "",
         toDate: "",
+        mode: "",
         receiptNumber: "",
         quantity: 1,
         rate: undefined,
@@ -203,11 +204,12 @@ export default function CreateTravelInvoicePage() {
       const invalidItem = items.find((it: any) => {
         const fromDate = String(it.fromDate || "").trim();
         const toDate = String(it.toDate || "").trim();
+        const mode = String(it.mode || "").trim();
         const receiptNumber = String(it.receiptNumber || "").trim();
-        return !fromDate || !toDate || !receiptNumber;
+        return !fromDate || !toDate || !mode || !receiptNumber;
       });
       if (invalidItem) {
-        toast.push("Each expense item must have From/To dates and Receipt No.", "error");
+        toast.push("Each expense item must have From/To dates, Mode and Receipt No.", "error");
         return;
       }
       if (hasMoreThanTwoDecimals(form.items) || hasMoreThanTwoDecimals(bills)) {
@@ -225,6 +227,8 @@ export default function CreateTravelInvoicePage() {
         .filter((a) => a.applyTaxable > 0);
       const payload = {
         ...form,
+        status: form.internalStatus || "DRAFT",
+        internalStatus: form.internalStatus || "DRAFT",
         trNumber,
         handlingDiscountEnabled: Boolean(form.handlingDiscountEnabled),
         handlingDiscountPercent: Number(form.handlingDiscountEnabled ? form.handlingDiscountPercent || 0 : 0),
@@ -366,7 +370,7 @@ export default function CreateTravelInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Status</label>
-              <select className="input mt-2" value={form.status || "DRAFT"} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+              <select className="input mt-2" value={form.internalStatus || "DRAFT"} onChange={(e) => setForm({ ...form, internalStatus: e.target.value })}>
                 <option value="DRAFT">DRAFT</option>
                 <option value="SUBMITTED">SUBMITTED</option>
                 <option value="PAID">PAID</option>
@@ -489,71 +493,39 @@ export default function CreateTravelInvoicePage() {
             </div>
 
             <div className="mt-3 table-wrap">
-              <table className="table">
-                <colgroup>
-                  <col style={{ width: "13rem" }} />
-                  <col />
-                  <col style={{ width: "14rem" }} />
-                  <col style={{ width: "9rem" }} />
-                  <col style={{ width: "14rem" }} />
-                  <col style={{ width: "4rem" }} />
-                </colgroup>
-                <thead>
+            <table className="table">
+              <colgroup>
+                <col style={{ width: "14rem" }} />
+                <col style={{ width: "22rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "12rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "4rem" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>From Date</th>
+                  <th>To Date</th>
+                  <th>Mode</th>
+                  <th>Receipt #</th>
+                  <th className="text-right">Amount</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {(form.items || []).length === 0 ? (
                   <tr>
-                    <th>Period</th>
-                    <th>Description</th>
-                    <th>Types</th>
-                    <th>Receipt No</th>
-                    <th className="text-right">Amount Total</th>
-                    <th />
+                    <td colSpan={8} className="text-center text-sm text-textMuted">No expense items added.</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {(form.items || []).length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="text-center text-sm text-textMuted">No expense items added.</td>
-                    </tr>
-                  ) : (
-                    (form.items || []).map((i: any, idx: number) => (
+                ) : (
+                  (form.items || []).map((i: any, idx: number) => (
                       <tr key={idx}>
                         <td>
-                          <div className="space-y-1">
-                            <DateInput
-                              className="h-8 text-xs p-1 px-2"
-                              placeholder="From"
-                              value={i.fromDate || ""}
-                              onChange={(val: string) => {
-                                const nextItems = [...form.items];
-                                nextItems[idx] = { ...i, fromDate: val };
-                                recalcTotals(nextItems);
-                              }}
-                            />
-                            <DateInput
-                              className="h-8 text-xs p-1 px-2"
-                              placeholder="To"
-                              value={i.toDate || ""}
-                              onChange={(val: string) => {
-                                const nextItems = [...form.items];
-                                nextItems[idx] = { ...i, toDate: val };
-                                recalcTotals(nextItems);
-                              }}
-                            />
-                          </div>
-                        </td>
-                        <td>
-                          <input
-                            className="input h-8 text-sm"
-                            placeholder="Description"
-                            value={i.description || ""}
-                            onChange={(e) => {
-                              const nextItems = [...form.items];
-                              nextItems[idx] = { ...i, description: e.target.value };
-                              recalcTotals(nextItems);
-                            }}
-                          />
-                        </td>
-                        <td>
-                      <select
+                          <select
                             className="input h-8 text-sm font-medium"
                             value={normalizeTravelServiceType(i.category || DEFAULT_TRAVEL_SERVICE_TYPE)}
                             onChange={(e) => {
@@ -572,7 +544,55 @@ export default function CreateTravelInvoicePage() {
                         <td>
                           <input
                             className="input h-8 text-sm"
-                            placeholder="RCPT#"
+                            placeholder="Description"
+                            value={i.description || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, description: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <DateInput
+                            className="h-8 text-xs p-1 px-2"
+                            placeholder="dd / mm / yyyy"
+                            value={i.fromDate || ""}
+                            onChange={(val: string) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, fromDate: val };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <DateInput
+                            className="h-8 text-xs p-1 px-2"
+                            placeholder="dd / mm / yyyy"
+                            value={i.toDate || ""}
+                            onChange={(val: string) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, toDate: val };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input h-8 text-sm"
+                            placeholder="Taxi/Train"
+                            value={i.mode || ""}
+                            onChange={(e) => {
+                              const nextItems = [...form.items];
+                              nextItems[idx] = { ...i, mode: e.target.value };
+                              recalcTotals(nextItems);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input h-8 text-sm"
+                            placeholder="Rcpt No"
                             value={i.receiptNumber || ""}
                             onChange={(e) => {
                               const nextItems = [...form.items];
@@ -587,7 +607,7 @@ export default function CreateTravelInvoicePage() {
                               className="input h-8 text-right text-sm"
                               type="number"
                               step="0.01"
-                              placeholder="0.0"
+                              placeholder="0.00"
                               value={i.amount === 0 || i.amount == null ? "" : i.amount}
                               onChange={(e) => {
                                 const amount = e.target.value === "" ? undefined : Number(e.target.value);
@@ -610,14 +630,14 @@ export default function CreateTravelInvoicePage() {
                     ))
                   )}
                 </tbody>
-                <tfoot>
-                  <tr className="bg-gray-50/50">
-                    <td colSpan={4} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+              <tfoot>
+                <tr className="bg-gray-50/50">
+                    <td colSpan={6} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
                     <td className="text-right font-bold text-red-600 border-t border-border">{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</td>
                     <td className="border-t border-border" />
-                  </tr>
-                </tfoot>
-              </table>
+                </tr>
+              </tfoot>
+            </table>
             </div>
             <div className="mt-6 space-y-4">
               <div className="form-section-title">Apply Credit / Debit Notes</div>

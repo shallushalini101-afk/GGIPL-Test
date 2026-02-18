@@ -90,13 +90,13 @@ export default function TravelInvoiceDetailPage() {
     setCreditNotes(creditData || []);
     setDebitNotes(debitData || []);
     setInvoice(data);
-    const normalizedStatus = normalizeWorkflowStatus(data.status);
+    const normalizedStatus = normalizeWorkflowStatus(data.internalStatus ?? data.status);
     setForm({
       trNumber: withSPrefix(data.trNumber || ""),
       poId: data.poId,
       employeeId: data.employeeId,
       invoiceDate: data.invoiceDate?.slice(0, 10),
-      status: normalizedStatus,
+      internalStatus: normalizedStatus,
       subtotal: Number(data.subtotal || 0),
       cgst: Number(data.cgst || 0),
       sgst: Number(data.sgst || 0),
@@ -117,6 +117,7 @@ export default function TravelInvoiceDetailPage() {
         description: item.description || "",
         fromDate: item.fromDate?.slice(0, 10),
         toDate: item.toDate?.slice(0, 10),
+        mode: item.mode || "",
         receiptNumber: item.receiptNumber || "",
         quantity: Number(item.quantity || 1),
         rate: Number(item.rate || 0),
@@ -228,7 +229,8 @@ export default function TravelInvoiceDetailPage() {
       await apiFetch(`/travel-invoices/${id}`, {
         method: "PUT",
         body: JSON.stringify({
-          status: form.status,
+          status: form.internalStatus,
+          internalStatus: form.internalStatus,
           billsSubmitted: Number(form.billsSubmitted || 0),
           billsPendingSubmission: Number(form.billsPendingSubmission || 0),
           billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
@@ -263,7 +265,8 @@ export default function TravelInvoiceDetailPage() {
         poId: form.poId,
         employeeId: form.employeeId,
         invoiceDate: form.invoiceDate,
-        status: form.status,
+        status: form.internalStatus,
+        internalStatus: form.internalStatus,
         subtotal: Number(form.subtotal || 0),
         cgst: Number(form.cgst || 0),
         sgst: Number(form.sgst || 0),
@@ -314,7 +317,8 @@ export default function TravelInvoiceDetailPage() {
   }
 
   const canEditStatus = true;
-  const statusChanged = form?.status && form.status !== normalizeWorkflowStatus(invoice.status);
+  const statusChanged =
+    form?.internalStatus && form.internalStatus !== normalizeWorkflowStatus(invoice.internalStatus ?? invoice.status);
   const isIrnLocked = Boolean(invoice.irnRecord);
   const canEditCoreFields = editMode && !isIrnLocked;
   const canEditStatusField = editMode;
@@ -379,10 +383,10 @@ export default function TravelInvoiceDetailPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className={statusBadge(invoice.status)}>{normalizeWorkflowStatus(invoice.status)}</span>
-              {invoice.irnRecord?.status && (
-                <span className={`badge ${invoice.irnRecord.status === "ACTIVE" ? "badge-success" : "badge-danger"}`}>
-                  IRN: {invoice.irnRecord.status}
+              <span className={statusBadge(invoice.internalStatus ?? invoice.status)}>{normalizeWorkflowStatus(invoice.internalStatus ?? invoice.status)}</span>
+              {invoice.irnStatus && (
+                <span className={`badge ${invoice.irnStatus === "IRN_GENERATED" ? "badge-success" : invoice.irnStatus === "IRN_CANCELLED" ? "badge-danger" : "badge-muted"}`}>
+                  IRN: {invoice.irnStatus}
                 </span>
               )}
             </div>
@@ -452,9 +456,9 @@ export default function TravelInvoiceDetailPage() {
               {canEditStatus && editMode ? (
                 <select
                   className="input mt-2"
-                  value={form.status || "DRAFT"}
+                  value={form.internalStatus || "DRAFT"}
                   onChange={(e) => {
-                    setForm({ ...form, status: e.target.value });
+                    setForm({ ...form, internalStatus: e.target.value });
                     setDirty(true);
                   }}
                   disabled={!canEditStatusField}
@@ -466,7 +470,7 @@ export default function TravelInvoiceDetailPage() {
                   <option value="CANCELLED">CANCELLED</option>
                 </select>
               ) : (
-                <div className="text-base font-medium mt-1">{normalizeWorkflowStatus(invoice.status)}</div>
+                <div className="text-base font-medium mt-1">{normalizeWorkflowStatus(invoice.internalStatus ?? invoice.status)}</div>
               )}
             </div>
           </div>
@@ -605,6 +609,7 @@ export default function TravelInvoiceDetailPage() {
                     description: "",
                     fromDate: "",
                     toDate: "",
+                    mode: "",
                     receiptNumber: "",
                     quantity: 1,
                     rate: undefined,
@@ -624,73 +629,35 @@ export default function TravelInvoiceDetailPage() {
           <div className="table-wrap mt-3">
             <table className="table">
               <colgroup>
-                <col style={{ width: "13rem" }} />
-                <col />
                 <col style={{ width: "14rem" }} />
-                <col style={{ width: "9rem" }} />
-                <col style={{ width: "14rem" }} />
+                <col style={{ width: "22rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "12rem" }} />
+                <col style={{ width: "10rem" }} />
+                <col style={{ width: "10rem" }} />
                 <col style={{ width: "4rem" }} />
               </colgroup>
               <thead>
                 <tr>
-                  <th>Period</th>
+                  <th>Category</th>
                   <th>Description</th>
-                  <th>Types</th>
-                  <th>Receipt No</th>
-                  <th className="text-right">Amount Total</th>
+                  <th>From Date</th>
+                  <th>To Date</th>
+                  <th>Mode</th>
+                  <th>Receipt #</th>
+                  <th className="text-right">Amount</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {(form.items || []).length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center text-sm text-textMuted">No expense items added.</td>
+                    <td colSpan={8} className="text-center text-sm text-textMuted">No expense items added.</td>
                   </tr>
                 ) : (
                   (form.items || []).map((item: any, idx: number) => (
                     <tr key={idx}>
-                    <td>
-                      <div className="space-y-1">
-                        <DateInput
-                          className="h-8 text-xs p-1 px-2"
-                          placeholder="From"
-                          value={item.fromDate || ""}
-                          onChange={(val: string) => {
-                            const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, fromDate: val };
-                            setForm({ ...form, items: nextItems });
-                            setDirty(true);
-                          }}
-                          disabled={!canEditCoreFields}
-                        />
-                        <DateInput
-                          className="h-8 text-xs p-1 px-2"
-                          placeholder="To"
-                          value={item.toDate || ""}
-                          onChange={(val: string) => {
-                            const nextItems = [...form.items];
-                            nextItems[idx] = { ...item, toDate: val };
-                            setForm({ ...form, items: nextItems });
-                            setDirty(true);
-                          }}
-                          disabled={!canEditCoreFields}
-                        />
-                      </div>
-                    </td>
-                    <td>
-                      <input
-                        className="input h-8 text-sm"
-                        placeholder="Description"
-                        value={item.description || ""}
-                        onChange={(e) => {
-                          const nextItems = [...form.items];
-                          nextItems[idx] = { ...item, description: e.target.value };
-                          setForm({ ...form, items: nextItems });
-                          setDirty(true);
-                        }}
-                        disabled={!canEditCoreFields}
-                      />
-                    </td>
                     <td>
                       <select
                         className="input h-8 text-sm font-medium"
@@ -713,7 +680,63 @@ export default function TravelInvoiceDetailPage() {
                     <td>
                       <input
                         className="input h-8 text-sm"
-                        placeholder="RCPT#"
+                        placeholder="Description"
+                        value={item.description || ""}
+                        onChange={(e) => {
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, description: e.target.value };
+                          setForm({ ...form, items: nextItems });
+                          setDirty(true);
+                        }}
+                        disabled={!canEditCoreFields}
+                      />
+                    </td>
+                    <td>
+                      <DateInput
+                        className="h-8 text-xs p-1 px-2"
+                        placeholder="dd / mm / yyyy"
+                        value={item.fromDate || ""}
+                        onChange={(val: string) => {
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, fromDate: val };
+                          setForm({ ...form, items: nextItems });
+                          setDirty(true);
+                        }}
+                        disabled={!canEditCoreFields}
+                      />
+                    </td>
+                    <td>
+                      <DateInput
+                        className="h-8 text-xs p-1 px-2"
+                        placeholder="dd / mm / yyyy"
+                        value={item.toDate || ""}
+                        onChange={(val: string) => {
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, toDate: val };
+                          setForm({ ...form, items: nextItems });
+                          setDirty(true);
+                        }}
+                        disabled={!canEditCoreFields}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="input h-8 text-sm"
+                        placeholder="Taxi/Train"
+                        value={item.mode || ""}
+                        onChange={(e) => {
+                          const nextItems = [...form.items];
+                          nextItems[idx] = { ...item, mode: e.target.value };
+                          setForm({ ...form, items: nextItems });
+                          setDirty(true);
+                        }}
+                        disabled={!canEditCoreFields}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="input h-8 text-sm"
+                        placeholder="Rcpt No"
                         value={item.receiptNumber || ""}
                         onChange={(e) => {
                           const nextItems = [...form.items];
@@ -730,7 +753,7 @@ export default function TravelInvoiceDetailPage() {
                           className="input h-8 text-right text-sm"
                           type="number"
                           step="0.01"
-                          placeholder="0.0"
+                          placeholder="0.00"
                           value={item.amount === 0 || item.amount == null ? "" : item.amount}
                           onChange={(e) => {
                             const amount = e.target.value === "" ? undefined : Number(e.target.value);
@@ -764,7 +787,7 @@ export default function TravelInvoiceDetailPage() {
               </tbody>
               <tfoot>
                 <tr className="bg-gray-50/50">
-                  <td colSpan={4} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
+                  <td colSpan={6} className="text-right font-bold text-gray-900 border-t border-border">Gross Total</td>
                   <td className="text-right font-bold text-red-600 border-t border-border">{formatRoundedTotalCurrency(form.grossTotal || form.total || 0)}</td>
                   <td className="border-t border-border" />
                 </tr>

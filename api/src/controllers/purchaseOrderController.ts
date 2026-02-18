@@ -54,11 +54,11 @@ export async function listPurchaseOrders(req: Request, res: Response) {
   });
   const travelInvoices = await prisma.travelInvoice.findMany({
     where: { poId: { in: poIds } },
-    select: { poId: true, total: true, status: true },
+    select: { poId: true, total: true, internalStatus: true },
   });
   const travelInvByPo = new Map<string, number>();
   travelInvoices.forEach((inv) => {
-    if (inv.status === "CANCELLED") return;
+    if (inv.internalStatus === "CANCELLED") return;
     travelInvByPo.set(inv.poId, (travelInvByPo.get(inv.poId) || 0) + Number(inv.total || 0));
   });
   const parentMap = new Map<string, string | null>(pos.map((po) => [po.id, po.parentPoId || null]));
@@ -169,12 +169,12 @@ export async function listPurchaseOrders(req: Request, res: Response) {
     cumulativeAdvanceByRoot.set(rootId, (cumulativeAdvanceByRoot.get(rootId) || 0) + Number(row.amount || 0));
   });
   const allTravelInvoices = await prisma.travelInvoice.findMany({
-    select: { poId: true, total: true, status: true },
+    select: { poId: true, total: true, internalStatus: true },
   });
   const cumulativeTravelInvByRoot = new Map<string, number>();
   allTravelInvoices.forEach((inv) => {
     if (!inv.poId) return;
-    if (inv.status === "CANCELLED") return;
+    if (inv.internalStatus === "CANCELLED") return;
     const rootId = getAllRootId(inv.poId);
     cumulativeTravelInvByRoot.set(rootId, (cumulativeTravelInvByRoot.get(rootId) || 0) + Number(inv.total || 0));
   });

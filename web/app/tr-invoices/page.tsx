@@ -186,8 +186,9 @@ export default function TravelInvoicesPage() {
                 key: "status",
                 header: "Status",
                 sortable: true,
+                sortBy: (inv) => inv.internalStatus ?? inv.status,
                 render: (inv) => {
-                  const workflowStatus = normalizeWorkflowStatus(inv.status);
+                  const workflowStatus = normalizeWorkflowStatus(inv.internalStatus ?? inv.status);
                   const workflowCls =
                     workflowStatus === "PAID"
                       ? "badge badge-success"
@@ -196,31 +197,13 @@ export default function TravelInvoicesPage() {
                         : workflowStatus === "REJECTED" || workflowStatus === "CANCELLED"
                           ? "badge badge-danger"
                         : "badge badge-muted";
-                  const irnStatus = inv.irnRecord?.status;
-                  const irnLabel =
-                    irnStatus === "ACTIVE"
-                      ? "IRN GENERATED"
-                      : irnStatus === "CANCELLED"
-                        ? "IRN CANCELLED"
-                        : irnStatus === "FAILED"
-                          ? "IRN FAILED"
-                          : null;
-                  const irnCls =
-                    irnStatus === "ACTIVE"
-                      ? "badge badge-success"
-                      : irnStatus === "CANCELLED"
-                        ? "badge badge-danger"
-                        : irnStatus === "FAILED"
-                          ? "badge badge-warning"
-                          : "badge badge-muted";
+                  const irnStatus = String(inv.irnStatus || "IRN_DRAFT");
+                  const irnLabel = irnStatus === "IRN_GENERATED" ? "IRN GENERATED" : irnStatus === "IRN_CANCELLED" ? "IRN CANCELLED" : "IRN DRAFT";
+                  const irnCls = irnStatus === "IRN_GENERATED" ? "badge badge-success" : irnStatus === "IRN_CANCELLED" ? "badge badge-danger" : "badge badge-muted";
                   return (
                     <div className="flex flex-col gap-1 items-start">
                       <span className={workflowCls}>{workflowStatus}</span>
-                      {irnLabel && (
-                        <span className={irnCls}>
-                          {irnLabel}
-                        </span>
-                      )}
+                      <span className={irnCls}>{irnLabel}</span>
                     </div>
                   );
                 },
@@ -248,7 +231,7 @@ export default function TravelInvoicesPage() {
                       tooltip="Generate IRN"
                       onClick={() => onIssueIrn(inv.id)}
                       ariaLabel="Generate IRN"
-                      disabled={inv.status !== "DRAFT" || !!inv.irnRecord}
+                      disabled={(inv.internalStatus ?? inv.status) !== "DRAFT" || (inv.irnStatus && inv.irnStatus !== "IRN_DRAFT")}
                     /> */}
                     <IconButton
                       icon={<Download className="h-4 w-4" />}
@@ -262,7 +245,7 @@ export default function TravelInvoicesPage() {
                       tooltip="Delete"
                       onClick={() => onDelete(inv.id)}
                       ariaLabel="Delete"
-                      disabled={inv.status !== "DRAFT" || !!inv.irnRecord}
+                      disabled={String(inv.irnStatus || "IRN_DRAFT") !== "IRN_DRAFT" || Boolean(inv.irnRecord)}
                     />
                   </div>
                 ),

@@ -15,6 +15,7 @@ export type TravelInvoicePrintDTO = {
     description: string;
     fromDate: string;
     toDate: string;
+    mode: string;
     receiptNumber: string;
     amount: number;
   }>;
@@ -89,6 +90,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       description: item.description,
       fromDate: formatDate(item.fromDate),
       toDate: formatDate(item.toDate),
+      mode: item.mode || "",
       receiptNumber: item.receiptNumber,
       amount: Number(item.amount),
     })),

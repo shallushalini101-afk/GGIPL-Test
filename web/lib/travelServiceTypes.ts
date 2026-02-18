@@ -1,21 +1,29 @@
 export const TRAVEL_SERVICE_TYPES = [
-  "..",
-  "Flight",
-  "Cab",
-  "Train",
-  "Bus",
+  "Flight Charges",
+  "Hotel Stay",
+  "Per Diem / Daily Allowance",
+  "Local Conveyance",
+  "Visa / Immigration",
+  "Other Expenses",
 ] as const;
 
-export const DEFAULT_TRAVEL_SERVICE_TYPE = "..";
+export const DEFAULT_TRAVEL_SERVICE_TYPE = "Other Expenses";
 
 const LEGACY_SERVICE_TYPE_MAP: Record<string, (typeof TRAVEL_SERVICE_TYPES)[number]> = {
-  "..": "..",
-  flight: "Flight",
-  "flight charges": "Flight",
-  cab: "Cab",
-  "local conveyance": "Cab",
-  train: "Train",
-  bus: "Bus",
+  "..": "Other Expenses",
+  flight: "Flight Charges",
+  "flight charges": "Flight Charges",
+  "hotel stay": "Hotel Stay",
+  "per diem": "Per Diem / Daily Allowance",
+  "daily allowance": "Per Diem / Daily Allowance",
+  cab: "Local Conveyance",
+  train: "Local Conveyance",
+  bus: "Local Conveyance",
+  "local conveyance": "Local Conveyance",
+  visa: "Visa / Immigration",
+  immigration: "Visa / Immigration",
+  "visa / immigration": "Visa / Immigration",
+  "other expenses": "Other Expenses",
 };
 
 export function normalizeTravelServiceType(value: unknown): string {

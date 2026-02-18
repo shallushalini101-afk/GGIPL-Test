@@ -473,8 +473,8 @@ export default function PurchaseOrderDetailPage() {
                           </td>
                           <td className="text-textMuted">{formatDate(inv.invoiceDate)}</td>
                           <td>
-                            <span className={`badge ${inv.status === "PAID" ? "badge-success" : "badge-muted"}`}>
-                              {inv.status || "DRAFT"}
+                            <span className={`badge ${(inv.internalStatus ?? inv.status) === "PAID" ? "badge-success" : "badge-muted"}`}>
+                              {inv.internalStatus ?? inv.status ?? "DRAFT"}
                             </span>
                           </td>
                           <td className="text-right font-bold text-textPrimary">{formatCurrency(inv.total || 0)}</td>

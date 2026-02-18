@@ -273,8 +273,8 @@ export async function submitInvoice(req: Request, res: Response) {
     include: { irnRecord: true },
   });
   if (!invoice) return res.status(404).json({ message: "Invoice not found" });
-  if (invoice.status === "CANCELLED") {
-    return res.status(400).json({ message: "This document has been cancelled and is legally immutable." });
+  if (invoice.status !== "DRAFT") {
+    return res.status(400).json({ message: "Only draft invoices can be submitted for IRN generation." });
   }
   if (invoice.irnRecord) {
     return res.status(400).json({

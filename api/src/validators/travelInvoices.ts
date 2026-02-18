@@ -19,6 +19,7 @@ export const travelExpenseSchema = z.object({
   description: safeTextField(500),
   fromDate: z.string().min(1),
   toDate: z.string().min(1),
+  mode: z.string().max(100).optional(),
   receiptNumber: z.string().min(1),
   quantity: positiveMoneyField,
   rate: moneyField.optional(),
@@ -38,7 +39,10 @@ export const travelInvoiceSchema = z.object({
   poId: z.string().uuid(),
   employeeId: z.string().uuid(),
   invoiceDate: z.string().min(1),
+  // Deprecated legacy field; internalStatus is the canonical workflow status.
   status: z.enum(["DRAFT", "SUBMITTED", "PAID", "REJECTED", "CANCELLED"]).optional(),
+  internalStatus: z.enum(["DRAFT", "SUBMITTED", "PAID", "REJECTED", "CANCELLED"]).optional(),
+  irnStatus: z.enum(["IRN_DRAFT", "IRN_GENERATED", "IRN_CANCELLED"]).optional(),
   subtotal: positiveMoneyField,
   cgst: moneyField,
   sgst: moneyField,

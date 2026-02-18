@@ -90,7 +90,7 @@ export default function TravelInvoicePreviewPage() {
   }
 
   async function onDelete() {
-    const canDeleteDraft = workflowStatus === "DRAFT" && !invoice?.irnRecord;
+    const canDeleteDraft = String(invoice?.irnStatus || "IRN_DRAFT") === "IRN_DRAFT" && !invoice?.irnRecord;
     if (!canDeleteDraft) {
       toast.push("Cannot delete travel invoice once IRN is issued or cancelled", "error");
       return;
@@ -106,8 +106,8 @@ export default function TravelInvoicePreviewPage() {
   }
 
   async function onIssueIrn() {
-    if (invoice?.irnRecord) {
-      toast.push(`IRN already ${String(invoice.irnRecord.status || "").toLowerCase()}. Generation is not allowed again.`, "error");
+    if (String(invoice?.irnStatus || "IRN_DRAFT") !== "IRN_DRAFT") {
+      toast.push(`IRN already ${String(invoice?.irnStatus || "").toLowerCase()}. Generation is not allowed again.`, "error");
       return;
     }
     if (!confirm("Generate IRN for this travel invoice?")) return;
@@ -158,8 +158,8 @@ export default function TravelInvoicePreviewPage() {
   };
 
   const cancelInfo = getCancelWindowInfo();
-  const workflowStatus = normalizeWorkflowStatus(invoice?.status);
-  const canGenerateIrn = !invoice?.irnRecord;
+  const workflowStatus = normalizeWorkflowStatus(invoice?.internalStatus ?? invoice?.status);
+  const canGenerateIrn = String(invoice?.irnStatus || "IRN_DRAFT") === "IRN_DRAFT";
 
   if (loading || !invoice) {
     return (
@@ -210,7 +210,7 @@ export default function TravelInvoicePreviewPage() {
                 type="button"
                 onClick={onIssueIrn}
                 disabled={saving || !canGenerateIrn}
-                title={canGenerateIrn ? "Generate e-Invoice" : `IRN already ${String(invoice.irnRecord?.status || "").toLowerCase()}`}
+                title={canGenerateIrn ? "Generate e-Invoice" : `IRN already ${String(invoice?.irnStatus || "").toLowerCase()}`}
               >
                 <Send className="h-4 w-4" />
                 Generate e-Invoice
@@ -233,7 +233,7 @@ export default function TravelInvoicePreviewPage() {
                 className="btn-action btn-action-delete"
                 type="button"
                 onClick={onDelete}
-                disabled={workflowStatus !== "DRAFT" || !!invoice.irnRecord}
+                disabled={String(invoice?.irnStatus || "IRN_DRAFT") !== "IRN_DRAFT" || Boolean(invoice?.irnRecord)}
               >
                 <Trash2 className="h-4 w-4" />
                 Delete

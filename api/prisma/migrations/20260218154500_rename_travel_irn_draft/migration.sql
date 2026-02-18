@@ -1,0 +1,4 @@
+ALTER TYPE "TravelInvoiceIrnStatus" RENAME VALUE 'DRAFT' TO 'IRN_DRAFT';
+
+ALTER TABLE "TravelInvoice"
+  ALTER COLUMN "irnStatus" SET DEFAULT 'IRN_DRAFT';

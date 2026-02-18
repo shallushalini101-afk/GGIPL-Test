@@ -1,0 +1,2 @@
+ALTER TABLE "TravelExpenseItem"
+  ADD COLUMN IF NOT EXISTS "mode" TEXT NOT NULL DEFAULT '';

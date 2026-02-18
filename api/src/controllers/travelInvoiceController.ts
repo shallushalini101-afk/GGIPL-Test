@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
-import { AuditAction } from "@prisma/client";
+import { AuditAction, InvoiceInternalStatus, TravelInvoiceIrnStatus, TravelInvoiceStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
@@ -9,7 +9,24 @@ import { filterTravelItems, hasTravelService } from "../utils/travelService";
 import { replaceDocumentNoteApplications } from "../services/noteApplicationService";
 
 const INTERNAL_WORKFLOW_STATUSES = new Set(["DRAFT", "SUBMITTED", "PAID", "REJECTED", "CANCELLED"]);
+const IRN_WORKFLOW_STATUSES = new Set(["IRN_DRAFT", "IRN_GENERATED", "IRN_CANCELLED"]);
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+
+function resolveInternalStatus(data: any, fallback: InvoiceInternalStatus = "DRAFT"): InvoiceInternalStatus {
+  const next = String(data?.internalStatus ?? data?.status ?? fallback) as InvoiceInternalStatus;
+  if (!INTERNAL_WORKFLOW_STATUSES.has(next)) {
+    throw new Error("INTERNAL_STATUS_INVALID");
+  }
+  return next;
+}
+
+function resolveIrnStatus(data: any, fallback: TravelInvoiceIrnStatus = "IRN_DRAFT"): TravelInvoiceIrnStatus {
+  const next = String(data?.irnStatus ?? fallback) as TravelInvoiceIrnStatus;
+  if (!IRN_WORKFLOW_STATUSES.has(next)) {
+    throw new Error("IRN_STATUS_INVALID");
+  }
+  return next;
+}
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
@@ -27,6 +44,7 @@ function normalizeTravelItem(item: any) {
 
   return {
     ...item,
+    mode: String(item.mode ?? "").trim(),
     quantity: safeQuantity,
     rate,
     amount,
@@ -97,8 +115,19 @@ export async function createTravelInvoice(req: Request, res: Response) {
   const data = req.body as any;
   const handlingDiscountEnabled = Boolean(data.handlingDiscountEnabled);
   const handlingDiscountPercent = normalizeDiscountPercent(data.handlingDiscountPercent);
-  if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
-    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
+  let internalStatus: InvoiceInternalStatus = "DRAFT";
+  let irnStatus: TravelInvoiceIrnStatus = "IRN_DRAFT";
+  try {
+    internalStatus = resolveInternalStatus(data, "DRAFT");
+    irnStatus = resolveIrnStatus(data, "IRN_DRAFT");
+  } catch (err: any) {
+    if (err?.message === "INTERNAL_STATUS_INVALID") {
+      return res.status(400).json({ message: "internalStatus must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
+    }
+    return res.status(400).json({ message: "irnStatus must be one of IRN_DRAFT, IRN_GENERATED, IRN_CANCELLED" });
+  }
+  if (irnStatus !== "IRN_DRAFT") {
+    return res.status(400).json({ message: "irnStatus is system-controlled and must be IRN_DRAFT at creation time." });
   }
   const trNumber = String(data.trNumber || "").trim().toUpperCase();
   if (!trNumber) {
@@ -124,7 +153,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
   }
   if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
     const used = await prisma.travelInvoice.aggregate({
-      where: { poId: po.id, status: { not: "CANCELLED" } },
+      where: { poId: po.id, internalStatus: { not: "CANCELLED" } },
       _sum: { total: true },
     });
     const limit = Number(po.reimbursementLimit || 0);
@@ -149,7 +178,9 @@ export async function createTravelInvoice(req: Request, res: Response) {
         handlingDiscountEnabled,
         handlingDiscountPercent,
         handlingDiscountAmount: Number(data.handlingDiscountAmount ?? 0),
-        status: data.status ?? "DRAFT",
+        status: internalStatus as unknown as TravelInvoiceStatus,
+        internalStatus,
+        irnStatus,
         advancePaid: data.advancePaid ?? 0,
         billsSubmitted: data.billsSubmitted ?? 0,
         billsPendingSubmission: data.billsPendingSubmission ?? 0,
@@ -244,20 +275,30 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   if (!existing) return res.status(404).json({ message: "Travel invoice not found" });
 
   const data = req.body as any;
-  if (data.status && !INTERNAL_WORKFLOW_STATUSES.has(String(data.status))) {
-    return res.status(400).json({ message: "Status must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
+  let nextInternalStatus: InvoiceInternalStatus = existing.internalStatus;
+  if (data.internalStatus != null || data.status != null) {
+    try {
+      nextInternalStatus = resolveInternalStatus(data, existing.internalStatus);
+    } catch {
+      return res.status(400).json({ message: "internalStatus must be one of DRAFT, SUBMITTED, PAID, REJECTED, CANCELLED" });
+    }
   }
+  if (data.irnStatus != null) {
+    return res.status(400).json({ message: "irnStatus is system-controlled and cannot be updated manually." });
+  }
+
   if (existing.irnRecord) {
-    const billsOnlyWhitelist = new Set(["status", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
+    const billsOnlyWhitelist = new Set(["status", "internalStatus", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
     const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
-      return res.status(400).json({ message: "Only status, billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
+      return res.status(400).json({ message: "Only internalStatus, billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
     }
 
     const invoice = await prisma.travelInvoice.update({
       where: { id },
       data: {
-        status: data.status ?? existing.status,
+        status: nextInternalStatus as unknown as TravelInvoiceStatus,
+        internalStatus: nextInternalStatus,
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
         billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
@@ -301,7 +342,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   }
   if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
     const used = await prisma.travelInvoice.aggregate({
-      where: { poId: po.id, status: { not: "CANCELLED" }, id: { not: existing.id } },
+      where: { poId: po.id, internalStatus: { not: "CANCELLED" }, id: { not: existing.id } },
       _sum: { total: true },
     });
     const limit = Number(po.reimbursementLimit || 0);
@@ -355,7 +396,9 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         poId,
         employeeId,
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
-        status: data.status ?? existing.status,
+        status: nextInternalStatus as unknown as TravelInvoiceStatus,
+        internalStatus: nextInternalStatus,
+        irnStatus: existing.irnStatus,
         subtotal: baseSubtotal,
         cgst: recomputedCgst,
         sgst: recomputedSgst,
@@ -461,7 +504,7 @@ export async function deleteTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   const invoice = await prisma.travelInvoice.findUnique({ where: { id }, include: { irnRecord: true } });
   if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
-  const canDeleteDraft = invoice.status === "DRAFT" && !invoice.irnRecord;
+  const canDeleteDraft = invoice.irnStatus === "IRN_DRAFT" && !invoice.irnRecord;
   if (!canDeleteDraft) {
     return res.status(405).json({ message: "Cannot delete travel invoice once IRN is issued or cancelled" });
   }

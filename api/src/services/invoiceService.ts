@@ -93,7 +93,7 @@ export async function createInvoiceWithSnapshot(input: {
         _sum: { total: true },
       });
       const travelTotals = await tx.travelInvoice.aggregate({
-        where: { poId: input.poId, status: { not: "CANCELLED" } },
+        where: { poId: input.poId, internalStatus: { not: "CANCELLED" } },
         _sum: { total: true },
       });
       const used = Number(invoiceTotals._sum.total || 0) + Number(travelTotals._sum.total || 0);

@@ -34,6 +34,7 @@ export async function globalSearch(req: Request, res: Response) {
   if (type === "TR") {
     const results = await prisma.travelInvoice.findMany({
       where: {
+        ...(status ? { internalStatus: status } : {}),
         ...(employeeId ? { employeeId } : {}),
         ...(dateFrom || dateTo ? { invoiceDate: rangeFilter } : {}),
       },
