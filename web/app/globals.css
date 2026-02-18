@@ -316,7 +316,7 @@ button:active,
 }
 
 .breadcrumbs {
-  @apply flex flex-wrap items-center gap-2 text-[13px] text-textMuted mb-4 py-2;
+  @apply flex flex-wrap items-center gap-2.5 text-[16px] text-textMuted mb-4 py-2;
 }
 
 .breadcrumb-link,
@@ -325,7 +325,7 @@ button:active,
 }
 
 .breadcrumb-separator {
-  @apply text-gray-300 font-light select-none px-1;
+  @apply text-gray-300 text-[16px] font-light select-none px-1.5;
 }
 
 .breadcrumb-current {

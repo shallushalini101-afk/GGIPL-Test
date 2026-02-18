@@ -21,7 +21,7 @@ const cards = [
 export default function DashboardPage() {
   return (
     <AppShell>
-      <div className="mb-4 text-[22px] font-semibold text-[#2A2A2A]">Dashboard</div>
+      <div className="mb-4 text-[24px] font-semibold text-[#2A2A2A]">Dashboard</div>
       <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => {
           const Icon = card.icon;
@@ -30,11 +30,11 @@ export default function DashboardPage() {
               key={card.title}
               title={card.title}
               description=""
-              icon={<Icon className="h-12 w-12" strokeWidth={2} />}
+              icon={<Icon className="h-14 w-14" strokeWidth={2} />}
               href={card.href}
               iconColor={card.color}
-              cardClassName="min-h-[180px] sm:min-h-[210px] rounded-md border border-[#E7E7E7] bg-[#FBFBFB] hover:border-[#DFDFDF] hover:shadow-sm hover:-translate-y-0"
-              titleClassName="text-base font-medium text-[#1F2937]"
+              cardClassName="min-h-[200px] sm:min-h-[230px] rounded-md border border-[#E7E7E7] bg-[#FBFBFB] hover:border-[#DFDFDF] hover:shadow-sm hover:-translate-y-0"
+              titleClassName="text-lg font-medium text-[#1F2937]"
               iconClassName="mb-2"
             />
           );
