@@ -28,10 +28,17 @@ export default function InvoicesPage() {
   const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
 
+  const deriveBillingMonthKey = (inv: any) => {
+    const explicit = String(inv?.billingMonth || "").trim();
+    if (explicit) return explicit;
+    const invoiceDate = String(inv?.invoiceDate || "");
+    return /^\d{4}-\d{2}-\d{2}/.test(invoiceDate) ? invoiceDate.slice(0, 7) : "";
+  };
+
   const billingMonthOptions = Array.from(
     new Set(
       (invoices || [])
-        .map((inv) => String(inv.billingMonth || "").trim())
+        .map((inv) => deriveBillingMonthKey(inv))
         .filter(Boolean)
     )
   ).sort((a, b) => b.localeCompare(a));
@@ -217,8 +224,8 @@ export default function InvoicesPage() {
                 key: "billingMonth",
                 header: "Billing Month",
                 sortable: true,
-                sortBy: (inv) => inv.billingMonth || "",
-                render: (inv) => formatBillingMonth(inv.billingMonth),
+                sortBy: (inv) => deriveBillingMonthKey(inv),
+                render: (inv) => formatBillingMonth(deriveBillingMonthKey(inv)),
               },
               {
                 key: "status",
@@ -296,9 +303,10 @@ export default function InvoicesPage() {
             ]}
             data={invoices.filter((inv) => {
               const q = search.trim().toLowerCase();
-              if (billingMonthFilter && String(inv.billingMonth || "") !== billingMonthFilter) return false;
+              const billingMonthKey = deriveBillingMonthKey(inv);
+              if (billingMonthFilter && billingMonthKey !== billingMonthFilter) return false;
               if (!q) return true;
-              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || "", formatBillingMonth(inv.billingMonth)]
+              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || "", formatBillingMonth(billingMonthKey)]
                 .some((v) => String(v || "").toLowerCase().includes(q));
             })}
           />

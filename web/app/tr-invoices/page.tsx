@@ -29,10 +29,17 @@ export default function TravelInvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
+  const deriveBillingMonthKey = (inv: any) => {
+    const explicit = String(inv?.billingMonth || "").trim();
+    if (explicit) return explicit;
+    const invoiceDate = String(inv?.invoiceDate || "");
+    return /^\d{4}-\d{2}-\d{2}/.test(invoiceDate) ? invoiceDate.slice(0, 7) : "";
+  };
+
   const billingMonthOptions = Array.from(
     new Set(
       (invoices || [])
-        .map((inv) => String(inv.billingMonth || "").trim())
+        .map((inv) => deriveBillingMonthKey(inv))
         .filter(Boolean)
     )
   ).sort((a, b) => b.localeCompare(a));
@@ -201,7 +208,7 @@ export default function TravelInvoicesPage() {
                   ),
               },
               { key: "date", header: "Date", sortable: true, render: (inv) => formatDate(inv.invoiceDate) },
-              { key: "billingMonth", header: "Billing Month", sortable: true, sortBy: (inv) => inv.billingMonth || "", render: (inv) => formatBillingMonth(inv.billingMonth) },
+              { key: "billingMonth", header: "Billing Month", sortable: true, sortBy: (inv) => deriveBillingMonthKey(inv), render: (inv) => formatBillingMonth(deriveBillingMonthKey(inv)) },
               { key: "total", header: "Total", sortable: true, render: (inv) => formatRoundedTotalCurrency(inv.total) },
               {
                 key: "status",
@@ -272,7 +279,7 @@ export default function TravelInvoicesPage() {
                 ),
               },
             ]}
-            data={invoices.filter((inv) => !billingMonthFilter || String(inv.billingMonth || "") === billingMonthFilter)}
+            data={invoices.filter((inv) => !billingMonthFilter || deriveBillingMonthKey(inv) === billingMonthFilter)}
           />
         </div>
       </div>
