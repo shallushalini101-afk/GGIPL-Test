@@ -73,9 +73,10 @@ function computeDiscountedTravelTotal(subtotal: number, _cgst: number, _sgst: nu
 }
 
 export async function listTravelInvoices(req: Request, res: Response) {
-  const { dateFrom, dateTo, employeeId } = req.query as any;
+  const { dateFrom, dateTo, employeeId, billingMonth } = req.query as any;
   const filters: any = {};
   if (employeeId) filters.employeeId = employeeId;
+  if (billingMonth) filters.billingMonth = String(billingMonth).trim();
   if (dateFrom || dateTo) {
     filters.invoiceDate = {};
     if (dateFrom) filters.invoiceDate.gte = new Date(dateFrom);
@@ -171,6 +172,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
         poId: data.poId,
         employeeId: data.employeeId,
         invoiceDate: new Date(data.invoiceDate),
+        billingMonth: data.billingMonth ?? null,
         subtotal: data.subtotal,
         cgst: data.cgst,
         sgst: data.sgst,
@@ -299,6 +301,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       data: {
         status: nextInternalStatus as unknown as TravelInvoiceStatus,
         internalStatus: nextInternalStatus,
+        billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
         billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
@@ -396,6 +399,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         poId,
         employeeId,
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+        billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
         status: nextInternalStatus as unknown as TravelInvoiceStatus,
         internalStatus: nextInternalStatus,
         irnStatus: existing.irnStatus,

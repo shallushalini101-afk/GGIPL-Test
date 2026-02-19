@@ -17,6 +17,20 @@ import { DateInput } from "../../../components/ui/DateInput";
 
 const DOC_PREFIX = "S-";
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+const BILLING_MONTH_OPTIONS = [
+  { value: "01", label: "JAN" },
+  { value: "02", label: "FEB" },
+  { value: "03", label: "MAR" },
+  { value: "04", label: "APR" },
+  { value: "05", label: "MAY" },
+  { value: "06", label: "JUN" },
+  { value: "07", label: "JUL" },
+  { value: "08", label: "AUG" },
+  { value: "09", label: "SEP" },
+  { value: "10", label: "OCT" },
+  { value: "11", label: "NOV" },
+  { value: "12", label: "DEC" },
+];
 
 function withSPrefix(value: string) {
   const upper = String(value || "").toUpperCase().trim();
@@ -36,6 +50,22 @@ const statusBadge = (status: string) => {
 };
 
 const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS", serviceId: "" });
+
+function splitBillingMonth(value?: string) {
+  const match = String(value || "").match(/^(\d{4})-(\d{2})$/);
+  if (!match) return { year: "", month: "" };
+  return { year: match[1], month: match[2] };
+}
+
+function combineBillingMonth(year: string, month: string) {
+  if (!year || !month) return "";
+  return `${year}-${month}`;
+}
+
+function buildYearOptions() {
+  const now = new Date().getFullYear();
+  return Array.from({ length: 11 }, (_, idx) => String(now - 5 + idx));
+}
 
 export default function InvoiceDetailPage() {
   const params = useParams();
@@ -57,6 +87,7 @@ export default function InvoiceDetailPage() {
   const [dirty, setDirty] = useState(false);
   const [isTravel, setIsTravel] = useState(false);
   const toast = useToast();
+  const billingYearOptions = buildYearOptions();
 
   async function load() {
     setLoading(true);
@@ -107,6 +138,7 @@ export default function InvoiceDetailPage() {
     setForm({
       invoiceNumber: data.invoiceNumber || "",
       invoiceDate: data.invoiceDate?.slice(0, 10),
+      billingMonth: data.billingMonth || "",
       employeeId: data.employeeId,
       poId: data.poId,
       taxType,
@@ -356,6 +388,7 @@ export default function InvoiceDetailPage() {
       const payload = {
         invoiceNumber,
         invoiceDate: form.invoiceDate,
+        billingMonth: form.billingMonth || null,
         employeeId: form.employeeId,
         taxType: form.taxType,
         items: isTravel ? undefined : items,
@@ -430,6 +463,7 @@ export default function InvoiceDetailPage() {
   }
 
   const isEditable = invoice.status === "DRAFT" && !invoice.irnRecord;
+  const billingMonthParts = splitBillingMonth(form.billingMonth);
 
   return (
     <AppShell>
@@ -474,6 +508,46 @@ export default function InvoiceDetailPage() {
                 disabled={!isEditable}
                 error={false} // Add error handling if needed, currently not in original code
               />
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Billing Month</label>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <select
+                  className="input"
+                  value={billingMonthParts.month}
+                  disabled={!isEditable}
+                  onChange={(e) => {
+                    const nextMonth = e.target.value;
+                    const nextYear = billingMonthParts.year || String(new Date().getFullYear());
+                    setForm({ ...form, billingMonth: combineBillingMonth(nextYear, nextMonth) });
+                    setDirty(true);
+                  }}
+                >
+                  <option value="">Select Month</option>
+                  {BILLING_MONTH_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="input"
+                  value={billingMonthParts.year}
+                  disabled={!isEditable || !billingMonthParts.month}
+                  onChange={(e) => {
+                    const nextYear = e.target.value;
+                    setForm({ ...form, billingMonth: combineBillingMonth(nextYear, billingMonthParts.month) });
+                    setDirty(true);
+                  }}
+                >
+                  <option value="">Select Year</option>
+                  {billingYearOptions.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div>
               <label className="text-sm text-textMuted">Employee</label>

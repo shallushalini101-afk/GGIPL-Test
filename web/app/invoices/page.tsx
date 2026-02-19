@@ -12,7 +12,7 @@ import { FileText, Trash2, Eye, Download, Send, Plus, Pencil } from "lucide-reac
 import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { IconButton } from "../../components/ui/IconButton";
-import { formatDate } from "../../lib/dateUtils";
+import { formatBillingMonth, formatDate } from "../../lib/dateUtils";
 
 function withSPrefix(value: string | undefined) {
   const upper = String(value || "").toUpperCase().trim();
@@ -25,7 +25,16 @@ export default function InvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
+
+  const billingMonthOptions = Array.from(
+    new Set(
+      (invoices || [])
+        .map((inv) => String(inv.billingMonth || "").trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => b.localeCompare(a));
 
   async function load() {
     setLoading(true);
@@ -128,6 +137,18 @@ export default function InvoicesPage() {
   const PageShellActions = (
     <div className="flex items-center gap-3 w-full sm:w-auto">
       <SearchInput className="w-full sm:max-w-xs" placeholder="Search Invoice #, PO #, Employee..." value={search} onChange={setSearch} />
+      <select
+        className="input w-full sm:w-44"
+        value={billingMonthFilter}
+        onChange={(e) => setBillingMonthFilter(e.target.value)}
+      >
+        <option value="">All Months</option>
+        {billingMonthOptions.map((month) => (
+          <option key={month} value={month}>
+            {formatBillingMonth(month)}
+          </option>
+        ))}
+      </select>
       <button className="btn-action btn-action-create flex-shrink-0" onClick={() => { router.push("/invoices/create"); }}>
         <Plus className="h-5 w-5" />
         <span className="hidden sm:inline">Create Invoice</span>
@@ -191,6 +212,13 @@ export default function InvoicesPage() {
                 sortable: true,
                 sortBy: (inv) => inv.invoiceDate,
                 render: (inv) => formatDate(inv.invoiceDate),
+              },
+              {
+                key: "billingMonth",
+                header: "Billing Month",
+                sortable: true,
+                sortBy: (inv) => inv.billingMonth || "",
+                render: (inv) => formatBillingMonth(inv.billingMonth),
               },
               {
                 key: "status",
@@ -268,8 +296,9 @@ export default function InvoicesPage() {
             ]}
             data={invoices.filter((inv) => {
               const q = search.trim().toLowerCase();
+              if (billingMonthFilter && String(inv.billingMonth || "") !== billingMonthFilter) return false;
               if (!q) return true;
-              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || ""]
+              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || "", formatBillingMonth(inv.billingMonth)]
                 .some((v) => String(v || "").toLowerCase().includes(q));
             })}
           />

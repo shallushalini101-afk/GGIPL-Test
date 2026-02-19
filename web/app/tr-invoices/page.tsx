@@ -9,7 +9,7 @@ import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
 import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
 import { IconButton } from "../../components/ui/IconButton";
-import { formatDate } from "../../lib/dateUtils";
+import { formatBillingMonth, formatDate } from "../../lib/dateUtils";
 import { formatRoundedTotalCurrency } from "../../lib/formatCurrency";
 
 function withSPrefix(value: string | undefined) {
@@ -27,7 +27,15 @@ export default function TravelInvoicesPage() {
   const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
+  const billingMonthOptions = Array.from(
+    new Set(
+      (invoices || [])
+        .map((inv) => String(inv.billingMonth || "").trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => b.localeCompare(a));
 
   async function load() {
     setLoading(true);
@@ -123,6 +131,18 @@ export default function TravelInvoicesPage() {
           <div className="section-header">
             <h2 className="section-title">Travel Invoice List</h2>
             <div className="flex items-center gap-3">
+              <select
+                className="input w-44"
+                value={billingMonthFilter}
+                onChange={(e) => setBillingMonthFilter(e.target.value)}
+              >
+                <option value="">All Months</option>
+                {billingMonthOptions.map((month) => (
+                  <option key={month} value={month}>
+                    {formatBillingMonth(month)}
+                  </option>
+                ))}
+              </select>
               <button className="btn-action btn-action-create" onClick={() => { router.push("/tr-invoices/create"); }}>
                 <Plus className="h-5 w-5" />
                 <span>Create Travel Invoice</span>
@@ -181,6 +201,7 @@ export default function TravelInvoicesPage() {
                   ),
               },
               { key: "date", header: "Date", sortable: true, render: (inv) => formatDate(inv.invoiceDate) },
+              { key: "billingMonth", header: "Billing Month", sortable: true, sortBy: (inv) => inv.billingMonth || "", render: (inv) => formatBillingMonth(inv.billingMonth) },
               { key: "total", header: "Total", sortable: true, render: (inv) => formatRoundedTotalCurrency(inv.total) },
               {
                 key: "status",
@@ -251,7 +272,7 @@ export default function TravelInvoicesPage() {
                 ),
               },
             ]}
-            data={invoices}
+            data={invoices.filter((inv) => !billingMonthFilter || String(inv.billingMonth || "") === billingMonthFilter)}
           />
         </div>
       </div>

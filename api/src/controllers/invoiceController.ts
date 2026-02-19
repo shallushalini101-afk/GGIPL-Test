@@ -17,7 +17,7 @@ import { documentIrnService } from "../services/documentIrnService";
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
 
 export async function listInvoices(req: Request, res: Response) {
-  const { dateFrom, dateTo, status, employeeId, poId, search } = req.query as any;
+  const { dateFrom, dateTo, status, employeeId, poId, search, billingMonth } = req.query as any;
   const filters: any = {};
   if (status) filters.status = status as InvoiceStatus;
   if (employeeId) filters.employeeId = employeeId;
@@ -70,6 +70,9 @@ export async function listInvoices(req: Request, res: Response) {
       ],
     };
     filters.AND = filters.AND ? [...filters.AND, searchFilter] : [searchFilter];
+  }
+  if (billingMonth) {
+    filters.billingMonth = String(billingMonth).trim();
   }
   if (dateFrom || dateTo) {
     filters.invoiceDate = {};
@@ -212,6 +215,7 @@ export async function createInvoice(req: Request, res: Response) {
     invoiceId: data.invoiceId,
     invoiceNumber,
     invoiceDate: invoiceDate.toISOString(),
+    billingMonth: data.billingMonth ?? null,
     poId: data.poId,
     employeeId: data.employeeId,
     accountId: po.accountId,

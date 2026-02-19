@@ -16,6 +16,20 @@ import { DEFAULT_TRAVEL_SERVICE_TYPE, normalizeTravelServiceType, TRAVEL_SERVICE
 
 const DOC_PREFIX = "S-";
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+const BILLING_MONTH_OPTIONS = [
+  { value: "01", label: "JAN" },
+  { value: "02", label: "FEB" },
+  { value: "03", label: "MAR" },
+  { value: "04", label: "APR" },
+  { value: "05", label: "MAY" },
+  { value: "06", label: "JUN" },
+  { value: "07", label: "JUL" },
+  { value: "08", label: "AUG" },
+  { value: "09", label: "SEP" },
+  { value: "10", label: "OCT" },
+  { value: "11", label: "NOV" },
+  { value: "12", label: "DEC" },
+];
 
 function withSPrefix(value: string) {
   const upper = String(value || "").toUpperCase().trim();
@@ -25,6 +39,22 @@ function withSPrefix(value: string) {
 
 function getSuffix(value: string) {
   return String(value || "").toUpperCase().replace(/^S-/i, "");
+}
+
+function splitBillingMonth(value?: string) {
+  const match = String(value || "").match(/^(\d{4})-(\d{2})$/);
+  if (!match) return { year: "", month: "" };
+  return { year: match[1], month: match[2] };
+}
+
+function combineBillingMonth(year: string, month: string) {
+  if (!year || !month) return "";
+  return `${year}-${month}`;
+}
+
+function buildYearOptions() {
+  const now = new Date().getFullYear();
+  return Array.from({ length: 11 }, (_, idx) => String(now - 5 + idx));
 }
 
 function hasTravelService(po: any) {
@@ -51,6 +81,7 @@ export default function CreateTravelInvoicePage() {
     items: [],
     internalStatus: "DRAFT",
     trNumber: "",
+    billingMonth: "",
     handlingDiscountEnabled: false,
     handlingDiscountPercent: "",
     handlingDiscountAmount: 0,
@@ -66,6 +97,8 @@ export default function CreateTravelInvoicePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const billingMonthParts = splitBillingMonth(form.billingMonth);
+  const billingYearOptions = buildYearOptions();
   const poLabel = (po: any) => {
     const project = (po.projectName || (po.poTitles && po.poTitles[0]) || "").trim();
     const employees = (po.employees || [])
@@ -227,6 +260,7 @@ export default function CreateTravelInvoicePage() {
         .filter((a) => a.applyTaxable > 0);
       const payload = {
         ...form,
+        billingMonth: form.billingMonth || null,
         status: form.internalStatus || "DRAFT",
         internalStatus: form.internalStatus || "DRAFT",
         trNumber,
@@ -367,6 +401,44 @@ export default function CreateTravelInvoicePage() {
                 error={!!fieldErrors.invoiceDate}
               />
               {fieldErrors.invoiceDate && <div className="form-error mt-1">{fieldErrors.invoiceDate}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted">Billing Month</label>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <select
+                  className="input"
+                  value={billingMonthParts.month}
+                  onChange={(e) => {
+                    const nextMonth = e.target.value;
+                    const nextYear = billingMonthParts.year || String(new Date().getFullYear());
+                    setForm({ ...form, billingMonth: combineBillingMonth(nextYear, nextMonth) });
+                  }}
+                >
+                  <option value="">Select Month</option>
+                  {BILLING_MONTH_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="input"
+                  value={billingMonthParts.year}
+                  disabled={!billingMonthParts.month}
+                  onChange={(e) => {
+                    const nextYear = e.target.value;
+                    setForm({ ...form, billingMonth: combineBillingMonth(nextYear, billingMonthParts.month) });
+                  }}
+                >
+                  <option value="">Select Year</option>
+                  {billingYearOptions.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {fieldErrors.billingMonth && <div className="form-error mt-1">{fieldErrors.billingMonth}</div>}
             </div>
             <div>
               <label className="text-sm text-textMuted">Status</label>

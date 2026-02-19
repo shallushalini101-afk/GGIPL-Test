@@ -3,6 +3,7 @@ import { moneyField, positiveMoneyField, safeTextField } from "./common";
 import { normalizeTravelServiceType, TRAVEL_SERVICE_TYPES } from "../constants/travelServiceTypes";
 
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+const BILLING_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const travelCategoryField = z.preprocess(
   (val) => String(val ?? "").trim(),
@@ -41,6 +42,14 @@ export const invoiceSchema = z.object({
        .regex(S_PREFIX_DOC_REGEX, "Invoice number must start with S- and follow format S-2026-001")
   ),
   invoiceDate: z.string().min(1),
+  billingMonth: z.preprocess(
+    (val) => {
+      if (val === null || val === undefined) return null;
+      const trimmed = String(val).trim();
+      return trimmed === "" ? null : trimmed;
+    },
+    z.string().regex(BILLING_MONTH_REGEX, "Billing month must be in YYYY-MM format").nullable().optional()
+  ),
   servicePeriodFrom: z.string().optional(),
   invoiceId: z.string().uuid().optional(),
   poId: z.string().uuid(),

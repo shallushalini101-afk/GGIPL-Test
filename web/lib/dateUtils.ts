@@ -21,3 +21,13 @@ export function formatDate(value?: string | Date | null): string {
 
     return `${day}-${month}-${year}`;
 }
+
+export function formatBillingMonth(value?: string | null): string {
+    if (!value) return "-";
+    const m = String(value).match(/^(\d{4})-(\d{2})$/);
+    if (!m) return "-";
+    const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const monthIdx = Number(m[2]) - 1;
+    const mon = months[monthIdx] || m[2];
+    return `${mon}-${m[1]}`;
+}

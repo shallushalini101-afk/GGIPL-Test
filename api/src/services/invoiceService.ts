@@ -37,6 +37,7 @@ function rateMatch(a: number, b: number) {
 export async function createInvoiceWithSnapshot(input: {
   invoiceNumber: string;
   invoiceDate: string;
+  billingMonth?: string | null;
   invoiceId?: string;
   poId: string;
   employeeId: string;
@@ -111,6 +112,7 @@ export async function createInvoiceWithSnapshot(input: {
       data: {
         invoiceNumber: input.invoiceNumber,
         invoiceDate: new Date(input.invoiceDate),
+        billingMonth: input.billingMonth ?? null,
         poId: input.poId,
         employeeId: input.employeeId,
         accountId: input.accountId,
@@ -302,6 +304,7 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
       data: {
         invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+        billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
         employeeId: data.employeeId ?? existing.employeeId,
         subtotal: baseSubtotal,
         cgst: finalCgst,
