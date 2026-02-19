@@ -528,12 +528,12 @@ export default function InvoiceDetailPage() {
               <div className="table-wrap mt-3">
                 <table className="table">
                   <colgroup>
-                    <col style={{ width: "14rem" }} />
-                    <col />
+                    <col style={{ width: "13rem" }} />
+                    <col style={{ width: "20rem" }} />
                     <col style={{ width: "7rem" }} />
-                    <col style={{ width: "5.5rem" }} />
-                    <col style={{ width: "5.5rem" }} />
-                    <col style={{ width: "7rem" }} />
+                    <col style={{ width: "6.5rem" }} />
+                    <col style={{ width: "6.5rem" }} />
+                    <col style={{ width: "8.5rem" }} />
                     <col style={{ width: "9rem" }} />
                     <col style={{ width: "4rem" }} />
                   </colgroup>

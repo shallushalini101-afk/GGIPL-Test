@@ -38,6 +38,12 @@ function hasNonTravelItems(po: any) {
   return items.some((item: any) => !isTravelItem(item));
 }
 
+function parseDecimalInput(value: string): number | undefined {
+  if (value === "") return undefined;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : undefined;
+}
+
 function CreateInvoicePage() {
   const [pos, setPos] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
@@ -190,6 +196,8 @@ function CreateInvoicePage() {
       fromPo: nextItems[idx]?.fromPo,
       gstRate: nextItems[idx]?.gstRate,
       serviceId: nextItems[idx]?.serviceId || "",
+      quantityInput: nextItems[idx]?.quantityInput,
+      rateInput: nextItems[idx]?.rateInput,
     }));
     setForm((prev: any) => ({
       ...prev,
@@ -625,7 +633,17 @@ function CreateInvoicePage() {
 
             {(form.items || []).length > 0 && (
               <div className="mt-3 table-wrap">
-                <table className="table">
+                <table className="table table-fixed">
+                  <colgroup>
+                    <col style={{ width: "14rem" }} />
+                    <col style={{ width: "20rem" }} />
+                    <col style={{ width: "7rem" }} />
+                    <col style={{ width: "6.5rem" }} />
+                    <col style={{ width: "6.5rem" }} />
+                    <col style={{ width: "8.5rem" }} />
+                    <col style={{ width: "9rem" }} />
+                    <col style={{ width: "4rem" }} />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th>Service</th>
@@ -680,8 +698,13 @@ function CreateInvoicePage() {
                             type="number"
                             step="0.01"
                             placeholder="0.0"
-                            value={i.quantity ?? ""}
-                            onChange={(e) => updateItem(idx, { quantity: e.target.value === "" ? undefined : Number(e.target.value) })}
+                            value={i.quantityInput ?? i.quantity ?? ""}
+                            onChange={(e) =>
+                              updateItem(idx, {
+                                quantityInput: e.target.value,
+                                quantity: parseDecimalInput(e.target.value),
+                              })
+                            }
                           />
                         </td>
                         <td>
@@ -698,8 +721,13 @@ function CreateInvoicePage() {
                             type="number"
                             step="0.01"
                             placeholder="0.0"
-                            value={i.rate === 0 || i.rate == null ? "" : i.rate}
-                            onChange={(e) => updateItem(idx, { rate: e.target.value === "" ? undefined : Number(e.target.value) })}
+                            value={i.rateInput ?? (i.rate === 0 || i.rate == null ? "" : i.rate)}
+                            onChange={(e) =>
+                              updateItem(idx, {
+                                rateInput: e.target.value,
+                                rate: parseDecimalInput(e.target.value),
+                              })
+                            }
                           />
                         </td>
                         <td className="amount-cell">{formatCurrency(i.taxableAmount ?? i.amount ?? 0)}</td>

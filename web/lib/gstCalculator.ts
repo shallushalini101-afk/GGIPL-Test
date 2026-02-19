@@ -50,8 +50,10 @@ export function calculateGstTotals(
   let igst = 0;
 
   const computedItems = items.map((item) => {
-    const qty = Number(item.quantity);
-    const rate = Number(item.rate);
+    const qtyRaw = Number(item.quantity);
+    const rateRaw = Number(item.rate);
+    const qty = Number.isFinite(qtyRaw) ? qtyRaw : 0;
+    const rate = Number.isFinite(rateRaw) ? rateRaw : 0;
     const gross =
       useItemAmount && item.amount != null && !Number.isNaN(Number(item.amount))
         ? Number(item.amount)
