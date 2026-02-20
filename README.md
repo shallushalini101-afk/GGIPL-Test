@@ -148,6 +148,86 @@ Frontend:
 - Keep `CORS_ORIGIN` (backend) and frontend URL aligned.
 - IRN/TaxPro settings are configured through backend environment variables in `api/.env`.
 
+## Run Modes (Strict)
+
+This project supports both deployment modes:
+
+1. Docker mode (`docker compose`)
+2. Non-Docker mode (`npm` services directly)
+
+Both modes are supported and documented. Do not remove either flow.
+
+## Docker Deployment
+
+### 1. Prepare Docker env files
+
+```bash
+cp api/.env.docker.example api/.env.docker
+cp web/.env.docker.example web/.env.docker
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item api/.env.docker.example api/.env.docker
+Copy-Item web/.env.docker.example web/.env.docker
+```
+
+### 2. Start full stack
+
+```bash
+docker compose up -d --build
+```
+
+### 3. Verify
+
+- Web: `http://localhost:3000`
+- API health: `http://localhost:4000/health`
+
+### 4. Stop
+
+```bash
+docker compose down
+```
+
+### 5. Stop + delete DB volume (full reset)
+
+```bash
+docker compose down -v
+```
+
+## Non-Docker Deployment
+
+Use this mode when running services directly on host machine.
+
+### 1. Database
+
+Run PostgreSQL locally and create a database.
+
+### 2. API
+
+```bash
+cd api
+cp .env.example .env
+npx prisma generate
+npx prisma migrate dev
+npm run prisma:seed
+npm run dev
+```
+
+### 3. Web
+
+```bash
+cd web
+cp .env.example .env
+npm run dev
+```
+
+### 4. Verify
+
+- Web: `http://localhost:3000`
+- API health: `http://localhost:4000/health`
+
 ## End-User Documentation
 
 If you are a business/operations user (non-technical), read:
