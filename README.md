@@ -159,19 +159,21 @@ Both modes are supported and documented. Do not remove either flow.
 
 ## Docker Deployment
 
-### 1. Prepare Docker env files
+### 1. Prepare global Docker env file (root)
 
 ```bash
-cp api/.env.docker.example api/.env.docker
-cp web/.env.docker.example web/.env.docker
+cp docker-compose.env.example .env
 ```
 
 Windows PowerShell:
 
 ```powershell
-Copy-Item api/.env.docker.example api/.env.docker
-Copy-Item web/.env.docker.example web/.env.docker
+Copy-Item docker-compose.env.example .env
 ```
+
+Set `DATABASE_URL` in `.env`:
+
+- Set your managed PostgreSQL URL (single source of truth)
 
 ### 2. Start full stack
 
@@ -188,12 +190,6 @@ docker compose up -d --build
 
 ```bash
 docker compose down
-```
-
-### 5. Stop + delete DB volume (full reset)
-
-```bash
-docker compose down -v
 ```
 
 ## Non-Docker Deployment
