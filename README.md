@@ -1,136 +1,154 @@
-# GGIPL - Finance Management System
+# GGIPL Finance Management System
 
-A comprehensive ERP-like solution for managing Purchase Orders, Invoices, Travel Expenses, and Warehouse operations. This system is built to handle complex financial workflows, including GST calculations, IRN generation (mocked), and strict audit logging.
+ERP-style finance platform for GST-compliant operations, including:
+- Purchase Orders
+- Invoices
+- Travel Invoices and Advances
+- Credit Notes and Debit Notes
+- Ledger and Reporting
+- Audit Logs and Role-based access
 
-## 🚀 Technology Stack
+## Tech Stack
 
-### Backend (`/api`)
-- **Runtime**: Node.js
-- **Framework**: Express.js
-- **Database**: PostgreSQL
-- **ORM**: Prisma
-- **Language**: TypeScript
-- **Authentication**: JWT & Bcrypt
+### Backend (`api/`)
+- Node.js + Express
+- TypeScript
+- PostgreSQL + Prisma
+- JWT auth (`jsonwebtoken`) + `bcrypt`
 
-### Frontend (`/web`)
-- **Framework**: Next.js 14 (App Router)
-- **Styling**: Tailwind CSS
-- **Language**: TypeScript
-- **Icons**: Lucide React
+### Frontend (`web/`)
+- Next.js 14 (App Router)
+- TypeScript
+- Tailwind CSS
+- Playwright (E2E tests)
 
----
+## Prerequisites
 
-## 🛠️ Prerequisites
+- Node.js 18+
+- npm
+- PostgreSQL
 
-- **Node.js** (v18 or higher recommended)
-- **PostgreSQL** (running locally or via a cloud provider)
-- **npm** or **yarn**
+## Quick Start
 
----
+### 1. Clone and install dependencies
 
-## ⚙️ Installation & Setup
+```bash
+cd api
+npm install
 
-### 1. Database Setup
-Ensure you have a PostgreSQL database running. Create a new database if needed.
+cd ../web
+npm install
+```
 
-### 2. Backend Setup (`/api`)
+### 2. Configure environment variables
 
-1. Navigate to the api directory:
-   ```bash
-   cd api
-   ```
+Backend:
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+```bash
+cd api
+cp .env.example .env
+```
 
-3. Configure Environment Variables:
-   Copy `.env.example` to `.env` and update the values.
-   ```bash
-   cp .env.example .env
-   ```
-   *Update `DATABASE_URL` with your PostgreSQL connection string.*
+Windows PowerShell alternative:
 
-4. Initialize Database:
-   ```bash
-   npx prisma generate
-   npx prisma migrate dev
-   npx prisma db seed # (Optional: seeds initial data)
-   ```
+```powershell
+Copy-Item .env.example .env
+```
 
-5. Start the Development Server:
-   ```bash
-   npm run dev
-   ```
-   *The API will run at `http://localhost:4000` by default.*
+Important backend values:
+- `DATABASE_URL`
+- `JWT_SECRET`
+- `CORS_ORIGIN`
+- `IRN_MODE` (`PROD` or mocked mode used by your environment/policies)
 
-### 3. Frontend Setup (`/web`)
+Frontend:
 
-1. Navigate to the web directory:
-   ```bash
-   cd web
-   ```
+```bash
+cd web
+cp .env.example .env
+```
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+Windows PowerShell alternative:
 
-3. Configure Environment Variables:
-   Copy `.env.example` to `.env` and update the values.
-   ```bash
-   cp .env.example .env
-   ```
-   *Ensure `NEXT_PUBLIC_API_BASE_URL` points to your running backend (e.g., `http://localhost:4000/api`).*
+```powershell
+Copy-Item .env.example .env
+```
 
-4. Start the Development Server:
-   ```bash
-   npm run dev
-   ```
-   *The application will run at `http://localhost:3000`.*
+Important frontend value:
+- `NEXT_PUBLIC_API_BASE_URL` (example: `http://localhost:4000/api`)
 
----
+### 3. Prepare database
 
-## 📜 Key Scripts
+```bash
+cd api
+npx prisma generate
+npx prisma migrate dev
+npm run prisma:seed
+```
 
-### Backend (`/api`)
-- `npm run dev`: Start development server (watch mode).
-- `npm run build`: Compile TypeScript to JavaScript.
-- `npm start`: Run the compiled production server.
-- `npx prisma studio`: Open database GUI.
+### 4. Run services
 
-### Frontend (`/web`)
-- `npm run dev`: Start Next.js development server.
-- `npm run build`: Build for production.
-- `npm start`: Start production server.
+Terminal 1 (API):
 
----
+```bash
+cd api
+npm run dev
+```
 
-## 🚢 Deployment
+Terminal 2 (Web):
 
-### Backend
-1. Build the project: `npm run build`
-2. Set `NODE_ENV=production`
-3. Run migrations: `npx prisma migrate deploy`
-4. Start the server: `npm start`
-*Process managers like PM2 are recommended for keeping the server alive.*
+```bash
+cd web
+npm run dev
+```
 
-### Frontend
-1. Build the project: `npm run build`
-2. Start the Next.js server: `npm start`
-*Can be deployed to Vercel, Netlify, or a VPS.*
+Defaults:
+- API: `http://localhost:4000`
+- Health check: `http://localhost:4000/health`
+- Web: `http://localhost:3000`
 
----
+## Scripts
 
-## 🔒 System Freeze & Business Logic Rules
+### Backend (`api/package.json`)
+- `npm run dev` - Start API in watch mode
+- `npm run build` - Compile TypeScript
+- `npm start` - Run compiled API
+- `npm run lint` - Lint backend code
+- `npm run prisma:generate` - Generate Prisma client
+- `npm run prisma:migrate` - Run Prisma migrations (dev)
+- `npm run prisma:seed` - Seed database
+- `npm run test:unit` - Unit tests
+- `npm run test:integration` - Integration tests
+- `npm run test:pdf` - PDF renderer test
 
-### Finance Freeze v1
-- **Date**: 2026-02-11
-- **Scope frozen**: Invoices, Credit Notes, Purchase Orders, Ledger, GST Summary
+### Frontend (`web/package.json`)
+- `npm run dev` - Start Next.js dev server
+- `npm run build` - Build Next.js app
+- `npm start` - Run production build
+- `npm run lint` - Lint frontend code
+- `npm run test:e2e` - Playwright E2E tests
+- `npm run test:e2e:ui` - Playwright UI mode
 
-### System Notes
-- **IRN Mocking**: IRN generation is currently mocked. Check `IRN_MODE` in `.env`.
-- **Deletes**: Financial records can ONLY be deleted if they are in `DRAFT` status.
-- **Cancellations**: Issued records (with IRN) must be `CANCELLED`, not deleted.
-- **Immutability**: Post-issue edits are restricted to metadata only. Core financial data becomes immutable after issuance.
+## Deployment Notes
+
+Backend:
+1. `cd api`
+2. `npm run build`
+3. `npx prisma migrate deploy`
+4. `npm start`
+
+Frontend:
+1. `cd web`
+2. `npm run build`
+3. `npm start`
+
+## Notes
+
+- API routes are mounted under `/api/*`.
+- Keep `CORS_ORIGIN` (backend) and frontend URL aligned.
+- IRN/TaxPro settings are configured through backend environment variables in `api/.env`.
+
+## End-User Documentation
+
+If you are a business/operations user (non-technical), read:
+- `docs/USER_GUIDE.md`

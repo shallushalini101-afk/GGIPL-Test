@@ -121,7 +121,6 @@ export default function LoginPage() {
           >
             {saving ? "Signing in..." : "Login"}
           </button>
-          <button className="text-sm text-red-600 hover:underline" type="button">Forgot Your Password?</button>
         </div>
       </form>
     </AuthShell>

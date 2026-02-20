@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
 
@@ -9,28 +7,12 @@ type AuthShellProps = {
 };
 
 export function AuthShell({ title, children }: AuthShellProps) {
-  const pathname = usePathname();
-
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="auth-header">
         <div className="auth-brand">
           <AppIcon className="flex items-center gap-3" imgClassName="h-10 w-auto" />
         </div>
-        <nav className="auth-nav">
-          <Link
-            className={`auth-link ${pathname === "/" ? "auth-link-active" : ""}`}
-            href="/"
-          >
-            Login
-          </Link>
-          <Link
-            className={`auth-link ${pathname === "/register" ? "auth-link-active" : ""}`}
-            href="/register"
-          >
-            Register
-          </Link>
-        </nav>
       </header>
       <main className="auth-main">
         <section className="auth-card">

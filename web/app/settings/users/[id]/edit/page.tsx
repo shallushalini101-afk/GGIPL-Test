@@ -24,6 +24,7 @@ export default function EditUserPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [currentRole, setCurrentRole] = useState<string | null>(null);
   const toast = useToast();
 
@@ -38,9 +39,14 @@ export default function EditUserPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any[]>("/users");
-    const user = (data || []).find((u: any) => u.id === id);
-    if (user) {
+    setLoadError(null);
+    try {
+      const data = await apiFetch<any[]>("/users");
+      const user = (data || []).find((u: any) => u.id === id);
+      if (!user) {
+        setLoadError("User not found.");
+        return;
+      }
       setForm({
         name: user.name,
         email: user.email,
@@ -50,8 +56,13 @@ export default function EditUserPage() {
         label: user.label || "",
         isActive: user.isActive,
       });
+    } catch (err: any) {
+      const msg = err?.message || "Failed to load user.";
+      setLoadError(msg);
+      toast.push(msg, "error");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -105,7 +116,29 @@ export default function EditUserPage() {
   if (loading) {
     return (
       <AppShell>
-        <div className="section-card">Loading...</div>
+        <div className="section-card space-y-3">
+          <h1 className="section-title">Edit User</h1>
+          <div className="text-sm text-textMuted">Loading user details...</div>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <AppShell>
+        <div className="section-card space-y-4">
+          <h1 className="section-title">Edit User</h1>
+          <div className="form-error">{loadError}</div>
+          <div className="flex gap-3">
+            <button className="btn-action btn-action-create" onClick={() => load()}>
+              Retry
+            </button>
+            <button className="btn-black" type="button" onClick={() => { router.push("/settings/users"); }}>
+              Back to Users
+            </button>
+          </div>
+        </div>
       </AppShell>
     );
   }
