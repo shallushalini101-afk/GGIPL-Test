@@ -75,7 +75,7 @@ Copy-Item .env.example .env
 ```
 
 Important frontend value:
-- `NEXT_PUBLIC_API_BASE_URL` (example: `http://localhost:4000/api`)
+- `NEXT_PUBLIC_API_BASE_URL` (example: `http://localhost:5000/api`)
 
 ### 3. Prepare database
 
@@ -103,8 +103,8 @@ npm run dev
 ```
 
 Defaults:
-- API: `http://localhost:4000`
-- Health check: `http://localhost:4000/health`
+- API: `http://localhost:5000`
+- Health check: `http://localhost:5000/health`
 - Web: `http://localhost:3000`
 
 ## Scripts
@@ -184,7 +184,7 @@ docker compose up -d --build
 ### 3. Verify
 
 - Web: `http://localhost:3000`
-- API health: `http://localhost:4000/health`
+- API health: `http://localhost:5000/health`
 
 ### 4. Stop
 
@@ -222,7 +222,7 @@ npm run dev
 ### 4. Verify
 
 - Web: `http://localhost:3000`
-- API health: `http://localhost:4000/health`
+- API health: `http://localhost:5000/health`
 
 ## End-User Documentation
 

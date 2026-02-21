@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-const internalApiOrigin = process.env.NEXT_INTERNAL_API_BASE_URL || "http://localhost:4000";
+const internalApiOrigin = process.env.NEXT_INTERNAL_API_BASE_URL || "http://localhost:5000";
 
 const nextConfig = {
   experimental: { serverActions: { allowedOrigins: [] } },
