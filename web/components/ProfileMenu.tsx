@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, User, UserCircle, LogOut } from "lucide-react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, setAccessToken } from "../lib/api";
 import { usePathname, useRouter } from "next/navigation";
 
 export function ProfileMenu() {
@@ -36,12 +36,14 @@ export function ProfileMenu() {
 
   async function logout() {
     try {
-      await apiFetch("/auth/logout", { method: "POST" });
+      await apiFetch("/auth/logout", { method: "POST", skipAutoRefresh: true });
     } catch {
       // ignore
     }
+    setAccessToken(null);
     localStorage.removeItem("token");
-    router.push("/login");
+    router.replace("/login");
+    window.location.replace("/login");
   }
 
   function goProfile() {
