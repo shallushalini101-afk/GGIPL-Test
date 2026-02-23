@@ -62,7 +62,7 @@ function normalizeDiscountPercent(value: unknown) {
 function computeDiscountedTravelTotal(subtotal: number, _cgst: number, _sgst: number, enabled: boolean, percent: number) {
   const safePercent = normalizeDiscountPercent(percent);
   const handlingDiscountAmount = enabled ? round2((Number(subtotal || 0) * safePercent) / 100) : 0;
-  const taxableWithHandling = round2(Number(subtotal || 0) + handlingDiscountAmount);
+  const taxableWithHandling = round2(Math.max(0, Number(subtotal || 0) - handlingDiscountAmount));
   const effectiveTaxRate = Number(subtotal || 0) > 0 ? (Number(_cgst || 0) + Number(_sgst || 0)) / Number(subtotal || 0) : 0;
   const totalTax = round2(taxableWithHandling * effectiveTaxRate);
   const cgst = round2(totalTax / 2);

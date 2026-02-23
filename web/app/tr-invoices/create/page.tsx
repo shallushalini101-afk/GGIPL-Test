@@ -132,7 +132,7 @@ export default function CreateTravelInvoicePage() {
     const showDiscountPercent: number | "" =
       discountEnabled && discountPercentInput === "" ? "" : handlingDiscountPercent;
     const handlingDiscountAmount = discountEnabled ? round2((subtotal * handlingDiscountPercent) / 100) : 0;
-    const taxableWithHandling = round2(subtotal + handlingDiscountAmount);
+    const taxableWithHandling = round2(Math.max(0, subtotal - handlingDiscountAmount));
     const gstRate = getDefaultGstRate();
     const gstTotal = round2((taxableWithHandling * gstRate) / 100);
     const cgst = round2(gstTotal / 2);
@@ -890,7 +890,7 @@ export default function CreateTravelInvoicePage() {
                   <span className="text-textMuted">
                     Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
                   </span>
-                  <span>+{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+                  <span>-{formatCurrency(form.handlingDiscountAmount || 0)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-textMuted">Total After Handling Charges</span>
