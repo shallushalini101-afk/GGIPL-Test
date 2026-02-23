@@ -7,6 +7,7 @@ import { SearchInput } from "../../../components/SearchInput";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { useToast } from "../../../components/ToastProvider";
 import { ArrowUpDown, Download } from "lucide-react";
+import { Pagination } from "../../../components/Pagination";
 
 type Row = {
   poId: string;
@@ -48,6 +49,8 @@ export default function TravelDashboardPage() {
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("poDate");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [editingPoId, setEditingPoId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -114,6 +117,15 @@ export default function TravelDashboardPage() {
     });
     return list;
   }, [filtered, sortKey, sortDir]);
+
+  const pagedRows = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, page, pageSize]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, yearFilter, sortKey, sortDir]);
 
   function toggleSort(nextKey: SortKey) {
     if (sortKey === nextKey) {
@@ -307,7 +319,7 @@ export default function TravelDashboardPage() {
                   </td>
                 </tr>
               ) : (
-                sortedRows.map((row) => {
+                pagedRows.map((row) => {
                   const isEditing = editingPoId === row.poId && editDraft;
                   return (
                     <tr key={row.poId}>
@@ -413,6 +425,18 @@ export default function TravelDashboardPage() {
             </tbody>
           </table>
         </div>
+        {sortedRows.length > 0 && (
+          <Pagination
+            currentPage={page}
+            totalRecords={sortedRows.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
+        )}
       </div>
     </AppShell>
   );
