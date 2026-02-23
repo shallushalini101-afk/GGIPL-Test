@@ -228,10 +228,6 @@ export default function TravelDashboardPage() {
             <h1 className="section-title">Travel Dashboard</h1>
           </div>
           <div className="flex items-center gap-3">
-            <button className="btn-action btn-action-create h-10 px-4" type="button" onClick={exportToExcel}>
-              <Download className="h-4 w-4" />
-              <span>Export Excel</span>
-            </button>
             <SearchInput
               className="w-72"
               placeholder="Search PO, Invoice, Employee, Remarks..."
@@ -246,6 +242,10 @@ export default function TravelDashboardPage() {
                 </option>
               ))}
             </select>
+            <button className="btn-action btn-action-create h-10 px-4" type="button" onClick={exportToExcel}>
+              <Download className="h-4 w-4" />
+              <span>Export Excel</span>
+            </button>
           </div>
         </div>
 
