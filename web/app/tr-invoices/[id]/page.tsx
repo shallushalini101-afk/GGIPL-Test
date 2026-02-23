@@ -29,6 +29,8 @@ const BILLING_MONTH_OPTIONS = [
   { value: "11", label: "NOV" },
   { value: "12", label: "DEC" },
 ];
+const TRAVEL_CGST_RATE = 9;
+const TRAVEL_SGST_RATE = 9;
 
 function withSPrefix(value: string) {
   const upper = String(value || "").toUpperCase().trim();
@@ -99,10 +101,7 @@ export default function TravelInvoiceDetailPage() {
   const billingYearOptions = buildYearOptions();
 
   function getDefaultGstRate() {
-    const cgst = Number(invoiceSettings.defaultCgstRate || 0);
-    const sgst = Number(invoiceSettings.defaultSgstRate || 0);
-    const igst = Number(invoiceSettings.defaultIgstRate || 0);
-    return cgst + sgst > 0 ? cgst + sgst : igst;
+    return TRAVEL_CGST_RATE + TRAVEL_SGST_RATE;
   }
 
   async function load() {

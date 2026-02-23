@@ -11,6 +11,8 @@ import { replaceDocumentNoteApplications } from "../services/noteApplicationServ
 const INTERNAL_WORKFLOW_STATUSES = new Set(["DRAFT", "SUBMITTED", "PAID", "REJECTED", "CANCELLED"]);
 const IRN_WORKFLOW_STATUSES = new Set(["IRN_DRAFT", "IRN_GENERATED", "IRN_CANCELLED"]);
 const S_PREFIX_DOC_REGEX = /^S-[A-Z0-9][A-Z0-9/-]{1,27}$/;
+const TRAVEL_CGST_RATE = 9;
+const TRAVEL_SGST_RATE = 9;
 
 function resolveInternalStatus(data: any, fallback: InvoiceInternalStatus = "DRAFT"): InvoiceInternalStatus {
   const next = String(data?.internalStatus ?? data?.status ?? fallback) as InvoiceInternalStatus;
@@ -175,12 +177,8 @@ export async function createTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
     }
   }
-  const invoiceSettings = await prisma.invoiceSettings.findFirst();
-  const configuredCgstRate = Number(invoiceSettings?.defaultCgstRate || 0);
-  const configuredSgstRate = Number(invoiceSettings?.defaultSgstRate || 0);
-  const fallbackHalfIgst = Number(invoiceSettings?.defaultIgstRate || 0) > 0 ? Number(invoiceSettings?.defaultIgstRate || 0) / 2 : 0;
-  const gstCgstRate = configuredCgstRate > 0 ? configuredCgstRate : fallbackHalfIgst;
-  const gstSgstRate = configuredSgstRate > 0 ? configuredSgstRate : fallbackHalfIgst;
+  const gstCgstRate = TRAVEL_CGST_RATE;
+  const gstSgstRate = TRAVEL_SGST_RATE;
   const normalizedItems = data.items.map(normalizeTravelItem);
 
   const invoice = await prisma.$transaction(async (tx) => {
@@ -367,12 +365,8 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
     }
   }
-  const invoiceSettings = await prisma.invoiceSettings.findFirst();
-  const configuredCgstRate = Number(invoiceSettings?.defaultCgstRate || 0);
-  const configuredSgstRate = Number(invoiceSettings?.defaultSgstRate || 0);
-  const fallbackHalfIgst = Number(invoiceSettings?.defaultIgstRate || 0) > 0 ? Number(invoiceSettings?.defaultIgstRate || 0) / 2 : 0;
-  const gstCgstRate = configuredCgstRate > 0 ? configuredCgstRate : fallbackHalfIgst;
-  const gstSgstRate = configuredSgstRate > 0 ? configuredSgstRate : fallbackHalfIgst;
+  const gstCgstRate = TRAVEL_CGST_RATE;
+  const gstSgstRate = TRAVEL_SGST_RATE;
 
   const normalizedItems = (data.items || existing.items || []).map(normalizeTravelItem);
 
