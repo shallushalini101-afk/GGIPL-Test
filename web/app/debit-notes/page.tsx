@@ -231,15 +231,8 @@ export default function DebitNotesPage() {
                     />
                     <IconButton
                       icon={<Download className="h-4 w-4" />}
-                      tooltip={note.status === "CANCELLED" ? "Cancelled notes cannot be downloaded" : "Download PDF"}
-                      onClick={() => {
-                        if (note.status === "CANCELLED") {
-                          toast.push("This debit note is cancelled and cannot be opened or deleted", "error");
-                          return;
-                        }
-                        openPdf(note.id);
-                      }}
-                      disabled={note.status === "CANCELLED"}
+                      tooltip="Download PDF"
+                      onClick={() => openPdf(note.id)}
                       ariaLabel="Download PDF"
                     />
                     <IconButton

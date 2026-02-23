@@ -129,6 +129,8 @@ export default function CreateTravelInvoicePage() {
       discountPercentInput === undefined ? form.handlingDiscountPercent : discountPercentInput;
     const rawPercent = discountPercentInput === "" ? 0 : Number(discountPercentSource || 0);
     const handlingDiscountPercent = round2(Math.max(0, rawPercent));
+    const showDiscountPercent: number | "" =
+      discountEnabled && discountPercentInput === "" ? "" : handlingDiscountPercent;
     const handlingDiscountAmount = discountEnabled ? round2((subtotal * handlingDiscountPercent) / 100) : 0;
     const taxableWithHandling = round2(subtotal + handlingDiscountAmount);
     const gstRate = getDefaultGstRate();
@@ -144,7 +146,7 @@ export default function CreateTravelInvoicePage() {
       sgst,
       grossTotal,
       handlingDiscountEnabled: discountEnabled,
-      handlingDiscountPercent: discountEnabled ? handlingDiscountPercent : "",
+      handlingDiscountPercent: discountEnabled ? showDiscountPercent : "",
       handlingDiscountAmount,
       taxableWithHandling,
       total,
@@ -855,7 +857,7 @@ export default function CreateTravelInvoicePage() {
                     type="radio"
                     name="handling-discount"
                     checked={!!form.handlingDiscountEnabled}
-                    onChange={() => recalcTotals(form.items || [], true, Number(form.handlingDiscountPercent || 0))}
+                    onChange={() => recalcTotals(form.items || [], true, "")}
                   />
                   Yes
                 </label>
