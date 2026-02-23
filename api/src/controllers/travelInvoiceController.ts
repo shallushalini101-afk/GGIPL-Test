@@ -59,14 +59,26 @@ function normalizeDiscountPercent(value: unknown) {
   return Math.max(0, Math.min(100, round2(parsed)));
 }
 
-function computeDiscountedTravelTotal(subtotal: number, _cgst: number, _sgst: number, enabled: boolean, percent: number) {
+function computeDiscountedTravelTotal(
+  subtotal: number,
+  enabled: boolean,
+  percent: number,
+  cgstRatePercent: number,
+  sgstRatePercent: number,
+  cgstAdjustment = 0,
+  sgstAdjustment = 0
+) {
   const safePercent = normalizeDiscountPercent(percent);
   const handlingDiscountAmount = enabled ? round2((Number(subtotal || 0) * safePercent) / 100) : 0;
-  const taxableWithHandling = round2(Math.max(0, Number(subtotal || 0) - handlingDiscountAmount));
-  const effectiveTaxRate = Number(subtotal || 0) > 0 ? (Number(_cgst || 0) + Number(_sgst || 0)) / Number(subtotal || 0) : 0;
-  const totalTax = round2(taxableWithHandling * effectiveTaxRate);
-  const cgst = round2(totalTax / 2);
-  const sgst = round2(totalTax / 2);
+  const taxableWithHandling = round2(Number(subtotal || 0) + handlingDiscountAmount);
+  const baseCgst = round2((taxableWithHandling * Number(cgstRatePercent || 0)) / 100);
+  const baseSgst = round2((taxableWithHandling * Number(sgstRatePercent || 0)) / 100);
+  const cgst = round2(baseCgst + Number(cgstAdjustment || 0));
+  const sgst = round2(baseSgst + Number(sgstAdjustment || 0));
+  if (cgst < 0 || sgst < 0) {
+    throw new Error("Adjusted GST cannot be negative");
+  }
+  const totalTax = round2(cgst + sgst);
   const grossTotal = round2(taxableWithHandling + totalTax);
   const total = grossTotal;
   return { grossTotal, handlingDiscountAmount, total, handlingDiscountPercent: safePercent, cgst, sgst };
@@ -163,6 +175,12 @@ export async function createTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
     }
   }
+  const invoiceSettings = await prisma.invoiceSettings.findFirst();
+  const configuredCgstRate = Number(invoiceSettings?.defaultCgstRate || 0);
+  const configuredSgstRate = Number(invoiceSettings?.defaultSgstRate || 0);
+  const fallbackHalfIgst = Number(invoiceSettings?.defaultIgstRate || 0) > 0 ? Number(invoiceSettings?.defaultIgstRate || 0) / 2 : 0;
+  const gstCgstRate = configuredCgstRate > 0 ? configuredCgstRate : fallbackHalfIgst;
+  const gstSgstRate = configuredSgstRate > 0 ? configuredSgstRate : fallbackHalfIgst;
   const normalizedItems = data.items.map(normalizeTravelItem);
 
   const invoice = await prisma.$transaction(async (tx) => {
@@ -208,20 +226,15 @@ export async function createTravelInvoice(req: Request, res: Response) {
         applyTaxable: Number(a.applyTaxable || 0),
       })),
     });
-    const baseCgst = Number(data.cgst ?? created.cgst ?? 0);
-    const baseSgst = Number(data.sgst ?? created.sgst ?? 0);
     const baseSubtotal = Number(data.subtotal ?? created.subtotal ?? 0);
-    const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
-    const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
-    if (finalCgst < 0 || finalSgst < 0) {
-      throw new Error("Adjusted GST cannot be negative");
-    }
     const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent, cgst: recomputedCgst, sgst: recomputedSgst } = computeDiscountedTravelTotal(
       baseSubtotal,
-      finalCgst,
-      finalSgst,
       handlingDiscountEnabled,
-      handlingDiscountPercent
+      handlingDiscountPercent,
+      gstCgstRate,
+      gstSgstRate,
+      Number((-adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2)),
+      Number((-adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2))
     );
     created = await tx.travelInvoice.update({
       where: { id: created.id },
@@ -354,6 +367,12 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       return res.status(400).json({ message: "Travel invoice exceeds reimbursement limit for this PO" });
     }
   }
+  const invoiceSettings = await prisma.invoiceSettings.findFirst();
+  const configuredCgstRate = Number(invoiceSettings?.defaultCgstRate || 0);
+  const configuredSgstRate = Number(invoiceSettings?.defaultSgstRate || 0);
+  const fallbackHalfIgst = Number(invoiceSettings?.defaultIgstRate || 0) > 0 ? Number(invoiceSettings?.defaultIgstRate || 0) / 2 : 0;
+  const gstCgstRate = configuredCgstRate > 0 ? configuredCgstRate : fallbackHalfIgst;
+  const gstSgstRate = configuredSgstRate > 0 ? configuredSgstRate : fallbackHalfIgst;
 
   const normalizedItems = (data.items || existing.items || []).map(normalizeTravelItem);
 
@@ -372,24 +391,15 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       })),
     });
 
-    const prevCreditCgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.creditNoteId ? Number(a.appliedCgst || 0) : 0), 0);
-    const prevCreditSgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.creditNoteId ? Number(a.appliedSgst || 0) : 0), 0);
-    const prevDebitCgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.debitNoteId ? Number(a.appliedCgst || 0) : 0), 0);
-    const prevDebitSgst = (existing.noteApplications || []).reduce((sum, a: any) => sum + (a.debitNoteId ? Number(a.appliedSgst || 0) : 0), 0);
-    const baseCgst = Number((Number(data.cgst ?? existing.cgst ?? 0) + prevCreditCgst - prevDebitCgst).toFixed(2));
-    const baseSgst = Number((Number(data.sgst ?? existing.sgst ?? 0) + prevCreditSgst - prevDebitSgst).toFixed(2));
     const baseSubtotal = Number(data.subtotal ?? existing.subtotal ?? 0);
-    const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
-    const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
-    if (finalCgst < 0 || finalSgst < 0) {
-      throw new Error("Adjusted GST cannot be negative");
-    }
     const { handlingDiscountAmount, total: finalTotal, handlingDiscountPercent: safePercent, cgst: recomputedCgst, sgst: recomputedSgst } = computeDiscountedTravelTotal(
       baseSubtotal,
-      finalCgst,
-      finalSgst,
       handlingDiscountEnabled,
-      handlingDiscountPercent
+      handlingDiscountPercent,
+      gstCgstRate,
+      gstSgstRate,
+      Number((-adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2)),
+      Number((-adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2))
     );
 
     return tx.travelInvoice.update({

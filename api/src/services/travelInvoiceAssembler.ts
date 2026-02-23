@@ -5,6 +5,7 @@ export type TravelInvoicePrintDTO = {
   invoiceDate: string;
   poDate: string;
   subtotal: number;
+  handlingDiscountAmount: number;
   cgst: number;
   sgst: number;
   total: number;
@@ -79,6 +80,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     trNumber: invoice.trNumber,
     invoiceDate: formatDate(invoice.invoiceDate),
     subtotal: Number(invoice.subtotal),
+    handlingDiscountAmount: Number(invoice.handlingDiscountAmount || 0),
     cgst: Number(invoice.cgst),
     sgst: Number(invoice.sgst),
     total: Number(invoice.total),

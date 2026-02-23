@@ -16,11 +16,12 @@ export async function generateTravelInvoicePdf(id: string) {
   const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
   const subtotal = Number(dto.subtotal || 0);
+  const taxableWithHandling = Number((subtotal + Number(dto.handlingDiscountAmount || 0)).toFixed(2));
   const cgstAmount = Number(dto.cgst || 0);
   const sgstAmount = Number(dto.sgst || 0);
   const toRate = (taxAmount: number) => {
-    if (!subtotal || taxAmount <= 0) return 0;
-    return Number(((taxAmount / subtotal) * 100).toFixed(2));
+    if (!taxableWithHandling || taxAmount <= 0) return 0;
+    return Number(((taxAmount / taxableWithHandling) * 100).toFixed(2));
   };
 
   const cgstRate = toRate(cgstAmount);
@@ -76,8 +77,8 @@ export async function generateTravelInvoicePdf(id: string) {
         hsnSac: "998719",
         quantity: 1,
         unit: "NOS",
-        rate: dto.subtotal,
-        taxableAmount: dto.subtotal,
+        rate: taxableWithHandling,
+        taxableAmount: taxableWithHandling,
         cgstRate,
         sgstRate,
         igstRate: 0,
@@ -87,7 +88,7 @@ export async function generateTravelInvoicePdf(id: string) {
       },
     ],
     totals: [
-      { label: "Taxable Value", amount: Number(dto.subtotal || 0) },
+      { label: "Taxable Value", amount: taxableWithHandling },
       { label: "CGST Total", amount: Number(dto.cgst || 0) },
       { label: "SGST Total", amount: Number(dto.sgst || 0) },
       { label: "Invoice Total", amount: roundedInvoiceTotal, bold: true },

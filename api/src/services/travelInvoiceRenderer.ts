@@ -115,9 +115,10 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   });
   y += rowH;
 
-  const cgstRate = dto.subtotal ? (dto.cgst / dto.subtotal) * 100 : 0;
-  const sgstRate = dto.subtotal ? (dto.sgst / dto.subtotal) * 100 : 0;
-  const row = ["1", "Travel Service Location", "998719", "1.00", "NOS", rupee(dto.subtotal), rupee(dto.subtotal), cgstRate.toFixed(0), rupee(dto.cgst), sgstRate.toFixed(0), rupee(dto.sgst), rupee(dto.total)];
+  const taxableWithHandling = Number((Number(dto.subtotal || 0) + Number(dto.handlingDiscountAmount || 0)).toFixed(2));
+  const cgstRate = taxableWithHandling ? (dto.cgst / taxableWithHandling) * 100 : 0;
+  const sgstRate = taxableWithHandling ? (dto.sgst / taxableWithHandling) * 100 : 0;
+  const row = ["1", "Travel Service Location", "998719", "1.00", "NOS", rupee(taxableWithHandling), rupee(taxableWithHandling), cgstRate.toFixed(0), rupee(dto.cgst), sgstRate.toFixed(0), rupee(dto.sgst), rupee(dto.total)];
 
   x = left;
   doc.font("Helvetica").fontSize(8);
@@ -144,7 +145,7 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   doc.fontSize(9);
 
   doc.text(`Taxable Value`, left + pageWidth - 180, y + 8);
-  doc.text(rupee(dto.subtotal), left + pageWidth - 70, y + 8, { align: "right", width: 60 });
+  doc.text(rupee(taxableWithHandling), left + pageWidth - 70, y + 8, { align: "right", width: 60 });
   doc.text(`CGST Total`, left + pageWidth - 180, y + 24);
   doc.text(rupee(dto.cgst), left + pageWidth - 70, y + 24, { align: "right", width: 60 });
   doc.text(`SGST Total`, left + pageWidth - 180, y + 40);
