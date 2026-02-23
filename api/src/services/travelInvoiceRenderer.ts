@@ -118,7 +118,7 @@ export async function renderTravelInvoicePdf(dto: TravelInvoicePrintDTO) {
   const taxableWithHandling = Number((Number(dto.subtotal || 0) + Number(dto.handlingDiscountAmount || 0)).toFixed(2));
   const cgstRate = taxableWithHandling ? (dto.cgst / taxableWithHandling) * 100 : 0;
   const sgstRate = taxableWithHandling ? (dto.sgst / taxableWithHandling) * 100 : 0;
-  const row = ["1", "Travel Service Location", "998719", "1.00", "NOS", rupee(taxableWithHandling), rupee(taxableWithHandling), cgstRate.toFixed(0), rupee(dto.cgst), sgstRate.toFixed(0), rupee(dto.sgst), rupee(dto.total)];
+  const row = ["1", "Travel Service Location", "998719", "1.00", "NOS", rupee(dto.subtotal), rupee(taxableWithHandling), cgstRate.toFixed(0), rupee(dto.cgst), sgstRate.toFixed(0), rupee(dto.sgst), rupee(dto.total)];
 
   x = left;
   doc.font("Helvetica").fontSize(8);

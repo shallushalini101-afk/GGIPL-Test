@@ -91,6 +91,7 @@ export default function TravelInvoiceDetailPage() {
   const [bills, setBills] = useState<Array<{ type: BillType; amount: number }>>([]);
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -106,78 +107,97 @@ export default function TravelInvoiceDetailPage() {
 
   async function load() {
     setLoading(true);
-    const [data, settings, empData, poData, creditData, debitData] = await Promise.all([
-      apiFetch<any>(`/travel-invoices/${id}`),
-      apiFetch<any>("/invoice-settings").catch(() => ({ defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 })),
-      apiFetch<any[]>("/employees"),
-      apiFetch<any[]>("/purchase-orders"),
-      apiFetch<any[]>("/credit-notes"),
-      apiFetch<any[]>("/debit-notes"),
-    ]);
+    setLoadError(null);
+    try {
+      const [invoiceRes, settingsRes, empRes, poRes, creditRes, debitRes] = await Promise.allSettled([
+        apiFetch<any>(`/travel-invoices/${id}`),
+        apiFetch<any>("/invoice-settings"),
+        apiFetch<any[]>("/employees"),
+        apiFetch<any[]>("/purchase-orders"),
+        apiFetch<any[]>("/credit-notes"),
+        apiFetch<any[]>("/debit-notes"),
+      ]);
 
-    if (settings) setInvoiceSettings(settings);
-    setEmployees(empData || []);
-    setPos(poData || []);
-    setCreditNotes(creditData || []);
-    setDebitNotes(debitData || []);
-    setInvoice(data);
-    const normalizedStatus = normalizeWorkflowStatus(data.internalStatus ?? data.status);
-    setForm({
-      trNumber: withSPrefix(data.trNumber || ""),
-      poId: data.poId,
-      employeeId: data.employeeId,
-      invoiceDate: data.invoiceDate?.slice(0, 10),
-      billingMonth: data.billingMonth || "",
-      internalStatus: normalizedStatus,
-      subtotal: Number(data.subtotal || 0),
-      cgst: Number(data.cgst || 0),
-      sgst: Number(data.sgst || 0),
-      grossTotal: round2(Number(data.total || 0)),
-      handlingDiscountEnabled: Boolean(data.handlingDiscountEnabled || false),
-      handlingDiscountPercent: Boolean(data.handlingDiscountEnabled)
-        ? (Number(data.handlingDiscountPercent || 0) === 0 ? "" : Number(data.handlingDiscountPercent || 0))
-        : "",
-      handlingDiscountAmount: Number(data.handlingDiscountAmount || 0),
-      taxableWithHandling: round2(Number(data.subtotal || 0) + Number(data.handlingDiscountAmount || 0)),
-      total: Number(data.total || 0),
-      billsSubmitted: Number(data.billsSubmitted || 0),
-      billsPendingSubmission: Number(data.billsPendingSubmission || 0),
-      amendmentNeeded: Number(data.amendmentNeeded || 0),
-      invoicesRaised: Number(data.invoicesRaised || 0),
-      billsNotYetInvoiced: Number(data.billsNotYetInvoiced || 0),
-      poBalanceRemaining: Number(data.poBalanceRemaining || 0),
-      items: (data.items || []).map((item: any) => ({
-        category: normalizeTravelServiceType(item.category || DEFAULT_TRAVEL_SERVICE_TYPE),
-        description: item.description || "",
-        fromDate: item.fromDate?.slice(0, 10),
-        toDate: item.toDate?.slice(0, 10),
-        mode: item.mode || "",
-        receiptNumber: item.receiptNumber || "",
-        quantity: Number(item.quantity || 1),
-        rate: Number(item.rate || 0),
-        gstRate: Number(item.gstRate || 0),
-        amount: Number(item.amount || 0),
-      })),
-    });
-    const initialBills: Array<{ type: BillType; amount: number }> = [];
-    if (Number(data.billsSubmitted || 0) > 0) initialBills.push({ type: "billsSubmitted", amount: Number(data.billsSubmitted) });
-    if (Number(data.billsPendingSubmission || 0) > 0) initialBills.push({ type: "billsPaid", amount: Number(data.billsPendingSubmission) });
-    if (Number(data.billsNotYetInvoiced || 0) > 0) initialBills.push({ type: "billsNotYetInvoiced", amount: Number(data.billsNotYetInvoiced) });
-    setBills(initialBills);
-    setBillsEnabled(initialBills.length > 0);
-    setBillType("billsSubmitted");
-    setBillAmount("");
-    const nextCredit: Record<string, { selected: boolean; applyTaxable: number }> = {};
-    const nextDebit: Record<string, { selected: boolean; applyTaxable: number }> = {};
-    (data.noteApplications || []).forEach((app: any) => {
-      if (app.creditNoteId) nextCredit[app.creditNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
-      if (app.debitNoteId) nextDebit[app.debitNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
-    });
-    setCreditNoteSelections(nextCredit);
-    setDebitNoteSelections(nextDebit);
-    setShowNoteDetails((data.noteApplications || []).length > 0);
-    setDirty(false);
-    setLoading(false);
+      if (invoiceRes.status !== "fulfilled") {
+        throw invoiceRes.reason;
+      }
+
+      const data = invoiceRes.value;
+      const settings = settingsRes.status === "fulfilled" ? settingsRes.value : { defaultCgstRate: 0, defaultSgstRate: 0, defaultIgstRate: 0 };
+      const empData = empRes.status === "fulfilled" ? empRes.value : [];
+      const poData = poRes.status === "fulfilled" ? poRes.value : [];
+      const creditData = creditRes.status === "fulfilled" ? creditRes.value : [];
+      const debitData = debitRes.status === "fulfilled" ? debitRes.value : [];
+
+      setInvoiceSettings(settings);
+      setEmployees(empData || []);
+      setPos(poData || []);
+      setCreditNotes(creditData || []);
+      setDebitNotes(debitData || []);
+      setInvoice(data);
+      const normalizedStatus = normalizeWorkflowStatus(data.internalStatus ?? data.status);
+      setForm({
+        trNumber: withSPrefix(data.trNumber || ""),
+        poId: data.poId,
+        employeeId: data.employeeId,
+        invoiceDate: data.invoiceDate?.slice(0, 10),
+        billingMonth: data.billingMonth || "",
+        internalStatus: normalizedStatus,
+        subtotal: Number(data.subtotal || 0),
+        cgst: Number(data.cgst || 0),
+        sgst: Number(data.sgst || 0),
+        grossTotal: round2(Number(data.total || 0)),
+        handlingDiscountEnabled: Boolean(data.handlingDiscountEnabled || false),
+        handlingDiscountPercent: Boolean(data.handlingDiscountEnabled)
+          ? (Number(data.handlingDiscountPercent || 0) === 0 ? "" : Number(data.handlingDiscountPercent || 0))
+          : "",
+        handlingDiscountAmount: Number(data.handlingDiscountAmount || 0),
+        taxableWithHandling: round2(Number(data.subtotal || 0) + Number(data.handlingDiscountAmount || 0)),
+        total: Number(data.total || 0),
+        billsSubmitted: Number(data.billsSubmitted || 0),
+        billsPendingSubmission: Number(data.billsPendingSubmission || 0),
+        amendmentNeeded: Number(data.amendmentNeeded || 0),
+        invoicesRaised: Number(data.invoicesRaised || 0),
+        billsNotYetInvoiced: Number(data.billsNotYetInvoiced || 0),
+        poBalanceRemaining: Number(data.poBalanceRemaining || 0),
+        items: (data.items || []).map((item: any) => ({
+          category: normalizeTravelServiceType(item.category || DEFAULT_TRAVEL_SERVICE_TYPE),
+          description: item.description || "",
+          fromDate: item.fromDate?.slice(0, 10),
+          toDate: item.toDate?.slice(0, 10),
+          mode: item.mode || "",
+          receiptNumber: item.receiptNumber || "",
+          quantity: Number(item.quantity || 1),
+          rate: Number(item.rate || 0),
+          gstRate: Number(item.gstRate || 0),
+          amount: Number(item.amount || 0),
+        })),
+      });
+      const initialBills: Array<{ type: BillType; amount: number }> = [];
+      if (Number(data.billsSubmitted || 0) > 0) initialBills.push({ type: "billsSubmitted", amount: Number(data.billsSubmitted) });
+      if (Number(data.billsPendingSubmission || 0) > 0) initialBills.push({ type: "billsPaid", amount: Number(data.billsPendingSubmission) });
+      if (Number(data.billsNotYetInvoiced || 0) > 0) initialBills.push({ type: "billsNotYetInvoiced", amount: Number(data.billsNotYetInvoiced) });
+      setBills(initialBills);
+      setBillsEnabled(initialBills.length > 0);
+      setBillType("billsSubmitted");
+      setBillAmount("");
+      const nextCredit: Record<string, { selected: boolean; applyTaxable: number }> = {};
+      const nextDebit: Record<string, { selected: boolean; applyTaxable: number }> = {};
+      (data.noteApplications || []).forEach((app: any) => {
+        if (app.creditNoteId) nextCredit[app.creditNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
+        if (app.debitNoteId) nextDebit[app.debitNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
+      });
+      setCreditNoteSelections(nextCredit);
+      setDebitNoteSelections(nextDebit);
+      setShowNoteDetails((data.noteApplications || []).length > 0);
+      setDirty(false);
+    } catch (err: any) {
+      const message = err?.message || "Failed to load travel invoice.";
+      setLoadError(message);
+      toast.push(message, "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -346,10 +366,26 @@ export default function TravelInvoiceDetailPage() {
     }
   }
 
-  if (loading || !invoice || !form) {
+  if (loading) {
     return (
       <AppShell>
         <div className="section-card">Loading...</div>
+      </AppShell>
+    );
+  }
+  if (loadError) {
+    return (
+      <AppShell>
+        <div className="section-card">
+          <div className="form-error">{loadError}</div>
+        </div>
+      </AppShell>
+    );
+  }
+  if (!invoice || !form) {
+    return (
+      <AppShell>
+        <div className="section-card">Travel invoice not found.</div>
       </AppShell>
     );
   }

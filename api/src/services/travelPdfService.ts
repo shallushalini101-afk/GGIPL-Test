@@ -77,7 +77,7 @@ export async function generateTravelInvoicePdf(id: string) {
         hsnSac: "998719",
         quantity: 1,
         unit: "NOS",
-        rate: taxableWithHandling,
+        rate: subtotal,
         taxableAmount: taxableWithHandling,
         cgstRate,
         sgstRate,
