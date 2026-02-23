@@ -80,10 +80,10 @@ export default function LoginPage() {
         </div>
 
         <label className="auth-label" htmlFor="password">Password</label>
-        <div className="relative flex items-center gap-2">
+        <div className="relative">
           <input
             id="password"
-            className="auth-input"
+            className="auth-input pr-10"
             type={showPassword ? "text" : "password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -91,31 +91,30 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="text-gray-500 hover:text-gray-700 focus:outline-none"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
         </div>
 
-        <div className="col-start-2 flex items-center gap-2">
-          <input
-            id="remember"
-            type="checkbox"
-            className="w-4 h-4"
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
-          />
-          <label htmlFor="remember" className="text-sm text-textPrimary">Remember Me</label>
-        </div>
-
         {error && (
-          <div className="col-start-2 text-sm text-red-600">{error}</div>
+          <div className="col-span-2 text-sm text-red-600">{error}</div>
         )}
 
-        <div className="auth-actions">
+        <div className="auth-actions justify-between">
+          <div className="flex items-center gap-2">
+            <input
+              id="remember"
+              type="checkbox"
+              className="w-4 h-4"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            <label htmlFor="remember" className="text-sm text-textPrimary">Remember Me</label>
+          </div>
           <button
-            className="auth-button px-6 py-2 font-semibold"
+            className="auth-button px-6 py-2 font-semibold ml-auto"
             type="submit"
             disabled={saving}
           >
