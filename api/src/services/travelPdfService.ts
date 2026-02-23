@@ -15,9 +15,16 @@ export async function generateTravelInvoicePdf(id: string) {
   const dto = await assembleTravelInvoicePrint(id);
   const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
-  const cgstRate = Number(dto.cgst || 0) > 0 ? 9 : 0;
-  const sgstRate = Number(dto.sgst || 0) > 0 ? 9 : 0;
-  const taxRate = cgstRate + sgstRate;
+  const subtotal = Number(dto.subtotal || 0);
+  const cgstAmount = Number(dto.cgst || 0);
+  const sgstAmount = Number(dto.sgst || 0);
+  const toRate = (taxAmount: number) => {
+    if (!subtotal || taxAmount <= 0) return 0;
+    return Number(((taxAmount / subtotal) * 100).toFixed(2));
+  };
+
+  const cgstRate = toRate(cgstAmount);
+  const sgstRate = toRate(sgstAmount);
 
   const doc: DocumentPdfDTO = {
     title: "SERVICE INVOICE",
@@ -74,8 +81,8 @@ export async function generateTravelInvoicePdf(id: string) {
         cgstRate,
         sgstRate,
         igstRate: 0,
-        cgstAmount: Number(dto.cgst || 0),
-        sgstAmount: Number(dto.sgst || 0),
+        cgstAmount,
+        sgstAmount,
         totalAmount: Number(dto.total || 0),
       },
     ],

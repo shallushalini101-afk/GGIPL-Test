@@ -398,9 +398,9 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
       if (!Number.isFinite(n)) return "0";
       return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
     };
-    const cgstHeader = `CGST @ ${fmtRate(primaryTaxItem?.cgstRate)}`;
-    const sgstHeader = `SGST @ ${fmtRate(primaryTaxItem?.sgstRate)}`;
-    const igstHeader = `IGST @ ${fmtRate(primaryTaxItem?.igstRate)}`;
+    const cgstHeader = `CGST @ ${fmtRate(primaryTaxItem?.cgstRate)}%`;
+    const sgstHeader = `SGST @ ${fmtRate(primaryTaxItem?.sgstRate)}%`;
+    const igstHeader = `IGST @ ${fmtRate(primaryTaxItem?.igstRate)}%`;
     const headers = showQuantityColumn
       ? ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"]
       : ["Sl No.", "Item Description", "HSN/SAC Code", "Unit", "Price", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"];
@@ -556,9 +556,9 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const totalTaxAmount = totCgst + totSgst + totIgst;
     const grandTot = items.reduce((sum, it) => sum + calcTotal(it), 0);
     const invoiceTotalDisplay = dto.displayTotalAmount != null ? Number(dto.displayTotalAmount || 0) : grandTot;
-    const cgstRateLabel = Number(primaryTaxItem?.cgstRate || 0).toFixed(0);
-    const sgstRateLabel = Number(primaryTaxItem?.sgstRate || 0).toFixed(0);
-    const igstRateLabel = Number(primaryTaxItem?.igstRate || 0).toFixed(0);
+    const cgstRateLabel = fmtRate(primaryTaxItem?.cgstRate);
+    const sgstRateLabel = fmtRate(primaryTaxItem?.sgstRate);
+    const igstRateLabel = fmtRate(primaryTaxItem?.igstRate);
     const summaryRows = [
       { label: "Taxable Value", amount: totTaxable },
       ...(totIgst > 0
