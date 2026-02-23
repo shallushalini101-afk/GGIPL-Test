@@ -91,6 +91,7 @@ export async function generateTravelInvoicePdf(id: string) {
       { label: "Taxable Value", amount: taxableWithHandling },
       { label: "CGST Total", amount: Number(dto.cgst || 0) },
       { label: "SGST Total", amount: Number(dto.sgst || 0) },
+      { label: "Total GST (CGST + SGST)", amount: Number(dto.cgst || 0) + Number(dto.sgst || 0) },
       { label: "Invoice Total", amount: roundedInvoiceTotal, bold: true },
     ],
     preparedBy: "GG Instruments Pvt Ltd",

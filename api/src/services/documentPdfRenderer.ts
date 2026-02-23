@@ -567,7 +567,7 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
           { label: `CGST TOTAL @ ${cgstRateLabel} %`, amount: totCgst },
           { label: `SGST TOTAL @ ${sgstRateLabel} %`, amount: totSgst },
         ]),
-      { label: "Sub Total", amount: grandTot },
+      { label: "Total GST (CGST + SGST)", amount: totalTaxAmount },
     ];
     const wordsWidth = CONTENT_WIDTH - summaryBoxWidth;
     const summaryRowHeight = 16;
