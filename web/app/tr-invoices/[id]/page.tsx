@@ -138,7 +138,7 @@ export default function TravelInvoiceDetailPage() {
         ? (Number(data.handlingDiscountPercent || 0) === 0 ? "" : Number(data.handlingDiscountPercent || 0))
         : "",
       handlingDiscountAmount: Number(data.handlingDiscountAmount || 0),
-      taxableWithHandling: round2(Math.max(0, Number(data.subtotal || 0) - Number(data.handlingDiscountAmount || 0))),
+      taxableWithHandling: round2(Number(data.subtotal || 0) + Number(data.handlingDiscountAmount || 0)),
       total: Number(data.total || 0),
       billsSubmitted: Number(data.billsSubmitted || 0),
       billsPendingSubmission: Number(data.billsPendingSubmission || 0),
@@ -226,7 +226,7 @@ export default function TravelInvoiceDetailPage() {
     const showDiscountPercent: number | "" =
       discountEnabled && discountPercentInput === "" ? "" : handlingDiscountPercent;
     const handlingDiscountAmount = discountEnabled ? round2((subtotal * handlingDiscountPercent) / 100) : 0;
-    const taxableWithHandling = round2(Math.max(0, subtotal - handlingDiscountAmount));
+    const taxableWithHandling = round2(subtotal + handlingDiscountAmount);
     const gstRate = getDefaultGstRate();
     const gstTotal = round2((taxableWithHandling * gstRate) / 100);
     const cgst = round2(gstTotal / 2);
@@ -1075,7 +1075,7 @@ export default function TravelInvoiceDetailPage() {
                 <span className="text-textMuted">
                   Handling Charges Discount {form.handlingDiscountEnabled ? `(${Number(form.handlingDiscountPercent || 0)}%)` : ""}
                 </span>
-                <span>-{formatCurrency(form.handlingDiscountAmount || 0)}</span>
+                <span>+{formatCurrency(form.handlingDiscountAmount || 0)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-textMuted">Total After Handling Charges</span>
