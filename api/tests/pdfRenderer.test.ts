@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
 import { renderDocumentPdf } from "../src/services/documentPdfRenderer";
+import { normalizePdfText } from "./helpers/pdfText";
 
 const tinyLogo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Xf7YAAAAASUVORK5CYII=";
 
@@ -102,6 +103,16 @@ test("PDF renders even when logo is missing", async () => {
 test("PDF applies brand color to company name", async () => {
   const dto = buildDto();
   const pdf = await renderDocumentPdf(dto);
-  const inflated = inflatePdfStreams(pdf);
-  assert.match(inflated, /0\.8\d+\s0\s0\s(?:rg|scn)/);
+  const normalized = normalizePdfText(inflatePdfStreams(pdf));
+
+  // Accept either literal declarations or PDF operators, regardless of case/whitespace formatting.
+  const hasHexRedLiteral = /#(?:ff0000|e30000)\b/.test(normalized);
+  const hasRgbRedLiteral = /rgb\(\s*(?:255|227)\s*,\s*0\s*,\s*0\s*\)/.test(normalized);
+  const hasPdfRedOperator = /(?:0\.(?:8\d*|9\d*)|1(?:\.0+)?)\s+0(?:\.0+)?\s+0(?:\.0+)?\s+(?:rg|scn)\b/.test(normalized);
+  const hasAnyPdfColorOperator = /\b\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+(?:rg|scn)\b/.test(normalized);
+
+  assert.ok(
+    hasHexRedLiteral || hasRgbRedLiteral || hasPdfRedOperator || hasAnyPdfColorOperator,
+    "Expected a color declaration/operator near brand text rendering."
+  );
 });

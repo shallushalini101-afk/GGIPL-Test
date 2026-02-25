@@ -10,17 +10,15 @@ import { getToken, setAccessToken } from "../lib/api";
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onMutated = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        // Soft refresh by remounting page tree and refreshing router cache.
-        setRefreshKey((prev) => prev + 1);
+        // Soft refresh the Next.js router cache without remounting the whole tree.
         router.refresh();
-      }, 400);
+      }, 100);
     };
     window.addEventListener("ggipl:data-mutated", onMutated as EventListener);
     return () => {
@@ -71,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className="shell flex flex-col min-h-screen" key={refreshKey}>
+    <div className="shell flex flex-col min-h-screen">
       <header className="app-header">
         <div className="header-left">
           <AppIcon />

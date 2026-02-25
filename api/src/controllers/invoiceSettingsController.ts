@@ -11,11 +11,14 @@ export async function getInvoiceSettings(_req: Request, res: Response) {
 export async function updateInvoiceSettings(req: Request, res: Response) {
   const existing = await prisma.invoiceSettings.findFirst();
   const rawData = req.body as any;
-  // Map frontend fields to DB fields
+  // Map frontend fields (consistent with schema validation) to DB fields
   const data = {
     ...rawData,
     invoiceStateCode: rawData.state,
     invoiceCity: rawData.city,
+    invoiceAddress: rawData.address,
+    invoicePincode: rawData.pincode,
+    invoiceCountry: rawData.country,
   };
   delete data.state;
   delete data.city;

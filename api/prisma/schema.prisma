@@ -454,6 +454,9 @@ model InvoiceSettings {
   updatedAt          DateTime           @updatedAt
   invoiceCity        String
   invoiceStateCode   String
+  invoiceAddress     String @default("")
+  invoicePincode     String @default("")
+  invoiceCountry     String @default("India")
 }
 
 model ServiceType {

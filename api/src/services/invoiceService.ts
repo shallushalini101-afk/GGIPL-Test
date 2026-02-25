@@ -141,10 +141,10 @@ export async function createInvoiceWithSnapshot(input: {
         invoiceId: invoice.id,
         companyName: company.companyName,
         legalName: company.legalName,
-        address: company.address, // Use company address
-        state: company.state,     // Use company state
-        country: company.country, // Use company country
-        pincode: company.pincode, // Use company pincode
+        address: settings.invoiceAddress || company.address,
+        state: settings.invoiceStateCode || company.state,
+        country: settings.invoiceCountry || company.country,
+        pincode: settings.invoicePincode || company.pincode,
         pan: company.pan,
         gstin: company.gstin,
         footerNote: company.invoiceFooterNotes || "",

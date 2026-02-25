@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { mutate } from "swr";
 import { AppShell } from "../../components/AppShell";
 import { PageShell } from "../../components/PageShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../lib/api";
@@ -13,6 +14,7 @@ import { highlight } from "../../lib/search";
 import { SearchInput } from "../../components/SearchInput";
 import { IconButton } from "../../components/ui/IconButton";
 import { formatBillingMonth, formatDate } from "../../lib/dateUtils";
+import { useSoftQuery } from "../../lib/soft-query";
 
 function withSPrefix(value: string | undefined) {
   const upper = String(value || "").toUpperCase().trim();
@@ -20,66 +22,42 @@ function withSPrefix(value: string | undefined) {
   return upper.startsWith("S-") ? upper : `S-${upper.replace(/^S-?/i, "")}`;
 }
 
+interface Invoice {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  billingMonth?: string;
+  status: string;
+  purchaseOrder?: {
+    id: string;
+    poNumber: string;
+    supersededByPoId?: string;
+  };
+  creditNotes?: any[];
+  irnRecord?: any;
+}
+
 export default function InvoicesPage() {
   const router = useRouter();
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: invoices = [], isLoading: loading } = useSoftQuery<Invoice[]>("/invoices");
   const [search, setSearch] = useState("");
   const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
 
-  const deriveBillingMonthKey = (inv: any) => {
+  const deriveBillingMonthKey = (inv: Invoice) => {
     const explicit = String(inv?.billingMonth || "").trim();
     if (explicit) return explicit;
     const invoiceDate = String(inv?.invoiceDate || "");
     return /^\d{4}-\d{2}-\d{2}/.test(invoiceDate) ? invoiceDate.slice(0, 7) : "";
   };
 
-  const billingMonthOptions = Array.from(
+  const billingMonthOptions = (Array.from(
     new Set(
       (invoices || [])
         .map((inv) => deriveBillingMonthKey(inv))
         .filter(Boolean)
     )
-  ).sort((a, b) => b.localeCompare(a));
-
-  async function load() {
-    setLoading(true);
-    try {
-      const data = await apiFetch<any[]>("/invoices");
-      setInvoices(Array.isArray(data) ? data : []);
-    } catch {
-      setInvoices([]);
-      toast.push("Failed to load invoices.", "error");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  // Auto-refresh when page becomes visible (e.g., navigating back from create/edit)
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        load();
-      }
-    };
-
-    const handleFocus = () => {
-      load();
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, []);
+  ) as string[]).sort((a, b) => b.localeCompare(a));
 
 
   function openPdf(id: string) {
@@ -135,7 +113,7 @@ export default function InvoicesPage() {
     try {
       await apiFetch(`/invoices/${inv.id}`, { method: "DELETE" });
       toast.push("Invoice deleted.", "success");
-      await load();
+      mutate("/invoices");
     } catch (err: any) {
       // toast handled by apiFetch
     }
@@ -177,7 +155,7 @@ export default function InvoicesPage() {
                 key: "sr",
                 header: "#",
                 sortable: false,
-                render: (_inv, idx) => <span className="text-textMuted font-mono text-sm">{(idx + 1).toString().padStart(2, "0")}</span>,
+                render: (_inv: Invoice, idx: number) => <span className="text-textMuted font-mono text-sm">{(idx + 1).toString().padStart(2, "0")}</span>,
               },
               {
                 key: "invoice",
@@ -188,7 +166,7 @@ export default function InvoicesPage() {
                   </span>
                 ),
                 sortable: true,
-                render: (inv) => (
+                render: (inv: Invoice) => (
                   <div className="space-y-1">
                     <span>{highlight(withSPrefix(inv.invoiceNumber), search)}</span>
                   </div>
@@ -198,13 +176,13 @@ export default function InvoicesPage() {
                 key: "po",
                 header: "PO",
                 sortable: true,
-                sortBy: (inv) => inv.purchaseOrder?.poNumber || "",
-                render: (inv) => (
+                sortBy: (inv: Invoice) => inv.purchaseOrder?.poNumber || "",
+                render: (inv: Invoice) => (
                   inv.purchaseOrder?.id ? (
                     <button
                       className="text-primary underline"
                       type="button"
-                      onClick={() => { openPurchaseOrder(inv.purchaseOrder.id); }}
+                      onClick={() => { openPurchaseOrder(inv.purchaseOrder?.id); }}
                     >
                       {highlight(inv.purchaseOrder?.poNumber || "-", search)}
                     </button>
@@ -217,21 +195,21 @@ export default function InvoicesPage() {
                 key: "date",
                 header: "Date",
                 sortable: true,
-                sortBy: (inv) => inv.invoiceDate,
-                render: (inv) => formatDate(inv.invoiceDate),
+                sortBy: (inv: Invoice) => inv.invoiceDate,
+                render: (inv: Invoice) => formatDate(inv.invoiceDate),
               },
               {
                 key: "billingMonth",
                 header: "Billing Month",
                 sortable: true,
-                sortBy: (inv) => deriveBillingMonthKey(inv),
-                render: (inv) => formatBillingMonth(deriveBillingMonthKey(inv)),
+                sortBy: (inv: Invoice) => deriveBillingMonthKey(inv),
+                render: (inv: Invoice) => formatBillingMonth(deriveBillingMonthKey(inv)),
               },
               {
                 key: "status",
                 header: "Status",
                 sortable: true,
-                render: (inv) => {
+                render: (inv: Invoice) => {
                   const status = inv.status || "-";
                   let cls = "badge badge-muted";
                   if (status === "IRN_GENERATED") cls = "badge badge-irn-generated";
@@ -245,7 +223,7 @@ export default function InvoicesPage() {
               {
                 key: "creditNotes",
                 header: "Credit Notes",
-                render: (inv) =>
+                render: (inv: Invoice) =>
                   Array.isArray(inv.creditNotes) && inv.creditNotes.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
                       {inv.creditNotes.map((c: any) => (
@@ -266,7 +244,7 @@ export default function InvoicesPage() {
               {
                 key: "actions",
                 header: "Actions",
-                render: (inv) => {
+                render: (inv: Invoice) => {
                   const canDelete = inv.status === "DRAFT" && !inv.irnRecord;
                   return (
                     <div className="table-actions">
@@ -301,7 +279,7 @@ export default function InvoicesPage() {
                 },
               },
             ]}
-            data={invoices.filter((inv) => {
+            data={invoices.filter((inv: Invoice) => {
               const q = search.trim().toLowerCase();
               const billingMonthKey = deriveBillingMonthKey(inv);
               if (billingMonthFilter && billingMonthKey !== billingMonthFilter) return false;

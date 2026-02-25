@@ -62,7 +62,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
     };
 
     return (
-        <div className="bg-white rounded-md border border-border p-4 sm:p-6 space-y-6 max-w-4xl">
+        <div className="section-card space-y-6">
             <div className="space-y-4">
                 <div className="form-section-title">Employee Details</div>
                 <div className="form-grid">

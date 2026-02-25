@@ -74,13 +74,13 @@ export default function EmployeeDetailPage() {
   const initials = (employee.name || "E").slice(0, 1).toUpperCase();
 
   const PageShellActions = (
-    <IconButton
-      icon={<Edit2 className="h-4 w-4" />}
-      tooltip="Edit Profile"
-      className="!bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700 !text-white"
+    <button
+      className="btn-action btn-action-edit !bg-red-600 !border-red-600 hover:!bg-red-700 hover:!border-red-700 !text-white"
       onClick={() => router.push(`/employees/${id}/edit`)}
-      ariaLabel="Edit Profile"
-    />
+    >
+      <Edit2 className="h-4 w-4" />
+      <span>Edit</span>
+    </button>
   );
 
   return (

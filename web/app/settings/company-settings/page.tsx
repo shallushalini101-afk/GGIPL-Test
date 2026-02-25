@@ -51,16 +51,20 @@ export default function CompanySettingsPage() {
 
     apiFetch<any>("/invoice-settings")
       .then((data) => {
-        const rawState = data?.state;
+        const rawState = data?.invoiceStateCode || data?.state;
         const stateCode = GST_STATE_MAP[rawState] ? rawState : (getStateCode(rawState) || "29");
         setInvoiceForm({
           ...(data || {}),
           invoicePhone: Array.isArray(data?.invoicePhone) ? data.invoicePhone.join(", ") : (data?.invoicePhone || ""),
           state: stateCode,
+          city: data?.invoiceCity || data?.city || "",
+          address: data?.invoiceAddress || data?.address || "",
+          pincode: data?.invoicePincode || data?.pincode || "",
+          country: data?.invoiceCountry || data?.country || "India",
           taxCalculationMode: data?.taxCalculationMode || "TAX_EXCLUSIVE",
         });
       })
-      .catch(() => setInvoiceForm({ taxCalculationMode: "TAX_EXCLUSIVE", state: "29" }));
+      .catch(() => setInvoiceForm({ taxCalculationMode: "TAX_EXCLUSIVE", state: "29", country: "India" }));
   }, []);
 
   function updateField(key: string, value: string) {

@@ -12,7 +12,10 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
-    "test:gst": "tsx --test tests/gstValidation.test.ts"
+    "test:gst": "tsx --test tests/gstValidation.test.ts",
+    "test:unit": "tsx --test tests/gstCalculator.test.ts tests/gstValidation.test.ts tests/pdfRenderer.test.ts tests/userRoles.test.ts",
+    "test:integration": "cross-env DOTENV_CONFIG_PATH=.env.test NODE_OPTIONS=\"-r dotenv/config\" tsx --test tests/integration/invoices.integration.test.ts",
+    "test:pdf": "tsx --test tests/pdfRenderer.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -33,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
+    "@types/supertest": "^6.0.3",
     "@types/bcrypt": "^5.0.2",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.17",
@@ -42,8 +46,10 @@
     "@types/pdfkit": "^0.13.5",
     "@types/qrcode": "^1.5.5",
     "eslint": "^9.10.0",
+    "cross-env": "^10.1.0",
     "globals": "^17.3.0",
     "prisma": "^5.17.0",
+    "supertest": "^7.1.4",
     "tsx": "^4.15.7",
     "typescript": "^5.5.4",
     "typescript-eslint": "^8.55.0"
