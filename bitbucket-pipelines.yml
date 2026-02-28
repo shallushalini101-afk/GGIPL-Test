@@ -1,0 +1,60 @@
+image: node:22
+
+pipelines:
+  # -------------------------------------------------------------------
+  # PR pipeline — runs on every pull request
+  # -------------------------------------------------------------------
+  default:
+    - parallel:
+        - step:
+            name: API — Lint + Typecheck
+            caches:
+              - api-node
+            script:
+              - cd api
+              - npm ci
+              - npm run lint
+              - npm run typecheck
+
+        - step:
+            name: Web — Lint + Typecheck
+            caches:
+              - web-node
+            script:
+              - cd web
+              - npm ci
+              - npm run lint
+              - npm run typecheck
+
+  # -------------------------------------------------------------------
+  # Branch-specific pipelines
+  # -------------------------------------------------------------------
+  branches:
+    main:
+      - parallel:
+          - step:
+              name: API — Lint + Typecheck
+              caches:
+                - api-node
+              script:
+                - cd api
+                - npm ci
+                - npm run lint
+                - npm run typecheck
+
+          - step:
+              name: Web — Lint + Typecheck
+              caches:
+                - web-node
+              script:
+                - cd web
+                - npm ci
+                - npm run lint
+                - npm run typecheck
+
+
+
+definitions:
+  caches:
+    api-node: api/node_modules
+    web-node: web/node_modules
