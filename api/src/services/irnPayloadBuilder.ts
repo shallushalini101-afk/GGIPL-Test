@@ -249,10 +249,18 @@ export function buildTravelInvoiceIrnPayload(
   const roundedTotal = Math.round(preciseTotal);
   const rndOffAmt = round2(roundedTotal - preciseTotal);
 
+  const { filterTravelItems } = require("../utils/travelService");
+  const poItems = travelInvoice.purchaseOrder?.items || [];
+  const poServiceType = travelInvoice.purchaseOrder?.serviceType;
+  const travelItems = filterTravelItems(poItems, poServiceType);
+  const prdDesc = travelItems.length > 0 && travelItems[0].description
+    ? `Travel Service Location : ${travelItems[0].description}`
+    : "Travel Service Location";
+
   const itemList: IrnPayloadItem[] = [
     {
       SlNo: "1",
-      PrdDesc: "Travel Service Location",
+      PrdDesc: prdDesc,
       IsServc: "Y",
       HsnCd: "998719",
       Qty: 1,

@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { filterTravelItems } from "../utils/travelService";
 
 export type TravelInvoicePrintDTO = {
   trNumber: string;
@@ -45,6 +46,7 @@ export type TravelInvoicePrintDTO = {
     gstNumber: string;
     phoneNumber: string[] | null;
   };
+  poTravelDescription: string;
   irn?: {
     ackNo: string;
     ackDate: string;
@@ -67,7 +69,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       items: true,
       irnRecord: true,
       employee: true,
-      purchaseOrder: { include: { account: true } },
+      purchaseOrder: { include: { account: true, items: { include: { service: true } } } },
     },
   });
   if (!invoice) throw new Error("Travel invoice not found");
@@ -75,6 +77,13 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
   const company = await prisma.companySettings.findFirst();
   const invoiceSettings = await prisma.invoiceSettings.findFirst();
   const account = invoice.purchaseOrder?.account;
+
+  const poItems = invoice.purchaseOrder?.items || [];
+  const poServiceType = (invoice.purchaseOrder as any)?.serviceType;
+  const travelItems = filterTravelItems(poItems as any, poServiceType);
+  const travelDesc = travelItems.length > 0 && travelItems[0].description
+    ? `Travel Service Location : ${travelItems[0].description}`
+    : "Travel Service Location";
 
   return {
     trNumber: invoice.trNumber,
@@ -121,6 +130,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       gstNumber: account?.gstNumber || "29AAACA3834B1Z4",
       phoneNumber: (account?.phoneNumber || []) as string[],
     },
+    poTravelDescription: travelDesc,
     irn: invoice.irnRecord
       ? {
         ackNo: invoice.irnRecord.ackNumber || "-",

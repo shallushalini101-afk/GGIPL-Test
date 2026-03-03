@@ -224,7 +224,7 @@ export class DocumentIrnService {
                 case "TRAVEL_INVOICE": {
                     document = await tx.travelInvoice.findUnique({
                         where: { id: docId },
-                        include: { items: true, irnRecord: true, purchaseOrder: { include: { account: true } }, employee: true },
+                        include: { items: true, irnRecord: true, purchaseOrder: { include: { account: true, items: { include: { service: true } } } }, employee: true },
                     });
                     if (!document) throw { status: 404, message: "Travel Invoice not found" };
                     // IRN lifecycle is independent of internal workflow status.
