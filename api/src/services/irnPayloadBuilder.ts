@@ -16,6 +16,7 @@ type IrnPayloadItem = {
   CgstAmt: number;
   SgstAmt: number;
   IgstAmt: number;
+  OthChrg: number;
   TotItemVal: number;
 };
 
@@ -98,6 +99,7 @@ export function buildIrnPayload(
       CgstAmt: cgstAmt,
       SgstAmt: sgstAmt,
       IgstAmt: igstAmt,
+      OthChrg: 0,
       TotItemVal: totItemVal,
     };
   });
@@ -226,60 +228,51 @@ export function buildTravelInvoiceIrnPayload(
   requireField(travelInvoice.purchaseOrder?.account?.gstNumber, "Buyer GSTIN");
   requireField(travelInvoice.purchaseOrder?.account?.stateCode, "Buyer State Code");
 
-  const itemList: IrnPayloadItem[] = travelInvoice.items.map((item: any, index: number) => {
-    // Determine SAC based on category (9964: Passenger Transport, 9963: Accommodation)
-    let sac = "9964";
-    const category = (item.category || "").toLowerCase();
-    if (category.includes("hotel") || category.includes("room") || category.includes("stay")) {
-      sac = "9963";
-    }
+  const subtotal = toNumber(travelInvoice.subtotal, 0);
+  const handlingDiscountAmount = toNumber(travelInvoice.handlingDiscountAmount, 0);
+  const taxableWithHandling = round2(subtotal + handlingDiscountAmount);
 
-    const qty = toNumber(item.quantity, 1) || 1;
-    const rate = toNumber(item.rate, 0);
-    const cgstRate = toNumber(item.cgstRate, 0);
-    const sgstRate = toNumber(item.sgstRate, 0);
-    const igstRate = toNumber(item.igstRate, 0);
-    const gstRate = round2(cgstRate + sgstRate + igstRate);
+  const cgstAmount = toNumber(travelInvoice.cgst, 0);
+  const sgstAmount = toNumber(travelInvoice.sgst, 0);
+  const totalTax = round2(cgstAmount + sgstAmount);
+  const grossTotal = round2(taxableWithHandling + totalTax);
 
-    const totAmt = round2(qty * rate);
-    const discount = resolveItemDiscount(item, totAmt);
-    const assAmt = round2(totAmt - discount);
-    const cgstAmt = round2((assAmt * cgstRate) / 100);
-    const sgstAmt = round2((assAmt * sgstRate) / 100);
-    const igstAmt = round2((assAmt * igstRate) / 100);
-    const totItemVal = round2(assAmt + cgstAmt + sgstAmt + igstAmt);
+  const getRate = (taxAmount: number) => {
+    if (!taxableWithHandling || taxAmount <= 0) return 0;
+    return round2((taxAmount / taxableWithHandling) * 100);
+  };
 
-    return {
-      SlNo: String(index + 1),
-      PrdDesc: `${item.category}: ${item.description}`,
+  const cgstRate = getRate(cgstAmount);
+  const sgstRate = getRate(sgstAmount);
+
+  const preciseTotal = round2(taxableWithHandling + totalTax);
+  const roundedTotal = Math.round(preciseTotal);
+  const rndOffAmt = round2(roundedTotal - preciseTotal);
+
+  const itemList: IrnPayloadItem[] = [
+    {
+      SlNo: "1",
+      PrdDesc: "Travel Service Location",
       IsServc: "Y",
-      HsnCd: sac,
-      Qty: qty,
+      HsnCd: "998719",
+      Qty: 1,
       Unit: "NOS",
-      UnitPrice: rate,
-      TotAmt: totAmt,
-      Discount: discount,
-      AssAmt: assAmt,
-      GstRt: gstRate,
-      CgstAmt: cgstAmt,
-      SgstAmt: sgstAmt,
-      IgstAmt: igstAmt,
-      TotItemVal: totItemVal,
-    };
-  });
-
-  const assVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.AssAmt, 0));
-  const cgstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.CgstAmt, 0));
-  const sgstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.SgstAmt, 0));
-  const igstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.IgstAmt, 0));
-  const itemTotal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.TotItemVal, 0));
-  const othChrg = 0;
-  const rndOffAmt = 0;
-  const invoiceDiscount = 0;
-  const totInvVal = round2(itemTotal - invoiceDiscount + othChrg + rndOffAmt);
+      UnitPrice: subtotal,
+      TotAmt: subtotal,
+      Discount: 0,
+      OthChrg: handlingDiscountAmount,
+      AssAmt: taxableWithHandling,
+      GstRt: round2(cgstRate + sgstRate),
+      CgstAmt: cgstAmount,
+      SgstAmt: sgstAmount,
+      IgstAmt: 0,
+      TotItemVal: preciseTotal,
+    },
+  ];
 
   return {
     Version: "1.1",
+    // ... TranDtls same ...
     TranDtls: {
       TaxSch: "GST",
       SupTyp: "B2B",
@@ -319,14 +312,14 @@ export function buildTravelInvoiceIrnPayload(
     },
     ItemList: itemList,
     ValDtls: {
-      AssVal: assVal,
-      CgstVal: cgstVal,
-      SgstVal: sgstVal,
-      IgstVal: igstVal,
-      Discount: invoiceDiscount,
-      OthChrg: othChrg,
+      AssVal: taxableWithHandling,
+      CgstVal: cgstAmount,
+      SgstVal: sgstAmount,
+      IgstVal: 0,
+      Discount: 0,
+      OthChrg: 0,
       RndOffAmt: rndOffAmt,
-      TotInvVal: totInvVal,
+      TotInvVal: roundedTotal,
     }
   };
 }
