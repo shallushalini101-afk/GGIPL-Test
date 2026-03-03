@@ -5,8 +5,10 @@ type TravelItem = {
 };
 
 export function isTravelItem(item: TravelItem) {
-  const text = `${item?.service?.name || ""} ${item?.description || ""}`.toLowerCase();
-  return text.includes("travel");
+  // Check if either the service name or description contains the word "travel"
+  const serviceName = (item?.service?.name || "").toLowerCase();
+  const description = (item?.description || "").toLowerCase();
+  return serviceName.includes("travel") || description.includes("travel");
 }
 
 export function hasTravelService(po: { serviceType?: string | null; items?: TravelItem[] | null }) {
