@@ -16,7 +16,7 @@ export function hasTravelService(po: { serviceType?: string | null; items?: Trav
   return items.some(isTravelItem);
 }
 
-export function filterTravelItems(items: TravelItem[], serviceType?: string | null) {
-  if (serviceType === "TRAVEL") return items;
+export function filterTravelItems(items: TravelItem[], _serviceType?: string | null) {
+  // Always filter to guarantee we only pick the item that is actually a travel item
   return items.filter(isTravelItem);
 }
