@@ -73,7 +73,7 @@ export async function generateTravelInvoicePdf(id: string) {
     },
     items: [
       {
-        description: "Travel Service Location",
+        description: dto.poTravelDescription || "Travel Service Location",
         hsnSac: "998719",
         quantity: 1,
         unit: "NOS",
