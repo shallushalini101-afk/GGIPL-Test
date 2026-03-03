@@ -43,7 +43,6 @@ export function ProfileMenu() {
     setAccessToken(null);
     localStorage.removeItem("token");
     router.replace("/login");
-    window.location.replace("/login");
   }
 
   function goProfile() {

@@ -41,15 +41,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           headers,
           cache: "no-store",
         });
-        if (!res.ok && !disposed) {
+
+        // Only redirect if explicitly unauthorized
+        if (res.status === 401 && !disposed) {
           setAccessToken(null);
-          window.location.replace("/login");
+          router.replace("/login");
         }
       } catch {
-        if (!disposed) {
-          setAccessToken(null);
-          window.location.replace("/login");
-        }
+        // Ignore network errors (like brief disconnects) so we don't erratically hard reload.
       }
     };
 
@@ -58,15 +57,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     const onVisibility = () => {
       if (document.visibilityState === "visible") checkAuth();
     };
+    const onSessionExpired = () => {
+      if (!disposed) {
+        setAccessToken(null);
+        router.replace("/login");
+      }
+    };
 
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("ggipl:session-expired", onSessionExpired as EventListener);
+
     return () => {
       disposed = true;
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("ggipl:session-expired", onSessionExpired as EventListener);
     };
-  }, [pathname]);
+  }, [pathname, router]);
 
   return (
     <div className="shell flex flex-col min-h-screen">

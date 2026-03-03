@@ -35,7 +35,7 @@ async function performRefresh(): Promise<string | null> {
   } catch (err) {
     accessToken = null;
     if (typeof window !== "undefined") {
-      window.location.href = "/login";
+      window.dispatchEvent(new CustomEvent("ggipl:session-expired"));
     }
     return null;
   } finally {
