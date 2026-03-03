@@ -94,7 +94,7 @@ export async function apiFetch<T>(
         if (isMutation && !options.skipAutoRefresh && typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("ggipl:data-mutated"));
         }
-        return retryData;
+        return retryData as T;
       }
       res = retryRes; // If still failing, fall through to error handling
     } else {
