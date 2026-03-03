@@ -124,6 +124,18 @@ export function DateInput({
         }
     };
 
+    const handleCalendarClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!disabled && inputRef.current) {
+            try {
+                inputRef.current.showPicker();
+            } catch (err) {
+                // Fallback if showPicker is not supported
+                inputRef.current.click();
+            }
+        }
+    };
+
     return (
         <div className={`relative w-full group ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
             <div
@@ -146,7 +158,10 @@ export function DateInput({
                     disabled={disabled}
                     className="w-full bg-transparent outline-none flex-1 min-w-0 placeholder:text-textMuted"
                 />
-                <div className="w-6 h-6 ml-2 flex items-center justify-center cursor-pointer relative overflow-hidden shrink-0">
+                <div
+                    className="w-6 h-6 ml-2 flex items-center justify-center cursor-pointer relative shrink-0"
+                    onClick={handleCalendarClick}
+                >
                     <Calendar className="h-4 w-4 text-textMuted" />
                     <input
                         ref={inputRef}
@@ -156,8 +171,8 @@ export function DateInput({
                         disabled={disabled}
                         min={min}
                         max={max}
-                        className="absolute right-[-10px] top-[-5px] bottom-[-5px] w-[200%] opacity-0 cursor-pointer z-10"
-                        style={{ pointerEvents: disabled ? "none" : "auto" }}
+                        className="absolute inset-0 opacity-0 cursor-pointer -z-10"
+                        style={{ pointerEvents: "none" }}
                     />
                 </div>
             </div>
