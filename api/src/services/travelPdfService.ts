@@ -114,21 +114,44 @@ export async function generateTravelInvoicePdf(id: string) {
         columns: ["From - To Date", "Description", "Travel by", "Receipt no", "Amount"],
         columnWidths: [175, 145, 95, 95, 110],
         columnAligns: ["center", "left", "center", "center", "right"],
-        rows: dto.items.map((it) => [
-          it.fromDate === it.toDate ? it.fromDate : `${it.fromDate} - ${it.toDate}`,
-          it.description,
-          it.mode || it.category,
-          it.receiptNumber,
-          Number(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-        ]).concat([
-          [
+        rows: ((): string[][] => {
+          const rows: string[][] = dto.items.map((it) => [
+            it.fromDate === it.toDate ? it.fromDate : `${it.fromDate} - ${it.toDate}`,
+            it.description,
+            it.mode || it.category,
+            it.receiptNumber,
+            Number(it.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          ]);
+
+          rows.push([
             "",
             "",
             "",
             "Total Expenses",
             Number(dto.subtotal || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          ],
-        ]),
+          ]);
+
+          const discount = Number(dto.handlingDiscountAmount || 0);
+          if (discount !== 0) {
+            rows.push([
+              "",
+              "",
+              "",
+              discount < 0 ? "Discount" : "Handling Charges",
+              discount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            ]);
+
+            rows.push([
+              "",
+              "",
+              "",
+              "Taxable Value",
+              taxableWithHandling.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            ]);
+          }
+
+          return rows;
+        })(),
       },
     ],
   };
