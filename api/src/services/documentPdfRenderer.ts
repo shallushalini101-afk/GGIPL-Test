@@ -682,10 +682,11 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
   for (let idx = 0; idx < copyLabels.length; idx += 1) {
     if (idx > 0) doc.addPage();
     await renderPage(copyLabels[idx]);
-    if (idx === 0 && dto.extraTables && dto.extraTables.length > 0) {
-      doc.addPage();
-      drawExtraTablesPage();
-    }
+  }
+
+  if (dto.extraTables && dto.extraTables.length > 0) {
+    doc.addPage();
+    drawExtraTablesPage();
   }
 
   return await new Promise<Buffer>((resolve, reject) => {
