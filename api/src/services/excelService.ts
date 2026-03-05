@@ -107,8 +107,8 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
             });
         }
 
-        applyBoxBorder(sheet, irnStartRow, 1, Math.max(currentRow, irnStartRow + 5), 11, 'medium');
-        currentRow = Math.max(currentRow, irnStartRow + 6) + 1; // 1 row gap
+        applyBoxBorder(sheet, irnStartRow, 1, Math.max(currentRow, irnStartRow + 6), 11, 'medium');
+        currentRow = Math.max(currentRow, irnStartRow + 7) + 1; // 1 row gap
     }
 
     // Buyer Info
