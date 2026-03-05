@@ -42,7 +42,25 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         sheet.getCell(`K${currentRow + i}`).value = info.value;
     });
 
-    currentRow += Math.max(3, dto.documentInfoLeft.length, dto.documentInfoRight.length);
+    currentRow += Math.max(3, dto.documentInfoLeft.length, dto.documentInfoRight.length) + 1;
+
+    // IRN Details
+    if (dto.irn) {
+        sheet.getCell(`A${currentRow}`).value = "e-Invoice Details";
+        sheet.getCell(`A${currentRow}`).font = { bold: true };
+        currentRow++;
+
+        sheet.getCell(`A${currentRow}`).value = "Ack No:";
+        sheet.getCell(`B${currentRow}`).value = dto.irn.ackNumber;
+
+        sheet.getCell(`H${currentRow}`).value = "Ack Date:";
+        sheet.getCell(`I${currentRow}`).value = dto.irn.ackDate;
+        currentRow++;
+
+        sheet.getCell(`A${currentRow}`).value = "IRN No:";
+        sheet.getCell(`B${currentRow}`).value = dto.irn.irnNumber;
+        currentRow += 2;
+    }
 
     // Buyer Info
     if (dto.buyer) {
