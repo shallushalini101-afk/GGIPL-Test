@@ -9,6 +9,8 @@ function applyBoxBorder(sheet: Worksheet, startRow: number, startCol: number, en
             const border: Partial<Borders> = cell.border ? { ...cell.border } : {};
             if (r === startRow) border.top = { style };
             if (r === endRow) border.bottom = { style };
+            // For the overarching border, we only want left/right on the actual edges if it's not a full box
+            // BUT since we pass the exact columns for boxes, this works generically.
             if (c === startCol) border.left = { style };
             if (c === endCol) border.right = { style };
             cell.border = border as Borders;
@@ -44,6 +46,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
     subtitleCell.alignment = { horizontal: "center" };
 
     let currentRow = 4;
+    const documentStartRow = 1;
 
     // Company Info vs Document Info
     sheet.getCell(`A${currentRow}`).value = "FROM:";
@@ -69,7 +72,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
     const companyInfoEndRow = currentRow + Math.max(0, dto.documentInfoLeft.length - 1, dto.documentInfoRight.length - 1);
     applyBoxBorder(sheet, 4, 1, companyInfoEndRow, 11, 'medium');
 
-    currentRow = companyInfoEndRow + 1;
+    currentRow = companyInfoEndRow + 2; // 1 row gap
 
     // IRN Details
     if (dto.irn) {
@@ -105,7 +108,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         }
 
         applyBoxBorder(sheet, irnStartRow, 1, Math.max(currentRow, irnStartRow + 6), 11, 'medium');
-        currentRow = Math.max(currentRow, irnStartRow + 7);
+        currentRow = Math.max(currentRow, irnStartRow + 7) + 1; // 1 row gap
     }
 
     // Buyer Info
@@ -122,7 +125,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         sheet.getCell(`B${currentRow}`).value = `GSTIN: ${dto.buyer.gstin}`;
 
         applyBoxBorder(sheet, buyerStartRow, 1, currentRow, 11, 'medium');
-        currentRow += 2;
+        currentRow += 2; // 1 row gap (currentRow was at last data row, so +2 means skip 1 row before table)
     }
 
     // Items Table Header
@@ -176,7 +179,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
     // Overwrite outer border with medium
     applyBoxBorder(sheet, tableStartRow, 1, Math.max(currentRow - 1, tableStartRow), maxCol, 'medium');
 
-    currentRow++;
+    currentRow += 2; // 1 row gap
 
     const totalsStartRow = currentRow;
     // Totals
@@ -194,7 +197,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         applyBoxBorder(sheet, totalsStartRow, showQuantityColumn ? 10 : 8, currentRow - 1, showQuantityColumn ? 11 : 9, 'medium');
     }
 
-    currentRow++;
+    currentRow += 2; // 1 row gap
 
     const amountInWordsStart = currentRow;
     sheet.getCell(`A${currentRow}`).value = "Amount in Words:";
@@ -202,9 +205,10 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
     sheet.getCell(`B${currentRow}`).value = dto.amountInWords;
     applyBoxBorder(sheet, amountInWordsStart, 1, amountInWordsStart, maxCol, 'medium');
 
+    currentRow += 2; // 1 row gap before extra tables
+
     // Extra Tables (for Travel Invoices)
     if (dto.extraTables && dto.extraTables.length > 0) {
-        currentRow += 3;
         dto.extraTables.forEach((table) => {
             const tableStart = currentRow;
             sheet.getCell(`A${currentRow}`).value = table.title || "Details";
@@ -228,9 +232,27 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         });
     }
 
-    // Column Widths
-    sheet.columns.forEach((column) => {
-        column.width = 15;
+    const documentEndRow = currentRow - 1; // last written row
+
+    // Overall Outer Border for the whole document
+    applyBoxBorder(sheet, documentStartRow, 1, documentEndRow, 11, 'medium');
+
+    // Dynamic Column Widths based on content
+    sheet.columns.forEach((column, i) => {
+        let maxColumnLength = 0;
+        column.eachCell?.({ includeEmpty: false }, (cell) => {
+            const val = cell.value?.toString() || "";
+            // Ignore fully merged rows spanning multiple columns for width calculation
+            if (val.length > maxColumnLength && !cell.isMerged) {
+                maxColumnLength = val.length;
+            }
+        });
+
+        // Add a little padding, min 10, max 60 so descriptions don't make it infinitely wide
+        column.width = Math.min(60, Math.max(10, maxColumnLength + 2));
+
+        // Specific overrides for aesthetics
+        if (i === 1) column.width = Math.max(40, column.width!); // Description col
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
