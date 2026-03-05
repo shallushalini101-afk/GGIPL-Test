@@ -226,6 +226,22 @@ export async function downloadCreditNotePdf(req: Request, res: Response) {
   return res.send(pdfBuffer);
 }
 
+export async function downloadCreditNoteExcel(req: Request, res: Response) {
+  const { id } = req.params;
+  const note = await prisma.creditNote.findUnique({ where: { id } });
+  if (!note) return res.status(404).json({ message: "Credit note not found" });
+
+  const { getCreditNoteDto } = require("../services/pdfService");
+  const { generateDocumentExcel } = require("../services/excelService");
+
+  const dto = await getCreditNoteDto(id);
+  const excelBuffer = await generateDocumentExcel(dto);
+
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename=credit-note-${id}.xlsx`);
+  return res.send(excelBuffer);
+}
+
 export async function deleteCreditNote(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.creditNote.findUnique({ where: { id }, include: { irnRecord: true } });

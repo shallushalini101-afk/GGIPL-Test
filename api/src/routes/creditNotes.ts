@@ -8,6 +8,7 @@ import {
   createCreditNoteHandler,
   deleteCreditNote,
   downloadCreditNotePdf,
+  downloadCreditNoteExcel,
   getCreditNote,
   issueCreditNote,
   listCreditNotes,
@@ -29,6 +30,7 @@ router.post("/:id/issue", asyncHandler(issueCreditNote));
 router.post("/:id/cancel-irn", asyncHandler(cancelCreditNoteIrn));
 router.post("/:id/cancel", asyncHandler(cancelCreditNoteIrn));
 router.get("/:id/pdf", asyncHandler(downloadCreditNotePdf));
+router.get("/:id/excel", asyncHandler(downloadCreditNoteExcel));
 router.delete("/:id", asyncHandler(deleteCreditNote));
 
 export default router;

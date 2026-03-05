@@ -34,7 +34,7 @@ function toItems(items: Array<{ description: string; quantity: number; rate: num
   }));
 }
 
-export async function generateInvoicePdf(invoiceId: string) {
+export async function getInvoiceDto(invoiceId: string): Promise<DocumentPdfDTO> {
   const dto = await assembleInvoicePrint(invoiceId);
   const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
@@ -48,7 +48,7 @@ export async function generateInvoicePdf(invoiceId: string) {
   }
   totals.push({ label: "Invoice Total", amount: roundedInvoiceTotal, bold: true });
 
-  const doc: DocumentPdfDTO = {
+  return {
     title: "SERVICE INVOICE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
@@ -116,11 +116,14 @@ export async function generateInvoicePdf(invoiceId: string) {
       : undefined,
     notes: dto.company.footerNote ? [dto.company.footerNote] : defaultNotes,
   };
+}
 
+export async function generateInvoicePdf(invoiceId: string) {
+  const doc = await getInvoiceDto(invoiceId);
   return renderDocumentPdf(doc);
 }
 
-export async function generateCreditNotePdf(creditNoteId: string) {
+export async function getCreditNoteDto(creditNoteId: string): Promise<DocumentPdfDTO> {
   const dto = await assembleCreditNotePrint(creditNoteId);
   const taxable = Number(dto.taxableAmount || 0);
   const gstTotal = Number(dto.cgst || 0) + Number(dto.sgst || 0) + Number(dto.igst || 0);
@@ -147,7 +150,7 @@ export async function generateCreditNotePdf(creditNoteId: string) {
   }
   totals.push({ label: "Credit Note Total", amount: Number(dto.total || 0), bold: true });
 
-  const doc: DocumentPdfDTO = {
+  return {
     title: "CREDIT NOTE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     sectionTitle: "Credit Note details",
@@ -223,11 +226,14 @@ export async function generateCreditNotePdf(creditNoteId: string) {
     poNumber: dto.poNumber,
     poDate: dto.poDate,
   };
+}
 
+export async function generateCreditNotePdf(creditNoteId: string) {
+  const doc = await getCreditNoteDto(creditNoteId);
   return renderDocumentPdf(doc);
 }
 
-export async function generateDebitNotePdf(debitNoteId: string) {
+export async function getDebitNoteDto(debitNoteId: string): Promise<DocumentPdfDTO> {
   const dto = await assembleDebitNotePrint(debitNoteId);
   const taxable = Number(dto.taxableAmount || 0);
   const gstTotal = Number(dto.cgst || 0) + Number(dto.sgst || 0) + Number(dto.igst || 0);
@@ -254,7 +260,7 @@ export async function generateDebitNotePdf(debitNoteId: string) {
   }
   totals.push({ label: "Debit Note Total", amount: Number(dto.total || 0), bold: true });
 
-  const doc: DocumentPdfDTO = {
+  return {
     title: "DEBIT NOTE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     sectionTitle: "Debit Note details",
@@ -326,6 +332,9 @@ export async function generateDebitNotePdf(debitNoteId: string) {
     poNumber: dto.poNumber,
     poDate: dto.poDate,
   };
+}
 
+export async function generateDebitNotePdf(debitNoteId: string) {
+  const doc = await getDebitNoteDto(debitNoteId);
   return renderDocumentPdf(doc);
 }

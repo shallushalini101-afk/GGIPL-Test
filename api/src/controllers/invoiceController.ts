@@ -44,7 +44,7 @@ export async function listInvoices(req: Request, res: Response) {
       const familyIds = new Set<string>();
       familyIds.add(rootId);
       let frontier = [rootId];
-      
+
       while (frontier.length > 0) {
         const children = await prisma.purchaseOrder.findMany({
           where: { parentPoId: { in: frontier } },
@@ -350,6 +350,22 @@ export async function downloadInvoicePdf(req: Request, res: Response) {
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename=invoice-${id}.pdf`);
   return res.send(pdfBuffer);
+}
+
+export async function downloadInvoiceExcel(req: Request, res: Response) {
+  const { id } = req.params;
+  const invoice = await prisma.invoice.findUnique({ where: { id } });
+  if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+
+  const { getInvoiceDto } = require("../services/pdfService");
+  const { generateDocumentExcel } = require("../services/excelService");
+
+  const dto = await getInvoiceDto(id);
+  const excelBuffer = await generateDocumentExcel(dto);
+
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename=invoice-${id}.xlsx`);
+  return res.send(excelBuffer);
 }
 
 export async function regenerateInvoicePdf(req: Request, res: Response) {

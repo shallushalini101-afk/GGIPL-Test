@@ -160,6 +160,11 @@ button:active,
   @apply bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800 hover:border-emerald-800;
 }
 
+/* Excel = Dark Green */
+.btn-action-excel {
+  @apply bg-[#1D6F42] text-white border-[#1D6F42] hover:bg-[#155231] hover:border-[#155231];
+}
+
 /* Success = Green */
 .btn-action-success {
   @apply bg-[#E00000] text-white border-[#E00000] hover:bg-red-700 hover:border-red-700;

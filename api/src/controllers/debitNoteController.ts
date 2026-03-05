@@ -170,6 +170,22 @@ export async function downloadDebitNotePdf(req: Request, res: Response) {
   return res.send(pdfBuffer);
 }
 
+export async function downloadDebitNoteExcel(req: Request, res: Response) {
+  const { id } = req.params;
+  const note = await prisma.debitNote.findUnique({ where: { id } });
+  if (!note) return res.status(404).json({ message: "Debit note not found" });
+
+  const { getDebitNoteDto } = require("../services/pdfService");
+  const { generateDocumentExcel } = require("../services/excelService");
+
+  const dto = await getDebitNoteDto(id);
+  const excelBuffer = await generateDocumentExcel(dto);
+
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename=debit-note-${id}.xlsx`);
+  return res.send(excelBuffer);
+}
+
 export async function deleteDebitNote(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.debitNote.findUnique({ where: { id } });

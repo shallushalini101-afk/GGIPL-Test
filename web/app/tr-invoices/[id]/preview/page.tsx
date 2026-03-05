@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AppShell } from "../../../../components/AppShell";
 import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
 import { useToast } from "../../../../components/ToastProvider";
-import { ArrowLeft, Download, Pencil, Send, Trash2, XCircle } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, Pencil, Send, Trash2, XCircle } from "lucide-react";
 import { formatDate } from "../../../../lib/dateUtils";
 
 import { CancellationModal } from "../../../../components/CancellationModal";
@@ -81,6 +81,12 @@ export default function TravelInvoicePreviewPage() {
   function openPdf() {
     const token = getToken();
     const url = `${API_BASE_URL}/travel-invoices/${id}/pdf`;
+    window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
+  }
+
+  function downloadExcel() {
+    const token = getToken();
+    const url = `${API_BASE_URL}/travel-invoices/${id}/excel`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
@@ -228,6 +234,10 @@ export default function TravelInvoicePreviewPage() {
               <button className="btn-action btn-action-create" type="button" onClick={openPdf}>
                 <Download className="h-4 w-4" />
                 Print / Save as PDF
+              </button>
+              <button className="btn-action btn-action-excel" type="button" onClick={downloadExcel}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Export to Excel
               </button>
               <button
                 className="btn-action btn-action-delete"

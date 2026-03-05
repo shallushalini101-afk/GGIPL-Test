@@ -7,6 +7,7 @@ import {
     createDebitNoteHandler,
     cancelDebitNote,
     downloadDebitNotePdf,
+    downloadDebitNoteExcel,
     deleteDebitNote,
     getDebitNote,
     issueDebitNote,
@@ -29,6 +30,7 @@ router.post("/:id/issue", asyncHandler(issueDebitNote));
 router.post("/:id/cancel-irn", asyncHandler(cancelDebitNote));
 router.post("/:id/cancel", asyncHandler(cancelDebitNote));
 router.get("/:id/pdf", asyncHandler(downloadDebitNotePdf));
+router.get("/:id/excel", asyncHandler(downloadDebitNoteExcel));
 router.delete("/:id", asyncHandler(deleteDebitNote));
 
 export default router;

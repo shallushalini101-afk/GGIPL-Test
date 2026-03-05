@@ -11,7 +11,7 @@ const defaultNotes = [
   "certified that the particulars given above are true and correct.",
 ];
 
-export async function generateTravelInvoicePdf(id: string) {
+export async function getTravelInvoiceDto(id: string): Promise<DocumentPdfDTO> {
   const dto = await assembleTravelInvoicePrint(id);
   const roundedInvoiceTotal = roundOffTotal(Number(dto.total || 0));
 
@@ -27,7 +27,7 @@ export async function generateTravelInvoicePdf(id: string) {
   const cgstRate = toRate(cgstAmount);
   const sgstRate = toRate(sgstAmount);
 
-  const doc: DocumentPdfDTO = {
+  return {
     title: "SERVICE INVOICE",
     copyLabels: ["ORIGINAL", "DUPLICATE", "TRIPLICATE"],
     subtitle: "(Service Tax Invoice under Rule 54 & Section 31 of GST - 2017)",
@@ -155,6 +155,9 @@ export async function generateTravelInvoicePdf(id: string) {
       },
     ],
   };
+}
 
+export async function generateTravelInvoicePdf(id: string) {
+  const doc = await getTravelInvoiceDto(id);
   return renderDocumentPdf(doc);
 }

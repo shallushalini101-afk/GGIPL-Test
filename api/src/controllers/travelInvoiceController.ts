@@ -455,6 +455,22 @@ export async function downloadTravelInvoicePdf(req: Request, res: Response) {
   return res.send(pdfBuffer);
 }
 
+export async function downloadTravelInvoiceExcel(req: Request, res: Response) {
+  const { id } = req.params;
+  const invoice = await prisma.travelInvoice.findUnique({ where: { id } });
+  if (!invoice) return res.status(404).json({ message: "Travel invoice not found" });
+
+  const { getTravelInvoiceDto } = require("../services/travelPdfService");
+  const { generateDocumentExcel } = require("../services/excelService");
+
+  const dto = await getTravelInvoiceDto(id);
+  const excelBuffer = await generateDocumentExcel(dto);
+
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename=travel-invoice-${id}.xlsx`);
+  return res.send(excelBuffer);
+}
+
 
 export async function issueTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
