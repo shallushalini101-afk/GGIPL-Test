@@ -1,6 +1,29 @@
-import { Workbook } from "exceljs";
+import { Workbook, Worksheet, Borders } from "exceljs";
 import QRCode from "qrcode";
 import { DocumentPdfDTO, DocumentPdfItem } from "./documentPdfRenderer";
+
+function applyBoxBorder(sheet: Worksheet, startRow: number, startCol: number, endRow: number, endCol: number, style: 'thin' | 'medium' = 'medium') {
+    for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+            const cell = sheet.getCell(r, c);
+            const border: Partial<Borders> = cell.border ? { ...cell.border } : {};
+            if (r === startRow) border.top = { style };
+            if (r === endRow) border.bottom = { style };
+            if (c === startCol) border.left = { style };
+            if (c === endCol) border.right = { style };
+            cell.border = border as Borders;
+        }
+    }
+}
+
+function applyGridBorder(sheet: Worksheet, startRow: number, startCol: number, endRow: number, endCol: number) {
+    for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+            const cell = sheet.getCell(r, c);
+            cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+        }
+    }
+}
 
 export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer> {
     const workbook = new Workbook();
@@ -43,10 +66,14 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         sheet.getCell(`K${currentRow + i}`).value = info.value;
     });
 
-    currentRow += Math.max(3, dto.documentInfoLeft.length, dto.documentInfoRight.length) + 1;
+    const companyInfoEndRow = currentRow + Math.max(0, dto.documentInfoLeft.length - 1, dto.documentInfoRight.length - 1);
+    applyBoxBorder(sheet, 4, 1, companyInfoEndRow, 11, 'medium');
+
+    currentRow = companyInfoEndRow + 1;
 
     // IRN Details
     if (dto.irn) {
+        const irnStartRow = currentRow;
         sheet.getCell(`A${currentRow}`).value = "e-Invoice Details";
         sheet.getCell(`A${currentRow}`).font = { bold: true };
         currentRow++;
@@ -72,16 +99,18 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
             });
             // Place QR code image over K column, make it larger based on feedback
             sheet.addImage(imageId, {
-                tl: { col: 10, row: currentRow - 3 }, // K column, aligned with Ack Date
+                tl: { col: 10, row: irnStartRow }, // K column, aligned with section top
                 ext: { width: 130, height: 130 }
             });
         }
 
-        currentRow += Math.max(2, 7); // ensure we clear both the text and the height of the image
+        applyBoxBorder(sheet, irnStartRow, 1, Math.max(currentRow, irnStartRow + 6), 11, 'medium');
+        currentRow = Math.max(currentRow, irnStartRow + 7);
     }
 
     // Buyer Info
     if (dto.buyer) {
+        const buyerStartRow = currentRow;
         sheet.getCell(`A${currentRow}`).value = "BILL TO:";
         sheet.getCell(`A${currentRow}`).font = { bold: true };
         sheet.getCell(`B${currentRow}`).value = dto.buyer.name;
@@ -91,6 +120,8 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         sheet.getCell(`B${currentRow}`).value = `${dto.buyer.city}, ${dto.buyer.state} - ${dto.buyer.pincode}`;
         currentRow++;
         sheet.getCell(`B${currentRow}`).value = `GSTIN: ${dto.buyer.gstin}`;
+
+        applyBoxBorder(sheet, buyerStartRow, 1, currentRow, 11, 'medium');
         currentRow += 2;
     }
 
@@ -100,11 +131,11 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         ? ["Sl No.", "Description", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable", "CGST", "SGST", "IGST", "Total"]
         : ["Sl No.", "Description", "HSN/SAC", "Unit", "Taxable", "CGST", "SGST", "IGST", "Total"];
 
+    const maxCol = headers.length;
+
     sheet.getRow(currentRow).values = headers;
     sheet.getRow(currentRow).font = { bold: true };
-    sheet.getRow(currentRow).eachCell((cell) => {
-        cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
-    });
+    const tableStartRow = currentRow;
     currentRow++;
 
     // Items
@@ -140,28 +171,42 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         currentRow++;
     });
 
+    // Apply grid borders to entire table including items
+    applyGridBorder(sheet, tableStartRow, 1, Math.max(currentRow - 1, tableStartRow), maxCol);
+    // Overwrite outer border with medium
+    applyBoxBorder(sheet, tableStartRow, 1, Math.max(currentRow - 1, tableStartRow), maxCol, 'medium');
+
     currentRow++;
 
+    const totalsStartRow = currentRow;
     // Totals
     dto.totals.forEach((total) => {
-        sheet.getCell(`J${currentRow}`).value = total.label;
-        sheet.getCell(`K${currentRow}`).value = total.amount;
+        sheet.getCell(`${showQuantityColumn ? 'J' : 'H'}${currentRow}`).value = total.label;
+        sheet.getCell(`${showQuantityColumn ? 'K' : 'I'}${currentRow}`).value = total.amount;
         if (total.bold) {
-            sheet.getCell(`J${currentRow}`).font = { bold: true };
-            sheet.getCell(`K${currentRow}`).font = { bold: true };
+            sheet.getCell(`${showQuantityColumn ? 'J' : 'H'}${currentRow}`).font = { bold: true };
+            sheet.getCell(`${showQuantityColumn ? 'K' : 'I'}${currentRow}`).font = { bold: true };
         }
         currentRow++;
     });
 
+    if (dto.totals.length > 0) {
+        applyBoxBorder(sheet, totalsStartRow, showQuantityColumn ? 10 : 8, currentRow - 1, showQuantityColumn ? 11 : 9, 'medium');
+    }
+
     currentRow++;
+
+    const amountInWordsStart = currentRow;
     sheet.getCell(`A${currentRow}`).value = "Amount in Words:";
     sheet.getCell(`A${currentRow}`).font = { bold: true };
     sheet.getCell(`B${currentRow}`).value = dto.amountInWords;
+    applyBoxBorder(sheet, amountInWordsStart, 1, amountInWordsStart, maxCol, 'medium');
 
     // Extra Tables (for Travel Invoices)
     if (dto.extraTables && dto.extraTables.length > 0) {
         currentRow += 3;
         dto.extraTables.forEach((table) => {
+            const tableStart = currentRow;
             sheet.getCell(`A${currentRow}`).value = table.title || "Details";
             sheet.getCell(`A${currentRow}`).font = { bold: true, size: 12 };
             currentRow++;
@@ -175,24 +220,18 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
                 sheet.getRow(currentRow).values = row;
                 currentRow++;
             });
+
+            applyGridBorder(sheet, tableStart + 1, 1, Math.max(currentRow - 1, tableStart + 1), tableHeaders.length);
+            applyBoxBorder(sheet, tableStart, 1, Math.max(currentRow - 1, tableStart), tableHeaders.length, 'medium');
+
             currentRow += 2;
         });
     }
 
     // Column Widths
-    sheet.columns = [
-        { width: 8 },  // A
-        { width: 40 }, // B
-        { width: 15 }, // C
-        { width: 10 }, // D
-        { width: 10 }, // E
-        { width: 15 }, // F
-        { width: 15 }, // G
-        { width: 15 }, // H
-        { width: 15 }, // I
-        { width: 15 }, // J
-        { width: 20 }, // K
-    ];
+    sheet.columns.forEach((column) => {
+        column.width = 15;
+    });
 
     const buffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(buffer);
