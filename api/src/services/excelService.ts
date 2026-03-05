@@ -1,5 +1,7 @@
 import { Workbook, Worksheet, Borders } from "exceljs";
 import QRCode from "qrcode";
+import fs from "fs";
+import path from "path";
 import { DocumentPdfDTO, DocumentPdfItem } from "./documentPdfRenderer";
 
 function applyBoxBorder(sheet: Worksheet, startRow: number, startCol: number, endRow: number, endCol: number, style: 'thin' | 'medium' = 'medium') {
@@ -67,33 +69,44 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         let currentRow = 4;
         const documentStartRow = 1;
 
-        // Company Info vs Document Info
-        sheet.getCell(`A${currentRow}`).value = "FROM:";
-        sheet.getCell(`A${currentRow}`).font = { bold: true };
-        sheet.getCell(`B${currentRow}`).value = dto.company.legalName || dto.company.name;
+        // --- Logo and Centered Address Block ---
+        if (dto.company.logoUrl) {
+            const fullPath = path.join(process.cwd(), dto.company.logoUrl);
+            if (fs.existsSync(fullPath)) {
+                const imageId = workbook.addImage({
+                    base64: fs.readFileSync(fullPath).toString('base64'),
+                    extension: 'png',
+                });
+                sheet.getRow(currentRow).height = 45; // Make room for logo
+                sheet.addImage(imageId, {
+                    tl: { col: 4.5, row: currentRow - 1 }, // Centered horizontally
+                    ext: { width: 140, height: 40 }
+                });
+                currentRow++;
+            }
+        }
 
-        sheet.getCell(`H${currentRow}`).value = "DOCUMENT INFO:";
-        sheet.getCell(`H${currentRow}`).font = { bold: true };
+        sheet.mergeCells(`A${currentRow}:K${currentRow}`);
+        const addrCell = sheet.getCell(`A${currentRow}`);
+        addrCell.value = `${dto.company.address}, ${dto.company.city}, ${dto.company.state} - ${dto.company.pincode}.`;
+        addrCell.font = { size: 9 };
+        addrCell.alignment = { horizontal: "center" };
         currentRow++;
 
-        sheet.getCell(`B${currentRow}`).value = dto.company.address;
-        // Map left info
-        dto.documentInfoLeft.forEach((info, i) => {
-            sheet.getCell(`H${currentRow + i}`).value = info.label;
-            sheet.getCell(`I${currentRow + i}`).value = info.value;
-        });
-        // Map right info
-        dto.documentInfoRight.forEach((info, i) => {
-            sheet.getCell(`J${currentRow + i}`).value = info.label;
-            sheet.getCell(`K${currentRow + i}`).value = info.value;
-        });
+        if (dto.company.phone || dto.company.email) {
+            sheet.mergeCells(`A${currentRow}:K${currentRow}`);
+            const contactCell = sheet.getCell(`A${currentRow}`);
+            contactCell.value = `Phone No : ${dto.company.phone || ''}  E-mail : ${dto.company.email || ''}`;
+            contactCell.font = { size: 9 };
+            contactCell.alignment = { horizontal: "center" };
+            currentRow++;
+        }
 
-        const companyInfoEndRow = currentRow + Math.max(0, dto.documentInfoLeft.length - 1, dto.documentInfoRight.length - 1);
-        applyBoxBorder(sheet, 4, 1, companyInfoEndRow, 11, 'medium');
+        // Outer header border just to group the top section neatly like PDF
+        applyBoxBorder(sheet, 1, 1, currentRow - 1, 11, 'medium');
+        currentRow++; // 1 row gap
 
-        currentRow = companyInfoEndRow + 2; // 1 row gap
-
-        // IRN Details
+        // --- IRN Details ---
         if (dto.irn) {
             const irnStartRow = currentRow;
             sheet.getCell(`A${currentRow}`).value = "e-Invoice Details";
@@ -119,9 +132,8 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
                     base64: base64Image,
                     extension: 'png',
                 });
-                // Place QR code image over K column, make it larger based on feedback
                 sheet.addImage(imageId, {
-                    tl: { col: 10, row: irnStartRow }, // K column, aligned with section top
+                    tl: { col: 10, row: irnStartRow }, // K column
                     ext: { width: 110, height: 110 }
                 });
             }
@@ -130,7 +142,33 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
             currentRow = Math.max(currentRow, irnStartRow + 7) + 1; // 1 row gap
         }
 
-        // Buyer Info
+        // --- Company Info vs Document Info ---
+        const docInfoStartRow = currentRow;
+        sheet.getCell(`A${currentRow}`).value = "FROM:";
+        sheet.getCell(`A${currentRow}`).font = { bold: true };
+        sheet.getCell(`B${currentRow}`).value = dto.company.legalName || dto.company.name;
+
+        sheet.getCell(`H${currentRow}`).value = "DOCUMENT INFO:";
+        sheet.getCell(`H${currentRow}`).font = { bold: true };
+        currentRow++;
+
+        sheet.getCell(`B${currentRow}`).value = dto.company.address;
+        // Map left info
+        dto.documentInfoLeft.forEach((info, i) => {
+            sheet.getCell(`H${currentRow + i}`).value = info.label;
+            sheet.getCell(`I${currentRow + i}`).value = info.value;
+        });
+        // Map right info
+        dto.documentInfoRight.forEach((info, i) => {
+            sheet.getCell(`J${currentRow + i}`).value = info.label;
+            sheet.getCell(`K${currentRow + i}`).value = info.value;
+        });
+
+        const docInfoEndRow = currentRow + Math.max(0, dto.documentInfoLeft.length - 1, dto.documentInfoRight.length - 1);
+        applyBoxBorder(sheet, docInfoStartRow, 1, docInfoEndRow, 11, 'medium');
+        currentRow = docInfoEndRow + 2; // 1 row gap
+
+        // --- Buyer Info ---
         if (dto.buyer) {
             const buyerStartRow = currentRow;
             sheet.getCell(`A${currentRow}`).value = "BILL TO:";
