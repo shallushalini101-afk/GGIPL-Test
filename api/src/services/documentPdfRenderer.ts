@@ -390,8 +390,8 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     // --- Items Table ---
     const showQuantityColumn = !dto.hideQuantityColumn;
     const cw = showQuantityColumn
-      ? [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60]
-      : [20, 105, 44, 30, 45, 55, 55, 55, 55, 46];
+      ? [20, 110, 45, 25, 30, 45, 55, 55, 55, 55, 60] // total: 555
+      : [20, 140, 54, 30, 55, 65, 65, 65, 61]; // total: 555
     const primaryTaxItem = dto.items.find((it) => Number(it.taxableAmount || 0) > 0) || dto.items[0];
     const fmtRate = (rate: number | undefined) => {
       const n = Number(rate || 0);
@@ -401,9 +401,11 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const cgstHeader = `CGST @ ${fmtRate(primaryTaxItem?.cgstRate)}%`;
     const sgstHeader = `SGST @ ${fmtRate(primaryTaxItem?.sgstRate)}%`;
     const igstHeader = `IGST @ ${fmtRate(primaryTaxItem?.igstRate)}%`;
+
+    // Removed Price column when showQuantityColumn is false
     const headers = showQuantityColumn
       ? ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"]
-      : ["Sl No.", "Item Description", "HSN/SAC Code", "Unit", "Price", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"];
+      : ["Sl No.", "Item Description", "HSN/SAC Code", "Unit", "Taxable Value", cgstHeader, sgstHeader, igstHeader, "Total"];
 
     const tableHeaderHeight = 30;
     doc.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight).stroke();
@@ -478,7 +480,6 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
           item.description,
           item.hsnSac,
           item.unit,
-          rupee(item.rate),
           rupee(item.taxableAmount),
           rupee(calcCgst(item)),
           rupee(calcSgst(item)),

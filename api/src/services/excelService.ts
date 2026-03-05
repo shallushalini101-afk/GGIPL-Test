@@ -95,7 +95,11 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
     }
 
     // Items Table Header
-    const headers = ["Sl No.", "Description", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable", "CGST", "SGST", "IGST", "Total"];
+    const showQuantityColumn = !dto.hideQuantityColumn;
+    const headers = showQuantityColumn
+        ? ["Sl No.", "Description", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable", "CGST", "SGST", "IGST", "Total"]
+        : ["Sl No.", "Description", "HSN/SAC", "Unit", "Taxable", "CGST", "SGST", "IGST", "Total"];
+
     sheet.getRow(currentRow).values = headers;
     sheet.getRow(currentRow).font = { bold: true };
     sheet.getRow(currentRow).eachCell((cell) => {
@@ -106,19 +110,33 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
     // Items
     dto.items.forEach((item, idx) => {
         const row = sheet.getRow(currentRow);
-        row.values = [
-            idx + 1,
-            item.description,
-            item.hsnSac,
-            item.quantity,
-            item.unit,
-            item.rate,
-            item.taxableAmount,
-            item.cgstAmount ?? (item.taxableAmount * item.cgstRate / 100),
-            item.sgstAmount ?? (item.taxableAmount * item.sgstRate / 100),
-            item.igstAmount ?? (item.taxableAmount * item.igstRate / 100),
-            item.totalAmount ?? (item.taxableAmount + (item.cgstAmount ?? 0) + (item.sgstAmount ?? 0) + (item.igstAmount ?? 0))
-        ];
+        const rowVals = showQuantityColumn
+            ? [
+                idx + 1,
+                item.description,
+                item.hsnSac,
+                item.quantity,
+                item.unit,
+                item.rate,
+                item.taxableAmount,
+                item.cgstAmount ?? (item.taxableAmount * item.cgstRate / 100),
+                item.sgstAmount ?? (item.taxableAmount * item.sgstRate / 100),
+                item.igstAmount ?? (item.taxableAmount * item.igstRate / 100),
+                item.totalAmount ?? (item.taxableAmount + (item.cgstAmount ?? 0) + (item.sgstAmount ?? 0) + (item.igstAmount ?? 0))
+            ]
+            : [
+                idx + 1,
+                item.description,
+                item.hsnSac,
+                item.unit,
+                item.taxableAmount,
+                item.cgstAmount ?? (item.taxableAmount * item.cgstRate / 100),
+                item.sgstAmount ?? (item.taxableAmount * item.sgstRate / 100),
+                item.igstAmount ?? (item.taxableAmount * item.igstRate / 100),
+                item.totalAmount ?? (item.taxableAmount + (item.cgstAmount ?? 0) + (item.sgstAmount ?? 0) + (item.igstAmount ?? 0))
+            ];
+
+        row.values = rowVals;
         currentRow++;
     });
 
