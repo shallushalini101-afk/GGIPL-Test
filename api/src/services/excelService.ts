@@ -73,11 +73,11 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
             // Place QR code image over K column, make it larger based on feedback
             sheet.addImage(imageId, {
                 tl: { col: 10, row: currentRow - 3 }, // K column, aligned with Ack Date
-                ext: { width: 100, height: 100 }
+                ext: { width: 130, height: 130 }
             });
         }
 
-        currentRow += Math.max(2, 6); // ensure we clear both the text and the height of the image
+        currentRow += Math.max(2, 7); // ensure we clear both the text and the height of the image
     }
 
     // Buyer Info
