@@ -1,4 +1,5 @@
 import { Workbook } from "exceljs";
+import QRCode from "qrcode";
 import { DocumentPdfDTO, DocumentPdfItem } from "./documentPdfRenderer";
 
 export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer> {
@@ -59,7 +60,24 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
 
         sheet.getCell(`A${currentRow}`).value = "IRN No:";
         sheet.getCell(`B${currentRow}`).value = dto.irn.irnNumber;
-        currentRow += 2;
+
+        // Embed QR Code
+        const qrValue = dto.irn.signedQr || dto.irn.irnNumber;
+        if (qrValue) {
+            const qrDataUrl = await QRCode.toDataURL(qrValue);
+            const base64Image = qrDataUrl.replace(/^data:image\/png;base64,/, "");
+            const imageId = workbook.addImage({
+                base64: base64Image,
+                extension: 'png',
+            });
+            // Place QR code image over K column
+            sheet.addImage(imageId, {
+                tl: { col: 10, row: currentRow - 3 }, // K column, aligned with Ack Date
+                ext: { width: 60, height: 60 }
+            });
+        }
+
+        currentRow += Math.max(2, 4); // ensure we clear both the text and the height of the image
     }
 
     // Buyer Info
