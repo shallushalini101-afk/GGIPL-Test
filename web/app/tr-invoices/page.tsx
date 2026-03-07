@@ -307,8 +307,3 @@ export default function TravelInvoicesPage() {
     </AppShell>
   );
 }
-        </div >
-      </div >
-    </AppShell >
-  );
-}
