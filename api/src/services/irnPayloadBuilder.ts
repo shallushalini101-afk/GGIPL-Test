@@ -16,6 +16,8 @@ type IrnPayloadItem = {
   CgstAmt: number;
   SgstAmt: number;
   IgstAmt: number;
+  CesAmt: number;
+  StateCesAmt: number;
   OthChrg: number;
   TotItemVal: number;
 };
@@ -112,6 +114,8 @@ export function buildIrnPayload(
       CgstAmt: cgstAmt,
       SgstAmt: sgstAmt,
       IgstAmt: igstAmt,
+      CesAmt: 0,
+      StateCesAmt: 0,
       OthChrg: 0,
       TotItemVal: totItemVal,
     };
@@ -172,6 +176,8 @@ export function buildIrnPayload(
       CgstVal: cgstVal,
       SgstVal: sgstVal,
       IgstVal: igstVal,
+      CesVal: 0,
+      StCesVal: 0,
       Discount: invoiceDiscount,
       OthChrg: othChrg,
       RndOffAmt: rndOffAmt,
@@ -287,6 +293,8 @@ export function buildTravelInvoiceIrnPayload(
       CgstAmt: cgstAmount,
       SgstAmt: sgstAmount,
       IgstAmt: 0,
+      CesAmt: 0,
+      StateCesAmt: 0,
       TotItemVal: preciseTotal,
     },
   ];
@@ -337,6 +345,8 @@ export function buildTravelInvoiceIrnPayload(
       CgstVal: cgstAmount,
       SgstVal: sgstAmount,
       IgstVal: 0,
+      CesVal: 0,
+      StCesVal: 0,
       Discount: 0,
       OthChrg: 0,
       RndOffAmt: rndOffAmt,
