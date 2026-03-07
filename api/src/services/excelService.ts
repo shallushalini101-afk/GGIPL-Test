@@ -2,7 +2,7 @@ import { Workbook, Worksheet, Borders } from "exceljs";
 import QRCode from "qrcode";
 import fs from "fs";
 import path from "path";
-import { DocumentPdfDTO, DocumentPdfItem } from "./documentPdfRenderer";
+import { DocumentPdfDTO, DocumentPdfItem, DocumentPdfParty } from "./documentPdfRenderer";
 
 function applyBoxBorder(sheet: Worksheet, startRow: number, startCol: number, endRow: number, endCol: number, style: 'thin' | 'medium' = 'medium') {
     for (let r = startRow; r <= endRow; r++) {
@@ -32,44 +32,43 @@ function applyGridBorder(sheet: Worksheet, startRow: number, startCol: number, e
 export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer> {
     const workbook = new Workbook();
 
-    // Use the same copy labels as the PDF (Original, Duplicate, etc.)
     const copyLabels = dto.copyLabels && dto.copyLabels.length > 0
         ? dto.copyLabels
         : [dto.copyLabel || "ORIGINAL"];
 
     for (const copyLabel of copyLabels) {
-        // Name the tab based on the title and copy label
         let tabName = dto.title || "Export";
         if (copyLabels.length > 1) {
             tabName = `${tabName} - ${copyLabel}`;
         }
-        // Excel worksheet names can't exceed 31 chars
         const sheet = workbook.addWorksheet(tabName.substring(0, 31));
 
-        // Title
+        // Fixed 11-column grid mirroring PDF content width
+        // A=20, B=110, C=45, D=25, E=30, F=45, G=55, H=55, I=55, J=55, K=60 (Standard matching cw)
+
+        // --- Header Section ---
         sheet.mergeCells("A1:K1");
         const titleCell = sheet.getCell("A1");
-        // Center the title normally
         titleCell.value = dto.title;
-        titleCell.font = { bold: true, size: 14 };
-        titleCell.alignment = { horizontal: "center" };
+        titleCell.font = { bold: true, size: 10 };
+        titleCell.alignment = { horizontal: "center", vertical: "middle" };
+        applyBoxBorder(sheet, 1, 1, 1, 11, 'thin');
 
-        // Copy Label indicator in top right
         sheet.getCell("K1").value = `${copyLabel} COPY`;
-        sheet.getCell("K1").font = { bold: true, size: 10 };
+        sheet.getCell("K1").font = { bold: true, size: 9 };
         sheet.getCell("K1").alignment = { horizontal: "right" };
 
-        // Subtitle
         sheet.mergeCells("A2:K2");
         const subtitleCell = sheet.getCell("A2");
         subtitleCell.value = dto.subtitle || "";
-        subtitleCell.font = { italic: true };
-        subtitleCell.alignment = { horizontal: "center" };
+        subtitleCell.font = { size: 8 };
+        subtitleCell.alignment = { horizontal: "center", vertical: "middle" };
+        applyBoxBorder(sheet, 2, 1, 2, 11, 'thin');
 
-        let currentRow = 4;
-        const documentStartRow = 1;
+        let currentRow = 3;
 
-        // --- Logo and Centered Address Block ---
+        // --- Company Info Section (Centered) ---
+        const companyStartRow = currentRow;
         if (dto.company.logoUrl) {
             const fullPath = path.join(process.cwd(), dto.company.logoUrl);
             if (fs.existsSync(fullPath)) {
@@ -77,12 +76,13 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
                     base64: fs.readFileSync(fullPath).toString('base64'),
                     extension: 'png',
                 });
-                sheet.getRow(currentRow).height = 45; // Make room for logo
+                sheet.getRow(currentRow).height = 40;
+                // Center conceptually - K is col 11. Center is col 6.
                 sheet.addImage(imageId, {
-                    tl: { col: 4.5, row: currentRow - 1 }, // Centered horizontally
+                    tl: { col: 4.5, row: currentRow - 1 },
                     ext: { width: 140, height: 40 }
                 });
-                currentRow++;
+                currentRow += 2;
             }
         }
 
@@ -93,37 +93,46 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         addrCell.alignment = { horizontal: "center" };
         currentRow++;
 
-        if (dto.company.phone || dto.company.email) {
-            sheet.mergeCells(`A${currentRow}:K${currentRow}`);
-            const contactCell = sheet.getCell(`A${currentRow}`);
-            contactCell.value = `Phone No : ${dto.company.phone || ''}  E-mail : ${dto.company.email || ''}`;
-            contactCell.font = { size: 9 };
-            contactCell.alignment = { horizontal: "center" };
-            currentRow++;
-        }
+        sheet.mergeCells(`A${currentRow}:K${currentRow}`);
+        const contactCell = sheet.getCell(`A${currentRow}`);
+        contactCell.value = `Phone No : ${dto.company.phone || '-'}  E-mail : ${dto.company.email || '-'}`;
+        contactCell.font = { size: 9 };
+        contactCell.alignment = { horizontal: "center" };
+        currentRow++;
 
-        // Outer header border just to group the top section neatly like PDF
-        applyBoxBorder(sheet, 1, 1, currentRow - 1, 11, 'medium');
-        currentRow++; // 1 row gap
+        applyBoxBorder(sheet, companyStartRow, 1, currentRow - 1, 11, 'thin');
 
-        // --- IRN Details ---
+        // --- IRN Section ---
+        sheet.mergeCells(`A${currentRow}:K${currentRow}`);
+        const sectionTitleCell = sheet.getCell(`A${currentRow}`);
+        sectionTitleCell.value = dto.sectionTitle || "e-Service Invoice details";
+        sectionTitleCell.font = { bold: true, size: 9 };
+        sectionTitleCell.alignment = { horizontal: "center" };
+        applyBoxBorder(sheet, currentRow, 1, currentRow, 11, 'thin');
+        currentRow++;
+
+        const irnStartRow = currentRow;
         if (dto.irn) {
-            const irnStartRow = currentRow;
-            sheet.getCell(`A${currentRow}`).value = "e-Invoice Details";
-            sheet.getCell(`A${currentRow}`).font = { bold: true };
+            sheet.getCell(`A${currentRow}`).value = "Ack No :";
+            sheet.getCell(`A${currentRow}`).font = { bold: true, size: 9 };
+            sheet.getCell(`B${currentRow}`).value = dto.irn.ackNumber || "-";
+            sheet.getCell(`B${currentRow}`).font = { size: 9 };
             currentRow++;
 
-            sheet.getCell(`A${currentRow}`).value = "Ack No:";
-            sheet.getCell(`B${currentRow}`).value = dto.irn.ackNumber;
-
-            sheet.getCell(`H${currentRow}`).value = "Ack Date:";
-            sheet.getCell(`I${currentRow}`).value = dto.irn.ackDate;
+            sheet.getCell(`A${currentRow}`).value = "Ack Date :";
+            sheet.getCell(`A${currentRow}`).font = { bold: true, size: 9 };
+            sheet.getCell(`B${currentRow}`).value = dto.irn.ackDate || "-";
+            sheet.getCell(`B${currentRow}`).font = { size: 9 };
             currentRow++;
 
-            sheet.getCell(`A${currentRow}`).value = "IRN No:";
-            sheet.getCell(`B${currentRow}`).value = dto.irn.irnNumber;
+            sheet.getCell(`A${currentRow}`).value = "IRN No :";
+            sheet.getCell(`A${currentRow}`).font = { bold: true, size: 9 };
+            sheet.mergeCells(`B${currentRow}:J${currentRow + 1}`);
+            sheet.getCell(`B${currentRow}`).value = dto.irn.irnNumber || "-";
+            sheet.getCell(`B${currentRow}`).font = { size: 9 };
+            sheet.getCell(`B${currentRow}`).alignment = { wrapText: true, vertical: "top" };
 
-            // Embed QR Code
+            // QR Code in Col K (last col)
             const qrValue = dto.irn.signedQr || dto.irn.irnNumber;
             if (qrValue) {
                 const qrDataUrl = await QRCode.toDataURL(qrValue);
@@ -133,186 +142,245 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
                     extension: 'png',
                 });
                 sheet.addImage(imageId, {
-                    tl: { col: 10, row: irnStartRow }, // K column
-                    ext: { width: 110, height: 110 }
+                    tl: { col: 10, row: irnStartRow },
+                    ext: { width: 80, height: 80 }
                 });
             }
-
-            applyBoxBorder(sheet, irnStartRow, 1, Math.max(currentRow, irnStartRow + 6), 11, 'medium');
-            currentRow = Math.max(currentRow, irnStartRow + 7) + 1; // 1 row gap
         }
+        currentRow = irnStartRow + 6;
+        applyBoxBorder(sheet, irnStartRow, 1, currentRow - 1, 11, 'thin');
 
-        // --- Company Info vs Document Info ---
-        const docInfoStartRow = currentRow;
-        sheet.getCell(`A${currentRow}`).value = "FROM:";
-        sheet.getCell(`A${currentRow}`).font = { bold: true };
-        sheet.getCell(`B${currentRow}`).value = dto.company.legalName || dto.company.name;
+        // --- Metadata Grid (3 Columns) ---
+        const metaStartRow = currentRow;
+        const gridHeight = 4; // Matching row items
 
-        sheet.getCell(`H${currentRow}`).value = "DOCUMENT INFO:";
-        sheet.getCell(`H${currentRow}`).font = { bold: true };
+        // Setup Grid structure
+        applyBoxBorder(sheet, metaStartRow, 1, metaStartRow + gridHeight - 1, 11, 'thin');
+        sheet.getRow(metaStartRow).border = { bottom: { style: 'thin' } }; // Internal breaks
+
+        // Help with Column Spacing for the 3-col meta view
+        // Col 1: A-D, Col 2: E-G, Col 3: H-K
+
+        // Col 1 Data
+        let my = metaStartRow;
+        const fontB = { bold: true, size: 8 };
+        const fontN = { size: 8 };
+
+        sheet.getCell(`A${my}`).value = "GSTIN No"; sheet.getCell(`A${my}`).font = fontB;
+        sheet.getCell(`B${my}`).value = `: ${dto.company.gstin || '-'}`; sheet.getCell(`B${my}`).font = fontN;
+        my++;
+        sheet.getCell(`A${my}`).value = dto.invoiceNumber ? "Invoice No" : (dto.creditNoteNumber ? "Credit Note No" : "Document No");
+        sheet.getCell(`A${my}`).font = fontB;
+        sheet.getCell(`B${my}`).value = `: ${dto.invoiceNumber || dto.creditNoteNumber || dto.debitNoteNumber || '-'}`;
+        sheet.getCell(`B${my}`).font = fontN;
+        my++;
+        sheet.getCell(`A${my}`).value = "P.O. No."; sheet.getCell(`A${my}`).font = fontB;
+        sheet.getCell(`B${my}`).value = `: ${dto.poNumber || '-'}`; sheet.getCell(`B${my}`).font = fontN;
+        my++;
+        sheet.getCell(`A${my}`).value = "D.C. No."; sheet.getCell(`A${my}`).font = fontB;
+        sheet.getCell(`B${my}`).value = `: -`; sheet.getCell(`B${my}`).font = fontN;
+
+        // Col 2 Data
+        my = metaStartRow;
+        sheet.getCell(`E${my}`).value = "PAN No"; sheet.getCell(`E${my}`).font = fontB;
+        sheet.getCell(`F${my}`).value = `: ${dto.company.pan || '-'}`; sheet.getCell(`F${my}`).font = fontN;
+        my++;
+        sheet.getCell(`E${my}`).value = "Date"; sheet.getCell(`E${my}`).font = fontB;
+        sheet.getCell(`F${my}`).value = `: ${dto.invoiceDate || dto.creditNoteDate || dto.debitNoteDate || '-'}`;
+        sheet.getCell(`F${my}`).font = fontN;
+        my++;
+        sheet.getCell(`E${my}`).value = "P.O. Date"; sheet.getCell(`E${my}`).font = fontB;
+        sheet.getCell(`F${my}`).value = `: ${dto.poDate || '-'}`; sheet.getCell(`F${my}`).font = fontN;
+        my++;
+        sheet.getCell(`E${my}`).value = "D.C. Date"; sheet.getCell(`E${my}`).font = fontB;
+        sheet.getCell(`F${my}`).value = `: -`; sheet.getCell(`F${my}`).font = fontN;
+
+        // Col 3 Data
+        my = metaStartRow;
+        sheet.getCell(`H${my}`).value = "Range"; sheet.getCell(`H${my}`).font = fontB;
+        sheet.getCell(`I${my}`).value = `: ${dto.company.gstRange || '-'}`; sheet.getCell(`I${my}`).font = fontN;
+        my++;
+        sheet.getCell(`H${my}`).value = "Division"; sheet.getCell(`H${my}`).font = fontB;
+        sheet.getCell(`I${my}`).value = `: ${dto.company.gstDivision || '-'}`; sheet.getCell(`I${my}`).font = fontN;
+        my++;
+        sheet.getCell(`H${my}`).value = "Commissionerate"; sheet.getCell(`H${my}`).font = fontB;
+        sheet.getCell(`I${my}`).value = `: ${dto.company.gstCommissionerate || '-'}`; sheet.getCell(`I${my}`).font = fontN;
+        my++;
+        sheet.getCell(`H${my}`).value = "Vehicle No"; sheet.getCell(`H${my}`).font = fontB;
+        sheet.getCell(`I${my}`).value = `: -`; sheet.getCell(`I${my}`).font = fontN;
+
+        currentRow = metaStartRow + gridHeight;
+
+        // --- Buyer / Consignee Section ---
+        sheet.mergeCells(`A${currentRow}:F${currentRow}`);
+        sheet.getCell(`A${currentRow}`).value = "Details of Buyer(Bill To)";
+        sheet.getCell(`A${currentRow}`).font = fontB;
+        sheet.getCell(`A${currentRow}`).alignment = { horizontal: "center" };
+
+        sheet.mergeCells(`G${currentRow}:K${currentRow}`);
+        sheet.getCell(`G${currentRow}`).value = "Details of Consignee (Ship to)";
+        sheet.getCell(`G${currentRow}`).font = fontB;
+        sheet.getCell(`G${currentRow}`).alignment = { horizontal: "center" };
+        applyBoxBorder(sheet, currentRow, 1, currentRow, 11, 'thin');
         currentRow++;
 
-        sheet.getCell(`B${currentRow}`).value = dto.company.address;
-        // Map left info
-        dto.documentInfoLeft.forEach((info, i) => {
-            sheet.getCell(`H${currentRow + i}`).value = info.label;
-            sheet.getCell(`I${currentRow + i}`).value = info.value;
-        });
-        // Map right info
-        dto.documentInfoRight.forEach((info, i) => {
-            sheet.getCell(`J${currentRow + i}`).value = info.label;
-            sheet.getCell(`K${currentRow + i}`).value = info.value;
-        });
+        const partyStartRow = currentRow;
+        const renderExcelParty = (party: DocumentPdfParty | undefined, col: string, nameCol: string) => {
+            if (!party) return;
+            let py = partyStartRow;
+            sheet.getCell(`${col}${py}`).value = "Name"; sheet.getCell(`${col}${py}`).font = fontB;
+            sheet.getCell(`${nameCol}${py}`).value = `: ${party.name}`; sheet.getCell(`${nameCol}${py}`).font = fontN;
+            py++;
+            sheet.getCell(`${col}${py}`).value = "Address"; sheet.getCell(`${col}${py}`).font = fontB;
+            sheet.getCell(`${nameCol}${py}`).value = `: ${party.address}, ${party.city}`; sheet.getCell(`${nameCol}${py}`).font = fontN;
+            sheet.getCell(`${nameCol}${py}`).alignment = { wrapText: true };
+            py++;
+            sheet.getCell(`${col}${py}`).value = "State"; sheet.getCell(`${col}${py}`).font = fontB;
+            sheet.getCell(`${nameCol}${py}`).value = `: ${party.state} (Code: ${party.stateCode})`; sheet.getCell(`${nameCol}${py}`).font = fontN;
+            py++;
+            sheet.getCell(`${col}${py}`).value = "GSTIN No"; sheet.getCell(`${col}${py}`).font = fontB;
+            sheet.getCell(`${nameCol}${py}`).value = `: ${party.gstin}`; sheet.getCell(`${nameCol}${py}`).font = fontN;
+        };
 
-        const docInfoEndRow = currentRow + Math.max(0, dto.documentInfoLeft.length - 1, dto.documentInfoRight.length - 1);
-        applyBoxBorder(sheet, docInfoStartRow, 1, docInfoEndRow, 11, 'medium');
-        currentRow = docInfoEndRow + 2; // 1 row gap
+        renderExcelParty(dto.buyer, 'A', 'B');
+        renderExcelParty(dto.consignee || dto.buyer, 'G', 'H');
 
-        // --- Buyer Info ---
-        if (dto.buyer) {
-            const buyerStartRow = currentRow;
-            sheet.getCell(`A${currentRow}`).value = "BILL TO:";
-            sheet.getCell(`A${currentRow}`).font = { bold: true };
-            sheet.getCell(`B${currentRow}`).value = dto.buyer.name;
-            currentRow++;
-            sheet.getCell(`B${currentRow}`).value = dto.buyer.address;
-            currentRow++;
-            sheet.getCell(`B${currentRow}`).value = `${dto.buyer.city}, ${dto.buyer.state} - ${dto.buyer.pincode}`;
-            currentRow++;
-            sheet.getCell(`B${currentRow}`).value = `GSTIN: ${dto.buyer.gstin}`;
+        currentRow = partyStartRow + 5;
+        applyBoxBorder(sheet, partyStartRow - 1, 1, currentRow - 1, 11, 'thin');
+        sheet.getRow(partyStartRow - 1).border = { bottom: { style: 'thin' } };
 
-            applyBoxBorder(sheet, buyerStartRow, 1, currentRow, 11, 'medium');
-            currentRow += 2; // 1 row gap (currentRow was at last data row, so +2 means skip 1 row before table)
-        }
-
-        // Items Table Header
+        // --- Items Table ---
         const showQuantityColumn = !dto.hideQuantityColumn;
         const headers = showQuantityColumn
-            ? ["Sl No.", "Description", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable", "CGST", "SGST", "IGST", "Total"]
-            : ["Sl No.", "Description", "HSN/SAC", "Unit", "Taxable", "CGST", "SGST", "IGST", "Total"];
+            ? ["Sl No.", "Item Description", "HSN/SAC Code", "Qty", "Unit", "Price", "Taxable Value", "CGST", "SGST", "IGST", "Total"]
+            : ["Sl No.", "Item Description", "HSN/SAC Code", "Unit", "Taxable Value", "CGST", "SGST", "IGST", "Total"];
 
-        const maxCol = headers.length;
-
-        sheet.getRow(currentRow).values = headers;
-        sheet.getRow(currentRow).font = { bold: true };
-        const tableStartRow = currentRow;
+        const headerRow = sheet.getRow(currentRow);
+        headerRow.values = headers;
+        headerRow.font = fontB;
+        headerRow.alignment = { horizontal: "center" };
+        applyGridBorder(sheet, currentRow, 1, currentRow, headers.length);
         currentRow++;
 
-        // Items
+        const tableStartRow = currentRow;
         dto.items.forEach((item, idx) => {
             const row = sheet.getRow(currentRow);
+            const cgst = item.cgstAmount ?? (item.taxableAmount * item.cgstRate / 100);
+            const sgst = item.sgstAmount ?? (item.taxableAmount * item.sgstRate / 100);
+            const igst = item.igstAmount ?? (item.taxableAmount * item.igstRate / 100);
+            const total = item.totalAmount ?? (item.taxableAmount + cgst + sgst + igst);
+
             const rowVals = showQuantityColumn
-                ? [
-                    idx + 1,
-                    item.description,
-                    item.hsnSac,
-                    item.quantity,
-                    item.unit,
-                    item.rate,
-                    item.taxableAmount,
-                    item.cgstAmount ?? (item.taxableAmount * item.cgstRate / 100),
-                    item.sgstAmount ?? (item.taxableAmount * item.sgstRate / 100),
-                    item.igstAmount ?? (item.taxableAmount * item.igstRate / 100),
-                    item.totalAmount ?? (item.taxableAmount + (item.cgstAmount ?? 0) + (item.sgstAmount ?? 0) + (item.igstAmount ?? 0))
-                ]
-                : [
-                    idx + 1,
-                    item.description,
-                    item.hsnSac,
-                    item.unit,
-                    item.taxableAmount,
-                    item.cgstAmount ?? (item.taxableAmount * item.cgstRate / 100),
-                    item.sgstAmount ?? (item.taxableAmount * item.sgstRate / 100),
-                    item.igstAmount ?? (item.taxableAmount * item.igstRate / 100),
-                    item.totalAmount ?? (item.taxableAmount + (item.cgstAmount ?? 0) + (item.sgstAmount ?? 0) + (item.igstAmount ?? 0))
-                ];
+                ? [idx + 1, item.description, item.hsnSac, item.quantity, item.unit, item.rate, item.taxableAmount, cgst, sgst, igst, total]
+                : [idx + 1, item.description, item.hsnSac, item.unit, item.taxableAmount, cgst, sgst, igst, total];
 
             row.values = rowVals;
+            row.font = fontN;
             currentRow++;
         });
 
-        // Apply grid borders to entire table including items
-        applyGridBorder(sheet, tableStartRow, 1, Math.max(currentRow - 1, tableStartRow), maxCol);
-        // Overwrite outer border with medium
-        applyBoxBorder(sheet, tableStartRow, 1, Math.max(currentRow - 1, tableStartRow), maxCol, 'medium');
-
-        currentRow += 2; // 1 row gap
-
-        const totalsStartRow = currentRow;
-        // Totals
-        dto.totals.forEach((total) => {
-            sheet.getCell(`${showQuantityColumn ? 'J' : 'H'}${currentRow}`).value = total.label;
-            sheet.getCell(`${showQuantityColumn ? 'K' : 'I'}${currentRow}`).value = total.amount;
-            if (total.bold) {
-                sheet.getCell(`${showQuantityColumn ? 'J' : 'H'}${currentRow}`).font = { bold: true };
-                sheet.getCell(`${showQuantityColumn ? 'K' : 'I'}${currentRow}`).font = { bold: true };
+        // Fill empty rows to mimic PDF table height if needed
+        const minRows = 10;
+        const itemsFilled = dto.items.length;
+        if (itemsFilled < minRows) {
+            for (let i = itemsFilled; i < minRows; i++) {
+                currentRow++;
             }
+        }
+
+        applyGridBorder(sheet, tableStartRow - 1, 1, currentRow - 1, headers.length);
+
+        // --- Totals ---
+        const totalTaxable = dto.items.reduce((sum, it) => sum + Number(it.taxableAmount || 0), 0);
+        const totalCgst = dto.items.reduce((sum, it) => sum + (it.cgstAmount ?? (it.taxableAmount * it.cgstRate / 100)), 0);
+        const totalSgst = dto.items.reduce((sum, it) => sum + (it.sgstAmount ?? (it.taxableAmount * it.sgstRate / 100)), 0);
+        const totalIgst = dto.items.reduce((sum, it) => sum + (it.igstAmount ?? (it.taxableAmount * it.igstRate / 100)), 0);
+        const grandTotal = dto.items.reduce((sum, it) => {
+            const cgst = it.cgstAmount ?? (it.taxableAmount * it.cgstRate / 100);
+            const sgst = it.sgstAmount ?? (it.taxableAmount * it.sgstRate / 100);
+            const igst = it.igstAmount ?? (it.taxableAmount * it.igstRate / 100);
+            return sum + it.taxableAmount + cgst + sgst + igst;
+        }, 0);
+
+        // Word Boxes
+        sheet.mergeCells(`A${currentRow}:G${currentRow}`);
+        sheet.getCell(`A${currentRow}`).value = "Tax Payable (In Words) :";
+        sheet.getCell(`A${currentRow}`).font = fontB;
+
+        const summaryStartCol = showQuantityColumn ? 8 : 6;
+        sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).value = "Taxable Value";
+        sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).alignment = { horizontal: "right" };
+        sheet.getCell(`K${currentRow}`).value = totalTaxable;
+        sheet.getCell(`K${currentRow}`).font = fontB;
+        currentRow++;
+
+        sheet.mergeCells(`A${currentRow}:G${currentRow + 1}`);
+        sheet.getCell(`A${currentRow}`).value = ` : ${dto.amountInWords || ''}`; // Use explicit amount in words if provided
+        sheet.getCell(`A${currentRow}`).font = fontN;
+        sheet.getCell(`A${currentRow}`).alignment = { wrapText: true, vertical: "top" };
+
+        if (totalIgst > 0) {
+            sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).value = "IGST Total";
+            sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).alignment = { horizontal: "right" };
+            sheet.getCell(`K${currentRow}`).value = totalIgst;
             currentRow++;
-        });
-
-        if (dto.totals.length > 0) {
-            applyBoxBorder(sheet, totalsStartRow, showQuantityColumn ? 10 : 8, currentRow - 1, showQuantityColumn ? 11 : 9, 'medium');
+        } else {
+            sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).value = "CGST Total";
+            sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).alignment = { horizontal: "right" };
+            sheet.getCell(`K${currentRow}`).value = totalCgst;
+            currentRow++;
+            sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).value = "SGST Total";
+            sheet.getCell(`${String.fromCharCode(64 + summaryStartCol)}${currentRow}`).alignment = { horizontal: "right" };
+            sheet.getCell(`K${currentRow}`).value = totalSgst;
+            currentRow++;
         }
 
-        currentRow += 2; // 1 row gap
+        sheet.mergeCells(`A${currentRow}:G${currentRow}`);
+        sheet.getCell(`A${currentRow}`).value = "Invoice Total";
+        sheet.getCell(`A${currentRow}`).font = fontB;
+        sheet.getCell(`A${currentRow}`).alignment = { horizontal: "right" };
 
-        const amountInWordsStart = currentRow;
-        sheet.getCell(`A${currentRow}`).value = "Amount in Words:";
-        sheet.getCell(`A${currentRow}`).font = { bold: true };
-        sheet.getCell(`B${currentRow}`).value = dto.amountInWords;
-        applyBoxBorder(sheet, amountInWordsStart, 1, amountInWordsStart, maxCol, 'medium');
+        sheet.getCell(`K${currentRow}`).value = dto.displayTotalAmount ?? grandTotal;
+        sheet.getCell(`K${currentRow}`).font = fontB;
+        currentRow++;
 
-        currentRow += 2; // 1 row gap before extra tables
+        applyBoxBorder(sheet, currentRow - 4, 1, currentRow - 1, 11, 'thin');
 
-        // Extra Tables (for Travel Invoices)
-        if (dto.extraTables && dto.extraTables.length > 0) {
-            dto.extraTables.forEach((table) => {
-                const tableStart = currentRow;
-                sheet.getCell(`A${currentRow}`).value = table.title || "Details";
-                sheet.getCell(`A${currentRow}`).font = { bold: true, size: 12 };
-                currentRow++;
+        // --- Terms & Signature Footer ---
+        const footerStartRow = currentRow + 1;
+        sheet.mergeCells(`A${footerStartRow}:F${footerStartRow + 5}`);
+        const termsCell = sheet.getCell(`A${footerStartRow}`);
+        termsCell.value = "Terms & Conditions:\n1. All disputes subject to Bangalore Jurisdiction.\n2. Interest @24% p.a. charged if not paid on due date.\n3. Certified that particulars are true and correct.";
+        termsCell.font = { size: 7 };
+        termsCell.alignment = { wrapText: true, vertical: "top" };
 
-                const tableHeaders = table.columns;
-                sheet.getRow(currentRow).values = tableHeaders;
-                sheet.getRow(currentRow).font = { bold: true };
-                currentRow++;
+        sheet.mergeCells(`G${footerStartRow}:K${footerStartRow}`);
+        sheet.getCell(`G${footerStartRow}`).value = "For GG Instruments Pvt Ltd";
+        sheet.getCell(`G${footerStartRow}`).font = fontB;
+        sheet.getCell(`G${footerStartRow}`).alignment = { horizontal: "right" };
 
-                table.rows.forEach((row) => {
-                    sheet.getRow(currentRow).values = row;
-                    currentRow++;
-                });
+        currentRow = footerStartRow + 2;
+        sheet.getCell(`G${currentRow}`).value = "Prepared by"; sheet.getCell(`G${currentRow}`).font = fontN;
+        sheet.getCell(`I${currentRow}`).value = "Checked by"; sheet.getCell(`I${currentRow}`).font = fontN;
 
-                applyGridBorder(sheet, tableStart + 1, 1, Math.max(currentRow - 1, tableStart + 1), tableHeaders.length);
-                applyBoxBorder(sheet, tableStart, 1, Math.max(currentRow - 1, tableStart), tableHeaders.length, 'medium');
+        currentRow = footerStartRow + 5;
+        sheet.getCell(`A${currentRow}`).value = "Receiver's signature with seal";
+        sheet.getCell(`A${currentRow}`).font = fontN;
+        sheet.getCell(`A${currentRow}`).alignment = { horizontal: "center" };
 
-                currentRow += 2;
-            });
-        }
+        sheet.getCell(`G${currentRow}`).value = "Authorised Signatory";
+        sheet.getCell(`G${currentRow}`).font = fontN;
+        sheet.getCell(`G${currentRow}`).alignment = { horizontal: "right" };
 
-        const documentEndRow = currentRow - 1; // last written row
+        applyBoxBorder(sheet, footerStartRow, 1, footerStartRow + 5, 11, 'thin');
 
-        // Overall Outer Border for the whole document
-        applyBoxBorder(sheet, documentStartRow, 1, documentEndRow, 11, 'medium');
-
-        // Dynamic Column Widths based on content
-        sheet.columns.forEach((column, i) => {
-            let maxColumnLength = 0;
-            column.eachCell?.({ includeEmpty: false }, (cell) => {
-                const val = cell.value?.toString() || "";
-                // Ignore fully merged rows spanning multiple columns for width calculation
-                if (val.length > maxColumnLength && !cell.isMerged) {
-                    maxColumnLength = val.length;
-                }
-            });
-
-            // Add a little padding, min 10, max 60 so descriptions don't make it infinitely wide
-            column.width = Math.min(60, Math.max(10, maxColumnLength + 2));
-
-            // Specific overrides for aesthetics
-            if (i === 1) column.width = Math.max(40, column.width!); // Description col
+        // Column Widths matching PDF CW ratios approximately
+        const widths = [4, 40, 15, 8, 8, 12, 15, 12, 12, 12, 15];
+        sheet.columns.forEach((col, idx) => {
+            col.width = widths[idx] || 10;
         });
 
-    } // end of copyLabels loop
+    }
 
     const buffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(buffer);
