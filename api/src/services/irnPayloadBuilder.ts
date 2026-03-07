@@ -127,9 +127,11 @@ export function buildIrnPayload(
   const igstVal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.IgstAmt, 0));
   const itemTotal = round2(itemList.reduce((sum: number, item: IrnPayloadItem) => sum + item.TotItemVal, 0));
   const othChrg = 0;
-  const rndOffAmt = 0;
   const invoiceDiscount = 0;
-  const totInvVal = round2(itemTotal - invoiceDiscount + othChrg + rndOffAmt);
+  const preciseTotal = round2(itemTotal - invoiceDiscount + othChrg);
+  const roundedTotal = Math.round(preciseTotal);
+  const rndOffAmt = round2(roundedTotal - preciseTotal);
+  const totInvVal = roundedTotal;
 
   return {
     Version: "1.1",
