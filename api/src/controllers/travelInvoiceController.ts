@@ -451,7 +451,7 @@ export async function downloadTravelInvoicePdf(req: Request, res: Response) {
   // }
   const pdfBuffer = await generateTravelInvoicePdf(id);
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename=travel-invoice-${id}.pdf`);
+  res.setHeader("Content-Disposition", `inline; filename=${invoice.trNumber}.pdf`);
   return res.send(pdfBuffer);
 }
 
@@ -467,7 +467,7 @@ export async function downloadTravelInvoiceExcel(req: Request, res: Response) {
   const excelBuffer = await generateDocumentExcel(dto);
 
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename=travel-invoice-${id}.xlsx`);
+  res.setHeader("Content-Disposition", `attachment; filename=${invoice.trNumber}.xlsx`);
   return res.send(excelBuffer);
 }
 

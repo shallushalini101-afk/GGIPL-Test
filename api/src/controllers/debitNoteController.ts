@@ -166,7 +166,7 @@ export async function downloadDebitNotePdf(req: Request, res: Response) {
   // }
   const pdfBuffer = await generateDebitNotePdf(id);
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename=debit-note-${id}.pdf`);
+  res.setHeader("Content-Disposition", `inline; filename=${note.debitNoteNumber}.pdf`);
   return res.send(pdfBuffer);
 }
 
@@ -182,7 +182,7 @@ export async function downloadDebitNoteExcel(req: Request, res: Response) {
   const excelBuffer = await generateDocumentExcel(dto);
 
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename=debit-note-${id}.xlsx`);
+  res.setHeader("Content-Disposition", `attachment; filename=${note.debitNoteNumber}.xlsx`);
   return res.send(excelBuffer);
 }
 

@@ -348,7 +348,7 @@ export async function downloadInvoicePdf(req: Request, res: Response) {
   // }
   const pdfBuffer = await generateInvoicePdf(id);
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename=invoice-${id}.pdf`);
+  res.setHeader("Content-Disposition", `inline; filename=${invoice.invoiceNumber}.pdf`);
   return res.send(pdfBuffer);
 }
 
@@ -364,7 +364,7 @@ export async function downloadInvoiceExcel(req: Request, res: Response) {
   const excelBuffer = await generateDocumentExcel(dto);
 
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename=invoice-${id}.xlsx`);
+  res.setHeader("Content-Disposition", `attachment; filename=${invoice.invoiceNumber}.xlsx`);
   return res.send(excelBuffer);
 }
 
@@ -380,7 +380,7 @@ export async function regenerateInvoicePdf(req: Request, res: Response) {
   }
   const pdfBuffer = await generateInvoicePdf(id);
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename=invoice-${id}.pdf`);
+  res.setHeader("Content-Disposition", `inline; filename=${invoice.invoiceNumber}.pdf`);
   return res.send(pdfBuffer);
 }
 

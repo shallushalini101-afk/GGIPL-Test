@@ -222,7 +222,7 @@ export async function downloadCreditNotePdf(req: Request, res: Response) {
   // }
   const pdfBuffer = await generateCreditNotePdf(id);
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename=credit-note-${id}.pdf`);
+  res.setHeader("Content-Disposition", `inline; filename=${note.creditNoteNumber}.pdf`);
   return res.send(pdfBuffer);
 }
 
@@ -238,7 +238,7 @@ export async function downloadCreditNoteExcel(req: Request, res: Response) {
   const excelBuffer = await generateDocumentExcel(dto);
 
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename=credit-note-${id}.xlsx`);
+  res.setHeader("Content-Disposition", `attachment; filename=${note.creditNoteNumber}.xlsx`);
   return res.send(excelBuffer);
 }
 
