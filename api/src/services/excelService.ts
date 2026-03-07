@@ -336,8 +336,11 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         const wordsWidthCols = summaryStartCol - 1;
 
         // Tax Words Box
-        sheet.mergeCells(currentRow, 1, currentRow + 2, wordsWidthCols);
-        const taxWordsCell = sheet.getCell(currentRow, 1);
+        const taxStartRow = currentRow;
+        const taxSummaryRows = (totIgst > 0) ? 3 : 4;
+
+        sheet.mergeCells(taxStartRow, 1, taxStartRow + taxSummaryRows - 1, wordsWidthCols);
+        const taxWordsCell = sheet.getCell(taxStartRow, 1);
         taxWordsCell.value = `Tax Payable (In Words) : ${amountToWords(totalTaxAmount)}`;
         taxWordsCell.font = fontN;
         taxWordsCell.alignment = { wrapText: true, vertical: "top" };
@@ -361,7 +364,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
             renderSummaryRow(`SGST TOTAL @ ${fmtRate(primaryTaxItem?.sgstRate)}%`, totSgst);
         }
         renderSummaryRow("Total GST (CGST + SGST)", totalTaxAmount);
-        applyBoxBorder(sheet, currentRow - 4, 1, currentRow - 1, 11);
+        applyBoxBorder(sheet, taxStartRow, 1, currentRow - 1, 11);
 
         // Invoice Word Box
         sheet.mergeCells(currentRow, 1, currentRow + 1, wordsWidthCols);
@@ -382,7 +385,7 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
 
         // --- Footer ---
         const footerStartRow = currentRow;
-        sheet.mergeCells(currentRow, 1, currentRow + 4, 6);
+        sheet.mergeCells(currentRow, 1, currentRow + 3, 6);
         const footerNote = sheet.getCell(currentRow, 1);
         footerNote.value = "Terms & Conditions :\n1. All disputes subject to Bangalore Jurisdiction only.\n2. No Claim for damage of goods will be Considered unless made within 24 hours from receipt of goods.\n3. Interest @24% per annum will be charged, if not paid on due date.\n4. certified that the particulars given above are true and correct.";
         footerNote.font = { size: 6.5 };
@@ -399,13 +402,14 @@ export async function generateDocumentExcel(dto: DocumentPdfDTO): Promise<Buffer
         sheet.getCell(currentRow, 9).value = "Checked by"; sheet.getCell(currentRow, 9).font = fontN;
         currentRow += 3;
 
-        sheet.mergeCells(currentRow, 1, currentRow, 11);
+        sheet.mergeCells(currentRow, 1, currentRow, 6);
         const recSign = sheet.getCell(currentRow, 1);
         recSign.value = "Receiver's signature with seal";
         recSign.font = fontN;
         recSign.alignment = { horizontal: "center" };
 
-        const authSign = sheet.getCell(currentRow, 11);
+        sheet.mergeCells(currentRow, 7, currentRow, 11);
+        const authSign = sheet.getCell(currentRow, 7);
         authSign.value = "Authorised Signatory";
         authSign.font = fontN;
         authSign.alignment = { horizontal: "right" };
