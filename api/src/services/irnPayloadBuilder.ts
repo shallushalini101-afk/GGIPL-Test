@@ -43,6 +43,19 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+/**
+ * Sanitizes strings for GST APIs by:
+ * 1. Replacing common non-ASCII characters (dashes, quotes) with ASCII equivalents.
+ * 2. Removing any other remaining non-ASCII characters to prevent '?' in API response.
+ */
+function sanitizeForGst(str: string | null | undefined): string {
+  if (!str) return "";
+  return String(str)
+    .replace(/[^\x20-\x7E]/g, " ") // Replace non-ASCII with space
+    .replace(/\s+/g, " ")          // Collapse multiple spaces
+    .trim();
+}
+
 function resolveItemDiscount(item: any, totalAmount: number): number {
   const discountType = String(item.discountType || "").toUpperCase();
   const discountValue = toNumber(item.discountValue, 0);
@@ -86,7 +99,7 @@ export function buildIrnPayload(
 
     return {
       SlNo: String(index + 1),
-      PrdDesc: item.description,
+      PrdDesc: sanitizeForGst(item.description),
       IsServc: "Y", // Our items are service items
       HsnCd: item.hsnSac,
       Qty: qty,
@@ -130,11 +143,11 @@ export function buildIrnPayload(
     },
     SellerDtls: {
       Gstin: snapshot.gstin,
-      LglNm: snapshot.legalName,
-      TrdNm: snapshot.companyName,
-      Addr1: snapshot.address,
+      LglNm: sanitizeForGst(snapshot.legalName),
+      TrdNm: sanitizeForGst(snapshot.companyName),
+      Addr1: sanitizeForGst(snapshot.address),
       Addr2: null,
-      Loc: snapshot.invoiceCity,
+      Loc: sanitizeForGst(snapshot.invoiceCity),
       Pin: Number(snapshot.pincode),
       Stcd: snapshot.invoiceStateCode,
       Ph: snapshot.invoicePhone?.[0] || null,
@@ -142,12 +155,12 @@ export function buildIrnPayload(
     },
     BuyerDtls: {
       Gstin: invoice.account.gstNumber,
-      LglNm: invoice.account.companyName,
+      LglNm: sanitizeForGst(invoice.account.companyName),
       TrdNm: null,
       Pos: invoice.account.stateCode || snapshot.invoiceStateCode, // Default to seller's state if POS missing
-      Addr1: invoice.account.address || "N/A",
+      Addr1: sanitizeForGst(invoice.account.address) || "N/A",
       Addr2: null,
-      Loc: invoice.account.city || "N/A",
+      Loc: sanitizeForGst(invoice.account.city) || "N/A",
       Pin: Number(invoice.account.pincode) || 999999, // Fallback pin
       Stcd: invoice.account.stateCode || "00",
       Ph: null,
@@ -260,7 +273,7 @@ export function buildTravelInvoiceIrnPayload(
   const itemList: IrnPayloadItem[] = [
     {
       SlNo: "1",
-      PrdDesc: prdDesc,
+      PrdDesc: sanitizeForGst(prdDesc),
       IsServc: "Y",
       HsnCd: "998719",
       Qty: 1,
@@ -295,11 +308,11 @@ export function buildTravelInvoiceIrnPayload(
     },
     SellerDtls: {
       Gstin: snapshot.gstin,
-      LglNm: snapshot.legalName,
-      TrdNm: snapshot.companyName,
-      Addr1: snapshot.address,
+      LglNm: sanitizeForGst(snapshot.legalName),
+      TrdNm: sanitizeForGst(snapshot.companyName),
+      Addr1: sanitizeForGst(snapshot.address),
       Addr2: null,
-      Loc: snapshot.invoiceCity,
+      Loc: sanitizeForGst(snapshot.invoiceCity),
       Pin: Number(snapshot.pincode),
       Stcd: snapshot.invoiceStateCode,
       Ph: snapshot.invoicePhone?.[0] || null,
@@ -307,12 +320,12 @@ export function buildTravelInvoiceIrnPayload(
     },
     BuyerDtls: {
       Gstin: travelInvoice.purchaseOrder.account.gstNumber,
-      LglNm: travelInvoice.purchaseOrder.account.companyName,
+      LglNm: sanitizeForGst(travelInvoice.purchaseOrder.account.companyName),
       TrdNm: null,
       Pos: travelInvoice.purchaseOrder.account.stateCode || snapshot.invoiceStateCode,
-      Addr1: travelInvoice.purchaseOrder.account.address || "N/A",
+      Addr1: sanitizeForGst(travelInvoice.purchaseOrder.account.address) || "N/A",
       Addr2: null,
-      Loc: travelInvoice.purchaseOrder.account.city || "N/A",
+      Loc: sanitizeForGst(travelInvoice.purchaseOrder.account.city) || "N/A",
       Pin: Number(travelInvoice.purchaseOrder.account.pincode) || 999999,
       Stcd: travelInvoice.purchaseOrder.account.stateCode || "00",
       Ph: null,

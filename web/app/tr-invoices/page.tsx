@@ -8,6 +8,8 @@ import { DataTable } from "../../components/DataTable";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { useToast } from "../../components/ToastProvider";
 import { Plus, Trash2, Eye, Download, Pencil, Send } from "lucide-react";
+import { SearchInput } from "../../components/SearchInput";
+import { highlight } from "../../lib/search";
 import { IconButton } from "../../components/ui/IconButton";
 import { formatBillingMonth, formatDate } from "../../lib/dateUtils";
 import { formatRoundedTotalCurrency } from "../../lib/formatCurrency";
@@ -27,6 +29,7 @@ export default function TravelInvoicesPage() {
   const router = useRouter();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
   const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
   const deriveBillingMonthKey = (inv: any) => {
@@ -42,7 +45,7 @@ export default function TravelInvoicesPage() {
         .map((inv) => deriveBillingMonthKey(inv))
         .filter(Boolean)
     )
-  ).sort((a, b) => b.localeCompare(a));
+  ).sort((a, b) => b.localeCompare(a) as any) as string[];
 
   async function load() {
     setLoading(true);
@@ -138,6 +141,7 @@ export default function TravelInvoicesPage() {
           <div className="section-header">
             <h2 className="section-title">Travel Invoice List</h2>
             <div className="flex items-center gap-3">
+              <SearchInput className="w-full sm:max-w-xs" placeholder="Search Invoice #, PO #, Employee..." value={search} onChange={setSearch} />
               <select
                 className="input w-44"
                 value={billingMonthFilter}
@@ -169,7 +173,7 @@ export default function TravelInvoicesPage() {
                 key: "tr",
                 header: "Invoices",
                 sortable: true,
-                render: (inv) => <span>{withSPrefix(inv.trNumber)}</span>,
+                render: (inv) => <span>{highlight(withSPrefix(inv.trNumber), search)}</span>,
               },
               {
                 key: "po",
@@ -183,10 +187,10 @@ export default function TravelInvoicesPage() {
                       type="button"
                       onClick={() => { router.push(`/purchase-orders/${inv.purchaseOrder.id}`); }}
                     >
-                      {inv.purchaseOrder?.poNumber || "-"}
+                      {highlight(inv.purchaseOrder?.poNumber || "-", search)}
                     </button>
                   ) : (
-                    inv.purchaseOrder?.poNumber || "-"
+                    highlight(inv.purchaseOrder?.poNumber || "-", search)
                   ),
               },
               {
@@ -201,10 +205,10 @@ export default function TravelInvoicesPage() {
                       type="button"
                       onClick={() => { router.push(`/employees/${inv.employeeId}`); }}
                     >
-                      {inv.employee?.name || "-"}
+                      {highlight(inv.employee?.name || "-", search)}
                     </button>
                   ) : (
-                    inv.employee?.name || "-"
+                    highlight(inv.employee?.name || "-", search)
                   ),
               },
               { key: "date", header: "Date", sortable: true, render: (inv) => formatDate(inv.invoiceDate) },
@@ -224,14 +228,14 @@ export default function TravelInvoicesPage() {
                         ? "badge badge-warning"
                         : workflowStatus === "REJECTED" || workflowStatus === "CANCELLED"
                           ? "badge badge-danger"
-                        : "badge badge-muted";
+                          : "badge badge-muted";
                   const irnStatus = String(inv.irnStatus || "IRN_DRAFT");
                   const irnLabel = irnStatus === "IRN_GENERATED" ? "IRN GENERATED" : irnStatus === "IRN_CANCELLED" ? "IRN CANCELLED" : "IRN DRAFT";
                   const irnCls = irnStatus === "IRN_GENERATED" ? "badge badge-success" : irnStatus === "IRN_CANCELLED" ? "badge badge-danger" : "badge badge-muted";
                   return (
                     <div className="flex flex-col gap-1 items-start">
-                      <span className={workflowCls}>{workflowStatus}</span>
-                      <span className={irnCls}>{irnLabel}</span>
+                      <span className={workflowCls}>{highlight(workflowStatus, search)}</span>
+                      <span className={irnCls}>{highlight(irnLabel, search)}</span>
                     </div>
                   );
                 },
@@ -279,10 +283,32 @@ export default function TravelInvoicesPage() {
                 ),
               },
             ]}
-            data={invoices.filter((inv) => !billingMonthFilter || deriveBillingMonthKey(inv) === billingMonthFilter)}
+            data={invoices.filter((inv) => {
+              const q = search.trim().toLowerCase();
+              const billingMonthKey = deriveBillingMonthKey(inv);
+              if (billingMonthFilter && billingMonthKey !== billingMonthFilter) return false;
+              if (!q) return true;
+
+              const workflowStatus = normalizeWorkflowStatus(inv.internalStatus ?? inv.status);
+              const irnStatus = String(inv.irnStatus || "IRN_DRAFT");
+              const irnLabel = irnStatus === "IRN_GENERATED" ? "IRN GENERATED" : irnStatus === "IRN_CANCELLED" ? "IRN CANCELLED" : "IRN DRAFT";
+
+              return [
+                withSPrefix(inv.trNumber),
+                inv.purchaseOrder?.poNumber || "",
+                inv.employee?.name || "",
+                workflowStatus,
+                irnLabel
+              ].some((v) => String(v || "").toLowerCase().includes(q));
+            })}
           />
         </div>
       </div>
     </AppShell>
+  );
+}
+        </div >
+      </div >
+    </AppShell >
   );
 }
