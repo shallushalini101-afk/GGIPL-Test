@@ -274,7 +274,7 @@ export function buildTravelInvoiceIrnPayload(
     : "Travel Service Location";
 
   const itemQty = 1;
-  const itemUnitPrice = subtotal;
+  const itemUnitPrice = taxableWithHandling;
 
   const itemList: IrnPayloadItem[] = [
     {
@@ -285,9 +285,9 @@ export function buildTravelInvoiceIrnPayload(
       Qty: itemQty,
       Unit: "NOS",
       UnitPrice: itemUnitPrice,
-      TotAmt: subtotal,
+      TotAmt: taxableWithHandling,
       Discount: 0,
-      OthChrg: handlingDiscountAmount,
+      OthChrg: 0,
       AssAmt: taxableWithHandling,
       GstRt: round2(cgstRate + sgstRate),
       CgstAmt: cgstAmount,

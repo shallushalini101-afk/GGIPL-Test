@@ -134,7 +134,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       phoneNumber: (account?.phoneNumber || []) as string[],
     },
     poTravelDescription: travelDesc,
-    poUnitPrice: Number(invoice.subtotal),
+    poUnitPrice: (travelItems as any[]).length > 0 ? Number((travelItems[0] as any).unitPrice) : 0,
     poQuantity: 1,
     poUnit: "NOS",
     irn: invoice.irnRecord
