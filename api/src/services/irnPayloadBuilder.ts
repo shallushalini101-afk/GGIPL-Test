@@ -278,15 +278,19 @@ export function buildTravelInvoiceIrnPayload(
     ? `Travel Service Location : ${travelItems[0].description}`
     : "Travel Service Location";
 
+  const poUnitPrice = travelItems.length > 0 ? toNumber(travelItems[0].unitPrice, 0) : 0;
+  const itemQty = poUnitPrice > 0 ? round2(subtotal / poUnitPrice) : 1;
+  const itemUnitPrice = poUnitPrice > 0 ? poUnitPrice : subtotal;
+
   const itemList: IrnPayloadItem[] = [
     {
       SlNo: "1",
       PrdDesc: sanitizeForGst(prdDesc),
       IsServc: "Y",
       HsnCd: "998719",
-      Qty: 1,
+      Qty: itemQty,
       Unit: "NOS",
-      UnitPrice: subtotal,
+      UnitPrice: itemUnitPrice,
       TotAmt: subtotal,
       Discount: 0,
       OthChrg: handlingDiscountAmount,

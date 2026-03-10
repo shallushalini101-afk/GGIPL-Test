@@ -47,6 +47,9 @@ export type TravelInvoicePrintDTO = {
     phoneNumber: string[] | null;
   };
   poTravelDescription: string;
+  poUnitPrice: number;
+  poQuantity: number;
+  poUnit: string;
   irn?: {
     ackNo: string;
     ackDate: string;
@@ -96,7 +99,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     employeeName: invoice.employee?.name || "-",
     poNumber: invoice.purchaseOrder?.poNumber || "-",
     poDate: invoice.purchaseOrder?.poDate ? formatDate(invoice.purchaseOrder.poDate) : "-",
-    items: invoice.items.map((item) => ({
+    items: invoice.items.map((item: any) => ({
       category: item.category,
       description: item.description,
       fromDate: formatDate(item.fromDate),
@@ -131,6 +134,13 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       phoneNumber: (account?.phoneNumber || []) as string[],
     },
     poTravelDescription: travelDesc,
+    poUnitPrice: (travelItems as any[]).length > 0 ? Number((travelItems[0] as any).unitPrice) : 0,
+    poQuantity: ((): number => {
+      const up = (travelItems as any[]).length > 0 ? Number((travelItems[0] as any).unitPrice) : 0;
+      if (up <= 0) return 1;
+      return Number((Number(invoice.subtotal) / up).toFixed(2));
+    })(),
+    poUnit: "NOS",
     irn: invoice.irnRecord
       ? {
         ackNo: invoice.irnRecord.ackNumber || "-",

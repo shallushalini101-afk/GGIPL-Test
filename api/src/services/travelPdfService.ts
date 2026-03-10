@@ -75,9 +75,9 @@ export async function getTravelInvoiceDto(id: string): Promise<DocumentPdfDTO> {
       {
         description: dto.poTravelDescription || "Travel Service Location",
         hsnSac: "998719",
-        quantity: 1,
-        unit: "NOS",
-        rate: subtotal,
+        quantity: dto.poQuantity,
+        unit: dto.poUnit,
+        rate: dto.poUnitPrice,
         taxableAmount: taxableWithHandling,
         cgstRate,
         sgstRate,
@@ -98,7 +98,7 @@ export async function getTravelInvoiceDto(id: string): Promise<DocumentPdfDTO> {
     checkedBy: "GG Instruments Pvt Ltd",
     amountInWords: amountToWords(roundedInvoiceTotal),
     displayTotalAmount: roundedInvoiceTotal,
-    hideQuantityColumn: true,
+    hideQuantityColumn: false,
     irn: dto.irn
       ? {
         irnNumber: dto.irn.irnNumber,
