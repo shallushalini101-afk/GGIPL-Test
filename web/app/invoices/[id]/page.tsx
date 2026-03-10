@@ -503,17 +503,17 @@ export default function InvoiceDetailPage() {
               <div className="mt-2 text-sm">
                 <Autocomplete
                   options={pos.map(p => ({
-                    id: p.id,
+                    id: p.poNumber,
                     label: poLabel(p),
                     subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
                   }))}
-                  value={form.poId || form.customPoNumber || ""}
+                  value={form.customPoNumber || ""}
                   onChange={(val) => {
-                    const selectedPo = pos.find((p) => p.id === val);
+                    const selectedPo = pos.find((p) => p.poNumber === val);
                     setForm({
                       ...form,
-                      poId: isEditable ? val : form.poId,
-                      customPoNumber: selectedPo?.poNumber || val
+                      poId: isEditable ? (selectedPo?.id || val) : form.poId,
+                      customPoNumber: val
                     });
                     setDirty(true);
                   }}

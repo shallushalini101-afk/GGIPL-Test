@@ -413,7 +413,7 @@ export default function TravelInvoiceDetailPage() {
     if (employeesLabel) parts.push(employeesLabel);
 
     return {
-      id: p.id,
+      id: p.poNumber,
       label: parts.join(" - "),
       subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
     };
@@ -493,13 +493,13 @@ export default function TravelInvoiceDetailPage() {
                 <div className="mt-2 text-base">
                   <Autocomplete
                     options={poOptions}
-                    value={form.poId || form.customPoNumber || ""}
+                    value={form.customPoNumber || ""}
                     onChange={(val) => {
-                      const selectedPo = pos.find((p) => p.id === val);
+                      const selectedPo = pos.find((p) => p.poNumber === val);
                       setForm((prev: any) => ({
                         ...prev,
-                        poId: canEditCoreFields ? val : prev.poId,
-                        customPoNumber: selectedPo?.poNumber || val,
+                        poId: canEditCoreFields ? (selectedPo?.id || val) : prev.poId,
+                        customPoNumber: val,
                       }));
                       setDirty(true);
                     }}
