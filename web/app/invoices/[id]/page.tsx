@@ -604,19 +604,21 @@ export default function InvoiceDetailPage() {
               <div className="mt-2 text-sm">
                 <Autocomplete
                   options={pos.map(p => ({
-                    id: p.poNumber,
+                    id: p.id,
                     label: poLabel(p),
                     subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
                   }))}
-                  value={form.customPoNumber || ""}
+                  value={form.poId || form.customPoNumber || ""}
                   onChange={(val) => {
-                    setForm({ ...form, customPoNumber: val });
+                    const selectedPo = pos.find((p) => p.id === val);
+                    setForm({ ...form, poId: val, customPoNumber: selectedPo?.poNumber || val });
                     setDirty(true);
                   }}
                   onInputChange={(val) => {
-                    setForm({ ...form, customPoNumber: val });
+                    setForm({ ...form, poId: val, customPoNumber: val });
                     setDirty(true);
                   }}
+                  disabled={!isEditable}
                   placeholder="Search and select PO number..."
                   freeText
                 />

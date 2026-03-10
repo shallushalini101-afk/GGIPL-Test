@@ -616,14 +616,15 @@ export default function TravelInvoiceDetailPage() {
               {editMode ? (
                 <div className="mt-2 text-sm">
                   <Autocomplete
-                    options={poNumberSearchOptions}
-                    value={form.customPoNumber || ""}
+                    options={poOptions}
+                    value={form.poId || form.customPoNumber || ""}
                     onChange={(val) => {
-                      setForm({ ...form, customPoNumber: val });
+                      const selectedPo = pos.find((p) => p.id === val);
+                      setForm({ ...form, poId: val, customPoNumber: selectedPo?.poNumber || val });
                       setDirty(true);
                     }}
                     onInputChange={(val) => {
-                      setForm({ ...form, customPoNumber: val });
+                      setForm({ ...form, poId: val, customPoNumber: val });
                       setDirty(true);
                     }}
                     placeholder="Search and select PO number..."

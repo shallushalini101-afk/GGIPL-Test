@@ -371,20 +371,22 @@ export default function CreateTravelInvoicePage() {
           <div className="form-section-title">Invoice Details</div>
           <div className="form-grid">
             <div>
-              <label className="text-sm text-textMuted">Purchase Order</label>
-              <div className="mt-2">
+              <label className="text-sm text-textMuted font-medium">PO Number</label>
+              <div className="mt-2 text-sm">
                 <Autocomplete
                   options={poOptions}
                   value={form.poId || ""}
                   onChange={(val) => {
                     const selectedPo = pos.find((p) => p.id === val);
-                    setForm((prev: any) => ({
+                    setForm((prev) => ({
                       ...prev,
                       poId: val,
                       customPoNumber: selectedPo?.poNumber || prev.customPoNumber,
                     }));
                   }}
+                  onInputChange={(val) => setForm({ ...form, poId: val, customPoNumber: val })}
                   placeholder="Search and select PO..."
+                  freeText
                 />
               </div>
               {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
@@ -403,19 +405,6 @@ export default function CreateTravelInvoicePage() {
               {fieldErrors.trNumber && <div className="form-error mt-1">{fieldErrors.trNumber}</div>}
             </div>
             <div>
-              <label className="text-sm text-textMuted font-medium">PO Number</label>
-              <div className="mt-2">
-                <Autocomplete
-                  options={poNumberSearchOptions}
-                  value={form.customPoNumber || ""}
-                  onChange={(val) => setForm({ ...form, customPoNumber: val })}
-                  onInputChange={(val) => setForm({ ...form, customPoNumber: val })}
-                  placeholder="Search and select PO number..."
-                  freeText
-                />
-              </div>
-            </div>
-            <div>
               <label className="text-sm text-textMuted">Employee</label>
               <div className="mt-2">
                 <Autocomplete
@@ -427,6 +416,12 @@ export default function CreateTravelInvoicePage() {
               </div>
               {fieldErrors.employeeId && <div className="form-error mt-1">{fieldErrors.employeeId}</div>}
             </div>
+          </div>
+        </div>
+
+        <div className="section-card">
+          <div className="form-section-title">Invoice Specifics</div>
+          <div className="form-grid">
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
               <DateInput
@@ -486,6 +481,7 @@ export default function CreateTravelInvoicePage() {
               </select>
             </div>
           </div>
+        </div>
 
           <div className="mt-4">
             <label className="flex items-center gap-2 text-sm text-textMuted">
@@ -958,7 +954,6 @@ export default function CreateTravelInvoicePage() {
               Cancel
             </button>
           </div>
-        </div>
       </div>
     </AppShell>
   );

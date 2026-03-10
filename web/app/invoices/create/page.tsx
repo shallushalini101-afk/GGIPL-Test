@@ -578,13 +578,15 @@ function CreateInvoicePage() {
           <div className="form-section-title">Invoice Details</div>
           <div className="form-grid">
             <div>
-              <label className="text-sm text-textMuted">Purchase Order</label>
-              <div className="mt-2">
+              <label className="text-sm text-textMuted font-medium">PO Number</label>
+              <div className="mt-2 text-sm">
                 <Autocomplete
                   options={poOptions}
                   value={form.poId || ""}
                   onChange={(val) => onPoChange(val)}
+                  onInputChange={(val) => setForm({ ...form, poId: val, customPoNumber: val })}
                   placeholder="Search and select PO..."
+                  freeText
                 />
               </div>
               {fieldErrors.poId && <div className="form-error mt-1">{fieldErrors.poId}</div>}
@@ -617,19 +619,6 @@ function CreateInvoicePage() {
               </div>
               {fieldErrors.invoiceNumber && <div className="form-error mt-1">{fieldErrors.invoiceNumber}</div>}
               <div className="text-xs text-textMuted mt-1">Invoice number prefix is fixed as S-.</div>
-            </div>
-            <div>
-              <label className="text-sm text-textMuted font-medium">PO Number</label>
-              <div className="mt-2 text-sm">
-                <Autocomplete
-                  options={poNumberSearchOptions}
-                  value={form.customPoNumber || ""}
-                  onChange={(val) => setForm({ ...form, customPoNumber: val })}
-                  onInputChange={(val) => setForm({ ...form, customPoNumber: val })}
-                  placeholder="Search and select PO number..."
-                  freeText
-                />
-              </div>
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>
