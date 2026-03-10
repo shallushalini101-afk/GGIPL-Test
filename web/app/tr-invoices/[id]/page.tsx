@@ -493,20 +493,29 @@ export default function TravelInvoiceDetailPage() {
                 <div className="mt-2 text-base">
                   <Autocomplete
                     options={poOptions}
-                    value={form.poId || ""}
+                    value={form.poId || form.customPoNumber || ""}
                     onChange={(val) => {
+                      const selectedPo = pos.find((p) => p.id === val);
                       setForm((prev: any) => ({
                         ...prev,
-                        poId: val,
+                        poId: canEditCoreFields ? val : prev.poId,
+                        customPoNumber: selectedPo?.poNumber || val,
                       }));
                       setDirty(true);
                     }}
-                    disabled={!canEditCoreFields}
+                    onInputChange={(val) => {
+                      setForm((prev: any) => ({
+                        ...prev,
+                        customPoNumber: val,
+                      }));
+                      setDirty(true);
+                    }}
                     placeholder="Search PO..."
+                    freeText
                   />
                 </div>
               ) : (
-                <div className="text-base font-medium mt-1">{invoice.purchaseOrder?.poNumber || "-"}</div>
+                <div className="text-base font-medium mt-1">{invoice.customPoNumber || invoice.purchaseOrder?.poNumber || "-"}</div>
               )}
             </div>
             <div>
@@ -609,30 +618,6 @@ export default function TravelInvoiceDetailPage() {
                 </select>
               ) : (
                 <div className="text-base font-medium mt-1">{normalizeWorkflowStatus(invoice.internalStatus ?? invoice.status)}</div>
-              )}
-            </div>
-            <div>
-              <div className="text-sm text-textMuted font-medium">PO Number</div>
-              {editMode ? (
-                <div className="mt-2 text-sm">
-                  <Autocomplete
-                    options={poOptions}
-                    value={form.poId || form.customPoNumber || ""}
-                    onChange={(val) => {
-                      const selectedPo = pos.find((p) => p.id === val);
-                      setForm({ ...form, poId: val, customPoNumber: selectedPo?.poNumber || val });
-                      setDirty(true);
-                    }}
-                    onInputChange={(val) => {
-                      setForm({ ...form, poId: val, customPoNumber: val });
-                      setDirty(true);
-                    }}
-                    placeholder="Search and select PO number..."
-                    freeText
-                  />
-                </div>
-              ) : (
-                <div className="text-base font-medium mt-1">{invoice.customPoNumber || invoice.purchaseOrder?.poNumber || "-"}</div>
               )}
             </div>
           </div>

@@ -499,6 +499,34 @@ export default function InvoiceDetailPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
+              <label className="text-sm text-textMuted font-medium">PO Number</label>
+              <div className="mt-2 text-sm">
+                <Autocomplete
+                  options={pos.map(p => ({
+                    id: p.id,
+                    label: poLabel(p),
+                    subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
+                  }))}
+                  value={form.poId || form.customPoNumber || ""}
+                  onChange={(val) => {
+                    const selectedPo = pos.find((p) => p.id === val);
+                    setForm({
+                      ...form,
+                      poId: isEditable ? val : form.poId,
+                      customPoNumber: selectedPo?.poNumber || val
+                    });
+                    setDirty(true);
+                  }}
+                  onInputChange={(val) => {
+                    setForm({ ...form, customPoNumber: val });
+                    setDirty(true);
+                  }}
+                  placeholder="Search and select PO number..."
+                  freeText
+                />
+              </div>
+            </div>
+            <div>
               <label className="text-sm text-textMuted">Invoice Number</label>
               <div className="mt-2 flex items-center gap-0">
                 <span className="input inline-flex h-10 min-w-[2.25rem] px-2 items-center justify-center rounded-r-none border-r-0 font-semibold">{DOC_PREFIX}</span>
@@ -599,31 +627,7 @@ export default function InvoiceDetailPage() {
                 <option value="IGST">IGST</option>
               </select>
             </div>
-            <div>
-              <label className="text-sm text-textMuted font-medium">PO Number</label>
-              <div className="mt-2 text-sm">
-                <Autocomplete
-                  options={pos.map(p => ({
-                    id: p.id,
-                    label: poLabel(p),
-                    subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
-                  }))}
-                  value={form.poId || form.customPoNumber || ""}
-                  onChange={(val) => {
-                    const selectedPo = pos.find((p) => p.id === val);
-                    setForm({ ...form, poId: val, customPoNumber: selectedPo?.poNumber || val });
-                    setDirty(true);
-                  }}
-                  onInputChange={(val) => {
-                    setForm({ ...form, poId: val, customPoNumber: val });
-                    setDirty(true);
-                  }}
-                  disabled={!isEditable}
-                  placeholder="Search and select PO number..."
-                  freeText
-                />
-              </div>
-            </div>
+
           </div>
 
           {isTravel ? (
