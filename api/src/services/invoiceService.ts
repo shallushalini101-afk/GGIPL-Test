@@ -40,6 +40,7 @@ export async function createInvoiceWithSnapshot(input: {
   billingMonth?: string | null;
   invoiceId?: string;
   poId: string;
+  customPoNumber?: string | null;
   employeeId: string;
   accountId: string;
   status: InvoiceStatus;
@@ -114,6 +115,7 @@ export async function createInvoiceWithSnapshot(input: {
         invoiceDate: new Date(input.invoiceDate),
         billingMonth: input.billingMonth ?? null,
         poId: input.poId,
+        customPoNumber: input.customPoNumber ?? null,
         employeeId: input.employeeId,
         accountId: input.accountId,
         subtotal: computed.subtotal,
@@ -225,7 +227,21 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
     throw new Error("Invoice status can only be changed via system actions");
   }
   if ((existing.status !== "DRAFT" && existing.status !== "CANCELLED") || Boolean(existing.immutableAt && existing.irnRecord)) {
-    return "IMMUTABLE" as const;
+    const metadataOnlyWhitelist = new Set(["customPoNumber", "billingMonth"]);
+    const hasDisallowed = Object.keys(data).some((key) => !metadataOnlyWhitelist.has(key));
+    if (hasDisallowed) {
+      return "IMMUTABLE" as const;
+    }
+
+    const updated = await prisma.invoice.update({
+      where: { id },
+      data: {
+        customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
+        billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
+      },
+      include: { items: true },
+    });
+    return { before: existing, updated, metadataOnly: true } as const;
   }
   if (data.invoiceDate) {
     const invoiceDate = new Date(data.invoiceDate);
@@ -305,6 +321,7 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
         invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
         billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
+        customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
         employeeId: data.employeeId ?? existing.employeeId,
         subtotal: baseSubtotal,
         cgst: finalCgst,

@@ -139,6 +139,7 @@ export default function InvoiceDetailPage() {
       invoiceNumber: data.invoiceNumber || "",
       invoiceDate: data.invoiceDate?.slice(0, 10),
       billingMonth: data.billingMonth || "",
+      customPoNumber: data.customPoNumber || data.purchaseOrder?.poNumber || "",
       employeeId: data.employeeId,
       poId: data.poId,
       taxType,
@@ -389,6 +390,7 @@ export default function InvoiceDetailPage() {
         invoiceNumber,
         invoiceDate: form.invoiceDate,
         billingMonth: form.billingMonth || null,
+        customPoNumber: form.customPoNumber || null,
         employeeId: form.employeeId,
         taxType: form.taxType,
         items: isTravel ? undefined : items,
@@ -580,6 +582,18 @@ export default function InvoiceDetailPage() {
                 <option value="CGST_SGST">CGST + SGST</option>
                 <option value="IGST">IGST</option>
               </select>
+            </div>
+            <div>
+              <label className="text-sm text-textMuted font-medium">PO Number</label>
+              <input
+                className="input mt-2"
+                placeholder="e.g., PO-12345"
+                value={form.customPoNumber || ""}
+                onChange={(e) => {
+                  setForm({ ...form, customPoNumber: e.target.value });
+                  setDirty(true);
+                }}
+              />
             </div>
           </div>
 

@@ -141,6 +141,7 @@ export default function TravelInvoiceDetailPage() {
         employeeId: data.employeeId,
         invoiceDate: data.invoiceDate?.slice(0, 10),
         billingMonth: data.billingMonth || "",
+        customPoNumber: data.customPoNumber || data.purchaseOrder?.poNumber || "",
         internalStatus: normalizedStatus,
         subtotal: Number(data.subtotal || 0),
         cgst: Number(data.cgst || 0),
@@ -290,6 +291,7 @@ export default function TravelInvoiceDetailPage() {
           billsSubmitted: Number(form.billsSubmitted || 0),
           billsPendingSubmission: Number(form.billsPendingSubmission || 0),
           billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
+          customPoNumber: form.customPoNumber || null,
         }),
       });
       await load();
@@ -322,6 +324,7 @@ export default function TravelInvoiceDetailPage() {
         employeeId: form.employeeId,
         invoiceDate: form.invoiceDate,
         billingMonth: form.billingMonth || null,
+        customPoNumber: form.customPoNumber || null,
         status: form.internalStatus,
         internalStatus: form.internalStatus,
         subtotal: Number(form.subtotal || 0),
@@ -589,6 +592,22 @@ export default function TravelInvoiceDetailPage() {
                 </select>
               ) : (
                 <div className="text-base font-medium mt-1">{normalizeWorkflowStatus(invoice.internalStatus ?? invoice.status)}</div>
+              )}
+            </div>
+            <div>
+              <div className="text-sm text-textMuted font-medium">PO Number</div>
+              {editMode ? (
+                <input
+                  className="input mt-2"
+                  placeholder="e.g., PO-12345"
+                  value={form.customPoNumber || ""}
+                  onChange={(e) => {
+                    setForm({ ...form, customPoNumber: e.target.value });
+                    setDirty(true);
+                  }}
+                />
+              ) : (
+                <div className="text-base font-medium mt-1">{invoice.customPoNumber || invoice.purchaseOrder?.poNumber || "-"}</div>
               )}
             </div>
           </div>

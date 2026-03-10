@@ -179,19 +179,21 @@ export default function TravelInvoicesPage() {
                 key: "po",
                 header: "PO Number",
                 sortable: true,
-                sortBy: (inv) => inv.purchaseOrder?.poNumber,
-                render: (inv) =>
-                  inv.purchaseOrder?.id ? (
+                sortBy: (inv) => inv.customPoNumber || inv.purchaseOrder?.poNumber,
+                render: (inv) => {
+                  const displayPo = inv.customPoNumber || inv.purchaseOrder?.poNumber || "-";
+                  return inv.purchaseOrder?.id ? (
                     <button
                       className="text-primary underline"
                       type="button"
                       onClick={() => { router.push(`/purchase-orders/${inv.purchaseOrder.id}`); }}
                     >
-                      {highlight(inv.purchaseOrder?.poNumber || "-", search)}
+                      {highlight(displayPo, search)}
                     </button>
                   ) : (
-                    highlight(inv.purchaseOrder?.poNumber || "-", search)
-                  ),
+                    highlight(displayPo, search)
+                  );
+                },
               },
               {
                 key: "employee",
@@ -295,6 +297,7 @@ export default function TravelInvoicesPage() {
 
               return [
                 withSPrefix(inv.trNumber),
+                inv.customPoNumber || "",
                 inv.purchaseOrder?.poNumber || "",
                 inv.employee?.name || "",
                 workflowStatus,

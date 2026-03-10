@@ -84,7 +84,7 @@ function CreateInvoicePage() {
   const [debitNoteSelections, setDebitNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
   const [showNoteDetails, setShowNoteDetails] = useState(false);
   const createEmptyItem = () => ({ description: "", quantity: 1, rate: undefined, hsnSac: "", unit: "NOS", serviceId: "" });
-  const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "", billingMonth: "" });
+  const [form, setForm] = useState<any>({ items: [createEmptyItem()], taxType: "CGST_SGST", invoiceNumber: "", billingMonth: "", customPoNumber: "" });
   const [invoiceSettings, setInvoiceSettings] = useState<any>({ taxCalculationMode: "TAX_EXCLUSIVE" });
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -258,6 +258,7 @@ function CreateInvoicePage() {
       ...prev,
       poId,
       employeeId: mappedEmployeeIds.has(prev.employeeId) ? prev.employeeId : "",
+      customPoNumber: po.poNumber,
     }));
     const items = (po?.items || []).filter((item: any) => !isTravelItem(item));
     const mapped = applyRatesForTaxType(
@@ -478,6 +479,7 @@ function CreateInvoicePage() {
           ...form,
           billingMonth: form.billingMonth || null,
           invoiceNumber,
+          customPoNumber: form.customPoNumber || null,
           creditNoteApplications: applications,
           debitNoteApplications: debitApplications,
         }),
@@ -609,6 +611,15 @@ function CreateInvoicePage() {
               </div>
               {fieldErrors.invoiceNumber && <div className="form-error mt-1">{fieldErrors.invoiceNumber}</div>}
               <div className="text-xs text-textMuted mt-1">Invoice number prefix is fixed as S-.</div>
+            </div>
+            <div>
+              <label className="text-sm text-textMuted font-medium">PO Number</label>
+              <input
+                className="input mt-2"
+                placeholder="e.g., PO-12345"
+                value={form.customPoNumber || ""}
+                onChange={(e) => setForm({ ...form, customPoNumber: e.target.value })}
+              />
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>

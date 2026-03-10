@@ -111,7 +111,7 @@ export async function assembleInvoicePrint(invoiceId: string): Promise<InvoicePr
     igst: Number(invoice.igst),
     total: Number(invoice.total),
     employeeName: invoice.employee.name,
-    poNumber: invoice.purchaseOrder.poNumber,
+    poNumber: invoice.customPoNumber || invoice.purchaseOrder.poNumber,
     poDate: formatDateDDMMYYYY(invoice.purchaseOrder.poDate),
     serviceType: invoice.purchaseOrder.serviceType,
     travelItems: (invoice.travelItems || []).map((item) => ({

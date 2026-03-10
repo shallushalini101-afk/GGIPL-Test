@@ -27,6 +27,7 @@ interface Invoice {
   invoiceNumber: string;
   invoiceDate: string;
   billingMonth?: string;
+  customPoNumber?: string;
   status: string;
   purchaseOrder?: {
     id: string;
@@ -44,7 +45,7 @@ export default function InvoicesPage() {
   const [billingMonthFilter, setBillingMonthFilter] = useState("");
   const toast = useToast();
 
-  const deriveBillingMonthKey = (inv: Invoice) => {
+  const deriveBillingMonthKey = (inv: any) => {
     const explicit = String(inv?.billingMonth || "").trim();
     if (explicit) return explicit;
     const invoiceDate = String(inv?.invoiceDate || "");
@@ -176,20 +177,21 @@ export default function InvoicesPage() {
                 key: "po",
                 header: "PO",
                 sortable: true,
-                sortBy: (inv: Invoice) => inv.purchaseOrder?.poNumber || "",
-                render: (inv: Invoice) => (
-                  inv.purchaseOrder?.id ? (
+                sortBy: (inv: Invoice) => inv.customPoNumber || inv.purchaseOrder?.poNumber || "",
+                render: (inv: Invoice) => {
+                  const displayPo = inv.customPoNumber || inv.purchaseOrder?.poNumber || "-";
+                  return inv.purchaseOrder?.id ? (
                     <button
                       className="text-primary underline"
                       type="button"
                       onClick={() => { openPurchaseOrder(inv.purchaseOrder?.id); }}
                     >
-                      {highlight(inv.purchaseOrder?.poNumber || "-", search)}
+                      {highlight(displayPo, search)}
                     </button>
                   ) : (
-                    highlight(inv.purchaseOrder?.poNumber || "-", search)
-                  )
-                ),
+                    highlight(displayPo, search)
+                  );
+                },
               },
               {
                 key: "date",
@@ -284,7 +286,7 @@ export default function InvoicesPage() {
               const billingMonthKey = deriveBillingMonthKey(inv);
               if (billingMonthFilter && billingMonthKey !== billingMonthFilter) return false;
               if (!q) return true;
-              return [withSPrefix(inv.invoiceNumber), inv.purchaseOrder?.poNumber || "", inv.status || "", formatBillingMonth(billingMonthKey)]
+              return [withSPrefix(inv.invoiceNumber), inv.customPoNumber || "", inv.purchaseOrder?.poNumber || "", inv.status || "", formatBillingMonth(billingMonthKey)]
                 .some((v) => String(v || "").toLowerCase().includes(q));
             })}
           />

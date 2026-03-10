@@ -139,6 +139,7 @@ model Invoice {
   invoiceDate        DateTime
   billingMonth       String?
   poId               String
+  customPoNumber     String?
   employeeId         String
   accountId          String
   subtotal           Decimal                 @db.Decimal(12, 2)
@@ -279,6 +280,7 @@ model TravelInvoice {
   id                     String              @id @default(uuid())
   trNumber               String              @unique
   poId                   String
+  customPoNumber         String?
   employeeId             String
   invoiceDate            DateTime
   billingMonth           String?

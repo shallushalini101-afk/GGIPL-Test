@@ -97,6 +97,20 @@ export async function listTravelInvoices(req: Request, res: Response) {
     if (dateTo) filters.invoiceDate.lte = new Date(dateTo);
   }
 
+  const { search } = req.query as any;
+  if (search) {
+    const q = search.trim();
+    const searchFilter = {
+      OR: [
+        { trNumber: { contains: q, mode: "insensitive" } },
+        { employee: { name: { contains: q, mode: "insensitive" } } },
+        { purchaseOrder: { poNumber: { contains: q, mode: "insensitive" } } },
+        { customPoNumber: { contains: q, mode: "insensitive" } },
+      ],
+    };
+    filters.AND = filters.AND ? [...filters.AND, searchFilter] : [searchFilter];
+  }
+
   const invoices = await prisma.travelInvoice.findMany({
     where: filters,
     include: { items: true, employee: true, purchaseOrder: true, irnRecord: true },
@@ -186,6 +200,7 @@ export async function createTravelInvoice(req: Request, res: Response) {
       data: {
         trNumber,
         poId: data.poId,
+        customPoNumber: data.customPoNumber ?? null,
         employeeId: data.employeeId,
         invoiceDate: new Date(data.invoiceDate),
         billingMonth: data.billingMonth ?? null,
@@ -301,7 +316,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   }
 
   if (existing.irnRecord) {
-    const billsOnlyWhitelist = new Set(["status", "internalStatus", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced"]);
+    const billsOnlyWhitelist = new Set(["status", "internalStatus", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced", "customPoNumber", "billingMonth"]);
     const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
       return res.status(400).json({ message: "Only internalStatus, billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
@@ -316,6 +331,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         billsSubmitted: data.billsSubmitted ?? existing.billsSubmitted,
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
         billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
+        customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
       },
       include: { items: true },
     });
@@ -401,6 +417,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       data: {
         trNumber: data.trNumber ?? existing.trNumber,
         poId,
+        customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
         employeeId,
         invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
         billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,

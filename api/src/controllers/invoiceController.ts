@@ -67,6 +67,7 @@ export async function listInvoices(req: Request, res: Response) {
         { employee: { name: { contains: q, mode: "insensitive" } } },
         { account: { companyName: { contains: q, mode: "insensitive" } } },
         { purchaseOrder: { poNumber: { contains: q, mode: "insensitive" } } },
+        { customPoNumber: { contains: q, mode: "insensitive" } },
       ],
     };
     filters.AND = filters.AND ? [...filters.AND, searchFilter] : [searchFilter];

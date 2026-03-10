@@ -97,7 +97,7 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
     sgst: Number(invoice.sgst),
     total: Number(invoice.total),
     employeeName: invoice.employee?.name || "-",
-    poNumber: invoice.purchaseOrder?.poNumber || "-",
+    poNumber: invoice.customPoNumber || invoice.purchaseOrder?.poNumber || "-",
     poDate: invoice.purchaseOrder?.poDate ? formatDate(invoice.purchaseOrder.poDate) : "-",
     items: invoice.items.map((item: any) => ({
       category: item.category,

@@ -269,9 +269,10 @@ export function buildTravelInvoiceIrnPayload(
   const poItems = travelInvoice.purchaseOrder?.items || [];
   const poServiceType = travelInvoice.purchaseOrder?.serviceType;
   const travelItems = filterTravelItems(poItems, poServiceType);
+  const poReference = travelInvoice.customPoNumber || travelInvoice.purchaseOrder?.poNumber || "";
   const prdDesc = travelItems.length > 0 && travelItems[0].description
-    ? `Travel Service Location : ${travelItems[0].description}`
-    : "Travel Service Location";
+    ? `Travel Service Location : ${travelItems[0].description} (PO: ${poReference})`
+    : `Travel Service Location (PO: ${poReference})`;
 
   const itemQty = 1;
   const itemUnitPrice = taxableWithHandling;

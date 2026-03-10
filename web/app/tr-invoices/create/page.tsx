@@ -89,6 +89,7 @@ export default function CreateTravelInvoicePage() {
     handlingDiscountAmount: 0,
     taxableWithHandling: 0,
     grossTotal: 0,
+    customPoNumber: "",
   });
   const [billsEnabled, setBillsEnabled] = useState(false);
   const [billType, setBillType] = useState<BillType>("billsSubmitted");
@@ -269,6 +270,7 @@ export default function CreateTravelInvoicePage() {
         handlingDiscountPercent: Number(form.handlingDiscountEnabled ? form.handlingDiscountPercent || 0 : 0),
         handlingDiscountAmount: Number(form.handlingDiscountAmount || 0),
         grossTotal: Number(form.grossTotal || 0),
+        customPoNumber: form.customPoNumber || null,
         creditNoteApplications,
         debitNoteApplications,
       };
@@ -358,9 +360,11 @@ export default function CreateTravelInvoicePage() {
                   options={poOptions}
                   value={form.poId || ""}
                   onChange={(val) => {
+                    const selectedPo = pos.find((p) => p.id === val);
                     setForm((prev: any) => ({
                       ...prev,
                       poId: val,
+                      customPoNumber: selectedPo?.poNumber || prev.customPoNumber,
                     }));
                   }}
                   placeholder="Search and select PO..."
@@ -380,6 +384,15 @@ export default function CreateTravelInvoicePage() {
                 />
               </div>
               {fieldErrors.trNumber && <div className="form-error mt-1">{fieldErrors.trNumber}</div>}
+            </div>
+            <div>
+              <label className="text-sm text-textMuted font-medium">PO Number</label>
+              <input
+                className="input mt-2"
+                placeholder="e.g., PO-12345"
+                value={form.customPoNumber || ""}
+                onChange={(e) => setForm({ ...form, customPoNumber: e.target.value })}
+              />
             </div>
             <div>
               <label className="text-sm text-textMuted">Employee</label>
