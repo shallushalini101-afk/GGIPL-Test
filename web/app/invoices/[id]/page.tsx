@@ -62,6 +62,19 @@ function combineBillingMonth(year: string, month: string) {
   return `${year}-${month}`;
 }
 
+const poLabel = (po: any) => {
+  const project = (po.projectName || (po.poTitles && po.poTitles[0]) || "").trim();
+  const employeesLabel = (po.employees || [])
+    .map((pe: any) => pe.employeeId || pe.employee?.name)
+    .filter(Boolean)
+    .join(", ");
+  const amendLabel = po.amendmentNumber && Number(po.amendmentNumber) > 0 ? `Amendment ${po.amendmentNumber}` : "Original";
+  const parts = [po.poNumber, amendLabel];
+  if (project) parts.push(project);
+  if (employeesLabel) parts.push(employeesLabel);
+  return parts.join(" - ");
+};
+
 function buildYearOptions() {
   const now = new Date().getFullYear();
   return Array.from({ length: 11 }, (_, idx) => String(now - 5 + idx));
@@ -75,6 +88,7 @@ export default function InvoiceDetailPage() {
   const [form, setForm] = useState<any>(null);
   const [services, setServices] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
+  const [pos, setPos] = useState<any[]>([]);
   const [creditNotes, setCreditNotes] = useState<any[]>([]);
   const [debitNotes, setDebitNotes] = useState<any[]>([]);
   const [creditNoteSelections, setCreditNoteSelections] = useState<Record<string, { selected: boolean; applyTaxable: number }>>({});
@@ -92,15 +106,17 @@ export default function InvoiceDetailPage() {
   async function load() {
     setLoading(true);
     const data = await apiFetch<any>(`/invoices/${id}`);
-    const [emp, po, noteData, debitData, serviceData] = await Promise.all([
+    const [emp, po, allPos, noteData, debitData, serviceData] = await Promise.all([
       apiFetch<any[]>("/employees"),
       apiFetch<any>(`/purchase-orders/${data.poId}`),
+      apiFetch<any[]>("/purchase-orders"),
       apiFetch<any[]>("/credit-notes"),
       apiFetch<any[]>("/debit-notes"),
       apiFetch<any[]>("/services").catch(() => []),
     ]);
     setInvoice(data);
     setEmployees(emp || []);
+    setPos(allPos || []);
     setCreditNotes(noteData || []);
     setDebitNotes(debitData || []);
     setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
@@ -585,15 +601,26 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <label className="text-sm text-textMuted font-medium">PO Number</label>
-              <input
-                className="input mt-2"
-                placeholder="e.g., PO-12345"
-                value={form.customPoNumber || ""}
-                onChange={(e) => {
-                  setForm({ ...form, customPoNumber: e.target.value });
-                  setDirty(true);
-                }}
-              />
+              <div className="mt-2 text-sm">
+                <Autocomplete
+                  options={pos.map(p => ({
+                    id: p.poNumber,
+                    label: poLabel(p),
+                    subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
+                  }))}
+                  value={form.customPoNumber || ""}
+                  onChange={(val) => {
+                    setForm({ ...form, customPoNumber: val });
+                    setDirty(true);
+                  }}
+                  onInputChange={(val) => {
+                    setForm({ ...form, customPoNumber: val });
+                    setDirty(true);
+                  }}
+                  placeholder="Search and select PO number..."
+                  freeText
+                />
+              </div>
             </div>
           </div>
 

@@ -542,6 +542,12 @@ function CreateInvoicePage() {
     };
   });
 
+  const poNumberSearchOptions: AutocompleteOption[] = pos.map((p) => ({
+    id: p.poNumber,
+    label: poLabel(p),
+    subLabel: `PO Date: ${p.poDate ? p.poDate.slice(0, 10) : "-"}`
+  }));
+
   const employeeOptions: AutocompleteOption[] = employees
     .filter((e) => {
       if (!form.poId) return false;
@@ -614,12 +620,16 @@ function CreateInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted font-medium">PO Number</label>
-              <input
-                className="input mt-2"
-                placeholder="e.g., PO-12345"
-                value={form.customPoNumber || ""}
-                onChange={(e) => setForm({ ...form, customPoNumber: e.target.value })}
-              />
+              <div className="mt-2 text-sm">
+                <Autocomplete
+                  options={poNumberSearchOptions}
+                  value={form.customPoNumber || ""}
+                  onChange={(val) => setForm({ ...form, customPoNumber: val })}
+                  onInputChange={(val) => setForm({ ...form, customPoNumber: val })}
+                  placeholder="Search and select PO number..."
+                  freeText
+                />
+              </div>
             </div>
             <div>
               <label className="text-sm text-textMuted">Invoice Date</label>

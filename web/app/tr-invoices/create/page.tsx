@@ -312,6 +312,23 @@ export default function CreateTravelInvoicePage() {
     };
   });
 
+  const poNumberSearchOptions: AutocompleteOption[] = pos.map((p) => {
+    const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
+    const employeesLabel = (p.employees || [])
+      .map((pe: any) => pe.employee?.name)
+      .filter(Boolean)
+      .join(", ");
+    const parts = [p.poNumber];
+    if (project) parts.push(project);
+    if (employeesLabel) parts.push(employeesLabel);
+
+    return {
+      id: p.poNumber,
+      label: parts.join(" - "),
+      subLabel: p.totalAmount ? `Total: ${formatCurrency(p.totalAmount)}` : undefined
+    };
+  });
+
   const employeeOptions: AutocompleteOption[] = employees
     .filter((e) => e.isActive || e.id === form.employeeId)
     .map((e) => ({
@@ -387,12 +404,16 @@ export default function CreateTravelInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted font-medium">PO Number</label>
-              <input
-                className="input mt-2"
-                placeholder="e.g., PO-12345"
-                value={form.customPoNumber || ""}
-                onChange={(e) => setForm({ ...form, customPoNumber: e.target.value })}
-              />
+              <div className="mt-2">
+                <Autocomplete
+                  options={poNumberSearchOptions}
+                  value={form.customPoNumber || ""}
+                  onChange={(val) => setForm({ ...form, customPoNumber: val })}
+                  onInputChange={(val) => setForm({ ...form, customPoNumber: val })}
+                  placeholder="Search and select PO number..."
+                  freeText
+                />
+              </div>
             </div>
             <div>
               <label className="text-sm text-textMuted">Employee</label>

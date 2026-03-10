@@ -11,18 +11,22 @@ interface AutocompleteProps {
     options: AutocompleteOption[];
     value: string;
     onChange: (value: string) => void;
+    onInputChange?: (value: string) => void;
     placeholder?: string;
     className?: string;
     disabled?: boolean;
+    freeText?: boolean;
 }
 
 export const Autocomplete: React.FC<AutocompleteProps> = ({
     options,
     value,
     onChange,
+    onInputChange,
     placeholder = "Search...",
     className = "",
     disabled = false,
+    freeText = false,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [inputValue, setInputValue] = useState("");
@@ -34,10 +38,12 @@ export const Autocomplete: React.FC<AutocompleteProps> = ({
     useEffect(() => {
         if (selectedOption) {
             setInputValue(selectedOption.label);
+        } else if (freeText) {
+            setInputValue(value);
         } else {
             setInputValue("");
         }
-    }, [value, options, selectedOption]);
+    }, [value, options, selectedOption, freeText]);
 
     const filteredOptions = options.filter((opt) =>
         opt.label.toLowerCase().includes(inputValue.toLowerCase()) ||
@@ -45,10 +51,14 @@ export const Autocomplete: React.FC<AutocompleteProps> = ({
     );
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setInputValue(e.target.value);
+        const val = e.target.value;
+        setInputValue(val);
         setIsOpen(true);
+        if (onInputChange) {
+            onInputChange(val);
+        }
         // If user clears the input, we might want to clear the selection too
-        if (e.target.value === "" && value !== "") {
+        if (val === "" && value !== "") {
             onChange("");
         }
     };
