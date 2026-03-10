@@ -134,12 +134,8 @@ export async function assembleTravelInvoicePrint(id: string): Promise<TravelInvo
       phoneNumber: (account?.phoneNumber || []) as string[],
     },
     poTravelDescription: travelDesc,
-    poUnitPrice: (travelItems as any[]).length > 0 ? Number((travelItems[0] as any).unitPrice) : 0,
-    poQuantity: ((): number => {
-      const up = (travelItems as any[]).length > 0 ? Number((travelItems[0] as any).unitPrice) : 0;
-      if (up <= 0) return 1;
-      return Number((Number(invoice.subtotal) / up).toFixed(2));
-    })(),
+    poUnitPrice: Number(invoice.subtotal),
+    poQuantity: 1,
     poUnit: "NOS",
     irn: invoice.irnRecord
       ? {
