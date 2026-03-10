@@ -378,11 +378,11 @@ export default function CreateTravelInvoicePage() {
                   value={form.poId || ""}
                   onChange={(val) => {
                     const selectedPo = pos.find((p) => p.id === val);
-                    setForm((prev) => ({
-                      ...prev,
+                    setForm({
+                      ...form,
                       poId: val,
-                      customPoNumber: selectedPo?.poNumber || prev.customPoNumber,
-                    }));
+                      customPoNumber: selectedPo?.poNumber || form.customPoNumber,
+                    });
                   }}
                   onInputChange={(val) => setForm({ ...form, poId: val, customPoNumber: val })}
                   placeholder="Search and select PO..."
