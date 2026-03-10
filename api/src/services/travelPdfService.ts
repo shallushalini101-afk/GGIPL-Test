@@ -19,13 +19,8 @@ export async function getTravelInvoiceDto(id: string): Promise<DocumentPdfDTO> {
   const taxableWithHandling = Number((subtotal + Number(dto.handlingDiscountAmount || 0)).toFixed(2));
   const cgstAmount = Number(dto.cgst || 0);
   const sgstAmount = Number(dto.sgst || 0);
-  const toRate = (taxAmount: number) => {
-    if (!taxableWithHandling || taxAmount <= 0) return 0;
-    return Number(((taxAmount / taxableWithHandling) * 100).toFixed(2));
-  };
-
-  const cgstRate = toRate(cgstAmount);
-  const sgstRate = toRate(sgstAmount);
+  const cgstRate = cgstAmount > 0 ? 9 : 0;
+  const sgstRate = sgstAmount > 0 ? 9 : 0;
 
   return {
     title: "SERVICE INVOICE",

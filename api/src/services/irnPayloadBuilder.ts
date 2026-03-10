@@ -258,13 +258,8 @@ export function buildTravelInvoiceIrnPayload(
   const totalTax = round2(cgstAmount + sgstAmount);
   const grossTotal = round2(taxableWithHandling + totalTax);
 
-  const getRate = (taxAmount: number) => {
-    if (!taxableWithHandling || taxAmount <= 0) return 0;
-    return round2((taxAmount / taxableWithHandling) * 100);
-  };
-
-  const cgstRate = getRate(cgstAmount);
-  const sgstRate = getRate(sgstAmount);
+  const cgstRate = cgstAmount > 0 ? 9 : 0;
+  const sgstRate = sgstAmount > 0 ? 9 : 0;
 
   const preciseTotal = round2(taxableWithHandling + totalTax);
   const roundedTotal = Math.round(preciseTotal);
