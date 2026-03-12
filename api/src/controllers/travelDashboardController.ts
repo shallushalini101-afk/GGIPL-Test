@@ -12,7 +12,7 @@ export async function travelDashboard(_req: Request, res: Response) {
     prisma.purchaseOrderEmployee.findMany({ include: { employee: { select: { name: true } } } }),
   ]);
 
-  const poMap = new Map<string, any>();
+  const poMap = new Map<string, typeof allPos[0]>();
   allPos.forEach((p) => poMap.set(p.id, p));
 
   const normalizePo = (num: string) => (num || "").trim().toUpperCase();
@@ -30,36 +30,39 @@ export async function travelDashboard(_req: Request, res: Response) {
     return rootId;
   };
 
-  const getLogicalKey = (poId: string, employeeId: string) => {
-    const rootId = getRootPoId(poId);
-    const rootPo = poMap.get(rootId);
-    if (!rootPo) {
-      // Fallback if PO info missing
-      return `ERR:${poId}:${employeeId}`;
-    }
-    return `${rootId}:${employeeId}`;
-  };
-
-  const perPo = new Map<string, any>();
+  const perPo = new Map<string, {
+    poId: string;
+    poNumber: string;
+    poDate: string | null;
+    poAmount: number;
+    advancePaid: number;
+    invoicesRaised: number;
+    amendmentsNeeded: number;
+    remarks: string;
+    employeeNames: Set<string>;
+    invoiceNumbers: Set<string>;
+  }>();
 
   const ensureEntry = (poId: string) => {
     const rootId = getRootPoId(poId);
-    if (!perPo.has(rootId)) {
-      const rootPo = poMap.get(rootId) || {};
-      perPo.set(rootId, {
+    let entry = perPo.get(rootId);
+    if (!entry) {
+      const rootPo = poMap.get(rootId);
+      entry = {
         poId: rootId,
-        poNumber: normalizePo(rootPo.poNumber),
-        poDate: rootPo.poDate?.toISOString().slice(0, 10) || null,
+        poNumber: normalizePo(rootPo?.poNumber || ""),
+        poDate: rootPo?.poDate ? rootPo.poDate.toISOString().slice(0, 10) : null,
         poAmount: 0,
         advancePaid: 0,
         invoicesRaised: 0,
         amendmentsNeeded: 0,
-        remarks: rootPo.remarks || "",
+        remarks: rootPo?.remarks || "",
         employeeNames: new Set<string>(),
         invoiceNumbers: new Set<string>(),
-      });
+      };
+      perPo.set(rootId, entry);
     }
-    return perPo.get(rootId);
+    return entry;
   };
 
   // Sum PO amount across root + amendments to show consolidated PO amount.
@@ -83,8 +86,10 @@ export async function travelDashboard(_req: Request, res: Response) {
     if (inv.internalStatus === "CANCELLED") continue;
     const entry = ensureEntry(inv.poId);
     if (inv.employee?.name) entry.employeeNames.add(inv.employee.name);
-    const invAmt = Number(inv.invoicesRaised) || Number(inv.total) || 0;
-    entry.invoicesRaised += invAmt;
+    const invAmt = Number(inv.invoicesRaised || inv.total || 0);
+    if (Number.isFinite(invAmt)) {
+      entry.invoicesRaised += invAmt;
+    }
     entry.amendmentsNeeded += Number(inv.amendmentNeeded || 0);
     if (inv.trNumber) entry.invoiceNumbers.add(inv.trNumber);
   }
@@ -121,7 +126,12 @@ export async function updateTravelDashboardRow(req: Request, res: Response) {
   const existing = await prisma.purchaseOrder.findUnique({ where: { id: poId } });
   if (!existing) return res.status(404).json({ message: "PO not found" });
 
-  const payload: any = {};
+  const payload: {
+    poNumber?: string;
+    poDate?: Date;
+    totalAmount?: number;
+    remarks?: string;
+  } = {};
   if (poNumber !== undefined) payload.poNumber = String(poNumber || "").trim().toUpperCase();
   if (poDate !== undefined) {
     const dt = new Date(poDate);

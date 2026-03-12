@@ -238,7 +238,6 @@ button:active,
 /* Tables */
 .table-responsive {
   @apply w-full overflow-x-auto rounded-lg border border-border bg-white shadow-sm;
-  -webkit-overflow-scrolling: touch;
 }
 
 .table-wrap {
@@ -287,6 +286,11 @@ button:active,
 .travel-dashboard-grid td {
   @apply border-r border-border;
 }
+
+.travel-col-sm { width: 7rem; }
+.travel-col-md { width: 8rem; }
+.travel-col-lg { width: 9rem; }
+.travel-col-xl { width: 12rem; }
 
 .travel-dashboard-grid th:last-child,
 .travel-dashboard-grid td:last-child {

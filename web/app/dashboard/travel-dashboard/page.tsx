@@ -234,7 +234,13 @@ export default function TravelDashboardPage() {
               value={search}
               onChange={setSearch}
             />
-            <select className="input w-36" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
+            <select
+              className="input w-36"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              title="Filter by Year"
+              aria-label="Filter by Year"
+            >
               <option value="all">All Years</option>
               {years.map((year) => (
                 <option key={year} value={year}>
@@ -252,14 +258,14 @@ export default function TravelDashboardPage() {
         <div className="table-wrap mt-4">
           <table className="table table-fixed travel-dashboard-grid">
             <colgroup>
-              <col style={{ width: "7rem" }} />
-              <col style={{ width: "7rem" }} />
-              <col style={{ width: "7rem" }} />
-              <col style={{ width: "9rem" }} />
-              <col style={{ width: "8rem" }} />
-              <col style={{ width: "12rem" }} />
-              <col style={{ width: "9rem" }} />
-              <col style={{ width: "9rem" }} />
+              <col className="travel-col-sm" />
+              <col className="travel-col-sm" />
+              <col className="travel-col-sm" />
+              <col className="travel-col-lg" />
+              <col className="travel-col-md" />
+              <col className="travel-col-xl" />
+              <col className="travel-col-lg" />
+              <col className="travel-col-lg" />
               <col />
             </colgroup>
             <thead>
@@ -327,8 +333,10 @@ export default function TravelDashboardPage() {
                         {isEditing ? (
                           <input
                             className="input h-8"
-                            value={editDraft!.poNumber}
-                            onChange={(e) => setEditDraft({ ...editDraft!, poNumber: e.target.value.toUpperCase() })}
+                            value={editDraft?.poNumber || ""}
+                            onChange={(e) => setEditDraft(prev => prev ? { ...prev, poNumber: e.target.value.toUpperCase() } : null)}
+                            title="Edit PO Number"
+                            placeholder="PO Number"
                           />
                         ) : (
                           <span className="font-semibold">{row.poNumber || "-"}</span>
@@ -339,8 +347,9 @@ export default function TravelDashboardPage() {
                           <input
                             className="input h-8"
                             type="date"
-                            value={editDraft!.poDate || ""}
-                            onChange={(e) => setEditDraft({ ...editDraft!, poDate: e.target.value })}
+                            value={editDraft?.poDate || ""}
+                            onChange={(e) => setEditDraft(prev => prev ? { ...prev, poDate: e.target.value } : null)}
+                            title="Edit PO Date"
                           />
                         ) : row.poDate ? (
                           new Date(row.poDate).toLocaleDateString("en-IN")
@@ -356,12 +365,13 @@ export default function TravelDashboardPage() {
                             type="number"
                             step="0.01"
                             placeholder="0.0"
-                            value={editDraft!.poAmount}
+                            value={editDraft?.poAmount || ""}
+                            title="Edit PO Amount"
                             onChange={(e) =>
-                              setEditDraft({
-                                ...editDraft!,
+                              setEditDraft(prev => prev ? {
+                                ...prev,
                                 poAmount: e.target.value === "" ? "" : Number(e.target.value),
-                              })
+                              } : null)
                             }
                           />
                         ) : (
@@ -402,8 +412,10 @@ export default function TravelDashboardPage() {
                             <textarea
                               className="input w-full"
                               rows={3}
-                              value={editDraft!.remarks}
-                              onChange={(e) => setEditDraft({ ...editDraft!, remarks: e.target.value })}
+                              value={editDraft?.remarks || ""}
+                              onChange={(e) => setEditDraft(prev => prev ? { ...prev, remarks: e.target.value } : null)}
+                              title="Edit Remarks"
+                              placeholder="Remarks"
                             />
                             <div className="flex items-center gap-2">
                               <button className="btn-action btn-action-save h-8 px-3" type="button" onClick={saveEdit} disabled={saving}>
