@@ -38,7 +38,7 @@ target/
 
 # JetBrains IDE
 .idea/
-
+.agents/
 # Unit test reports
 TEST*.xml
 

@@ -95,7 +95,7 @@ export async function travelDashboard(_req: Request, res: Response) {
   }
 
   const rows = Array.from(perPo.values()).map((row) => {
-    const remainingBalance = Math.max(0, Number(row.poAmount || 0) - Number(row.advancePaid || 0) - Number(row.invoicesRaised || 0));
+    const remainingBalance = Number(row.poAmount || 0) - Number(row.invoicesRaised || 0);
     return {
       poId: row.poId,
       poNumber: row.poNumber,
