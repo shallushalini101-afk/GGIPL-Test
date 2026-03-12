@@ -12,6 +12,8 @@ export async function travelDashboard(_req: Request, res: Response) {
     prisma.purchaseOrderEmployee.findMany({ include: { employee: { select: { name: true } } } }),
   ]);
 
+  console.log(`[TravelDashboard] Processing: ${allPos.length} POs, ${records.length} Records, ${invoices.length} Invoices`);
+
   const poMap = new Map<string, typeof allPos[0]>();
   allPos.forEach((p) => poMap.set(p.id, p));
 

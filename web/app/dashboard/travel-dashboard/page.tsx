@@ -44,6 +44,7 @@ type SortDir = "asc" | "desc";
 
 export default function TravelDashboardPage() {
   const toast = useToast();
+  const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
@@ -57,11 +58,14 @@ export default function TravelDashboardPage() {
 
   async function load() {
     try {
+      setLoading(true);
       const data = await apiFetch<Row[]>("/travel-dashboard");
       setRows(Array.isArray(data) ? data : []);
     } catch (err: any) {
       setRows([]);
       toast.push(err?.message || "Failed to load travel dashboard.", "error");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -318,10 +322,21 @@ export default function TravelDashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {sortedRows.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-sm text-textMuted py-8">
-                    No records found.
+                  <td colSpan={9} className="py-20 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="spinner h-8 w-8" />
+                      <span className="text-textMuted font-medium">Loading Dashboard Data...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : sortedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-20 text-center">
+                    <div className="flex flex-col items-center gap-2 text-textMuted font-medium">
+                      No travel records found matching your selection.
+                    </div>
                   </td>
                 </tr>
               ) : (
