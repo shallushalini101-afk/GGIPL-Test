@@ -86,9 +86,9 @@ export async function createInvoiceWithSnapshot(input: {
     const poAmount = Number(po.totalAmount || 0);
     const invoicedSum = await tx.invoice.aggregate({
       where: { poId: input.poId, irnStatus: { not: "CANCELLED" } },
-      _sum: { total: true },
+      _sum: { subtotal: true },
     });
-    const remainingPo = Number(poAmount) - Number(invoicedSum._sum.total || 0);
+    const remainingPo = Number(poAmount) - Number(invoicedSum._sum.subtotal || 0);
     if (po.items.some(i => i.billingType === "REIMBURSEMENT_LIMIT")) {
       const invoiceTotals = await tx.invoice.aggregate({
         where: { poId: input.poId, irnStatus: { not: "CANCELLED" } },
@@ -105,7 +105,7 @@ export async function createInvoiceWithSnapshot(input: {
       }
     }
 
-    if (computed.total > remainingPo) {
+    if (computed.subtotal > remainingPo) {
       throw new Error("Invoice amount exceeds remaining PO balance");
     }
     const targetTaxType = computed.igst > 0 ? "IGST" : "CGST_SGST";
