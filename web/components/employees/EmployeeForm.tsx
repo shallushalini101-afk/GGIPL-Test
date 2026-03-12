@@ -64,7 +64,10 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
     return (
         <div className="section-card space-y-6">
             <div className="space-y-4">
-                <div className="form-section-title">Employee Details</div>
+                <div className="flex items-center gap-2 mb-4">
+                    <div className="h-8 w-1 bg-primary rounded-full" />
+                    <div className="form-section-title !mb-0 text-primary-dark">Personal Details</div>
+                </div>
                 <div className="form-grid">
                     <div>
                         <label className="text-sm text-textMuted">Employee Name</label>
@@ -77,7 +80,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.name && <div className="form-error mt-1">{fieldErrors.name}</div>}
                     </div>
                     <div>
-                        <label className="text-sm text-textMuted">Contact Number</label>
+                        <label className="text-sm text-textMuted text-[13px]">Contact Number (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., 9876543210, 8765456765"
@@ -87,7 +90,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.contact && <div className="form-error mt-1">{fieldErrors.contact}</div>}
                     </div>
                     <div className="col-span-1 sm:col-span-2">
-                        <label className="text-sm text-textMuted">Address</label>
+                        <label className="text-sm text-textMuted text-[13px]">Address (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., 12 MG Road, Bengaluru"
@@ -97,7 +100,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.address && <div className="form-error mt-1">{fieldErrors.address}</div>}
                     </div>
                     <div>
-                        <label className="text-sm text-textMuted">Email</label>
+                        <label className="text-sm text-textMuted text-[13px]">Email (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., arjun@company.com"
@@ -108,13 +111,16 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                     </div>
                     <div>
                         <label className="text-sm text-textMuted">Country</label>
-                        <input className="input mt-2 opacity-50 cursor-not-allowed" value="India" readOnly />
+                        <input className="input mt-2 opacity-50 cursor-not-allowed" value="India" readOnly title="Country is fixed to India" />
                     </div>
                 </div>
             </div>
 
             <div className="space-y-4">
-                <div className="form-section-title">Bank Details</div>
+                <div className="flex items-center gap-2 mb-4">
+                    <div className="h-8 w-1 bg-primary rounded-full" />
+                    <div className="form-section-title !mb-0 text-primary-dark">Bank Details</div>
+                </div>
                 <div className="form-grid">
                     <div>
                         <label className="text-sm text-textMuted">Bank Name</label>
@@ -160,10 +166,13 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
             </div>
 
             <div className="space-y-4">
-                <div className="form-section-title">Statutory Details</div>
+                <div className="flex items-center gap-2 mb-4">
+                    <div className="h-8 w-1 bg-primary rounded-full" />
+                    <div className="form-section-title !mb-0 text-primary-dark">Statutory & ID Details</div>
+                </div>
                 <div className="form-grid">
                     <div>
-                        <label className="text-sm text-textMuted">Aadhar Number</label>
+                        <label className="text-sm text-textMuted text-[13px]">Aadhar Number (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., 123412341234"
@@ -173,7 +182,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.aadharNumber && <div className="form-error mt-1">{fieldErrors.aadharNumber}</div>}
                     </div>
                     <div>
-                        <label className="text-sm text-textMuted">PAN Number</label>
+                        <label className="text-sm text-textMuted text-[13px]">PAN Number (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., ABCDE1234F"
@@ -183,7 +192,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.panNumber && <div className="form-error mt-1">{fieldErrors.panNumber}</div>}
                     </div>
                     <div>
-                        <label className="text-sm text-textMuted">PF Account Number</label>
+                        <label className="text-sm text-textMuted text-[13px]">PF Account Number (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., PF123456"
@@ -193,7 +202,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.pfAccountNumber && <div className="form-error mt-1">{fieldErrors.pfAccountNumber}</div>}
                     </div>
                     <div>
-                        <label className="text-sm text-textMuted">UAN Number</label>
+                        <label className="text-sm text-textMuted text-[13px]">UAN Number (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., 123456789012"
@@ -203,7 +212,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         {fieldErrors.uanNumber && <div className="form-error mt-1">{fieldErrors.uanNumber}</div>}
                     </div>
                     <div>
-                        <label className="text-sm text-textMuted">ESI Number</label>
+                        <label className="text-sm text-textMuted text-[13px]">ESI Number (optional)</label>
                         <input
                             className="input mt-2"
                             placeholder="e.g., ES123456"
@@ -216,6 +225,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         <label className="text-sm text-textMuted">Status</label>
                         <select
                             className="input mt-2"
+                            title="Employee Status"
                             value={String(form.isActive ?? true)}
                             onChange={(e) => setForm({ ...form, isActive: e.target.value === "true" })}
                         >

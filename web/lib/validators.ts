@@ -88,18 +88,18 @@ export const userSchema = z.object({
 
 export const employeeSchema = z.object({
   name: nameField,
-  contact: phoneField.optional().or(z.literal("")),
-  address: safeTextField(500).optional().or(z.literal("")),
-  email: emailField.optional().or(z.literal("")),
+  contact: z.string().trim().optional().or(z.literal("")),
+  address: z.string().trim().max(500).optional().or(z.literal("")),
+  email: z.union([emailField, z.literal("")]).optional(),
   bankName: nameField,
   ifscCode: ifscField,
   accountNumber: bankAccountField,
   branchName: nameField,
-  aadharNumber: aadhaarField.optional().or(z.literal("")),
-  panNumber: panField.optional().or(z.literal("")),
-  pfAccountNumber: z.string().optional().or(z.literal("")),
-  uanNumber: z.string().regex(UAN_REGEX, "UAN must be 12 digits").optional().or(z.literal("")),
-  esiNumber: z.string().optional().or(z.literal("")),
+  aadharNumber: z.union([aadhaarField, z.literal("")]).optional(),
+  panNumber: z.union([panField, z.literal("")]).optional(),
+  pfAccountNumber: z.string().trim().optional().or(z.literal("")),
+  uanNumber: z.union([z.string().regex(UAN_REGEX, "UAN must be 12 digits"), z.literal("")]).optional(),
+  esiNumber: z.string().trim().optional().or(z.literal("")),
   isActive: z.boolean().optional(),
 });
 
