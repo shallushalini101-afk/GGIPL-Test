@@ -88,7 +88,7 @@ export async function travelDashboard(_req: Request, res: Response) {
     if (inv.internalStatus === "CANCELLED") continue;
     const entry = ensureEntry(inv.poId);
     if (inv.employee?.name) entry.employeeNames.add(inv.employee.name);
-    const invAmt = Number(inv.invoicesRaised || inv.total || 0);
+    const invAmt = Number(inv.invoicesRaised) || Number(inv.total) || 0;
     if (Number.isFinite(invAmt)) {
       entry.invoicesRaised += invAmt;
     }
