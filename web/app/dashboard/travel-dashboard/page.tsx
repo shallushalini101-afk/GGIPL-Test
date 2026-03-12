@@ -255,11 +255,11 @@ export default function TravelDashboardPage() {
               <col style={{ width: "7rem" }} />
               <col style={{ width: "7rem" }} />
               <col style={{ width: "7rem" }} />
-              <col style={{ width: "8rem" }} />
+              <col style={{ width: "9rem" }} />
               <col style={{ width: "8rem" }} />
               <col style={{ width: "12rem" }} />
-              <col style={{ width: "7rem" }} />
-              <col style={{ width: "7rem" }} />
+              <col style={{ width: "9rem" }} />
+              <col style={{ width: "9rem" }} />
               <col />
             </colgroup>
             <thead>
