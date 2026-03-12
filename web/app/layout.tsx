@@ -18,6 +18,26 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.addEventListener('error', (e) => {
+                if (e.message && (e.message.includes('Loading chunk') || e.message.includes('Script error'))) {
+                  console.warn('Asset mismatch detected, reloading...');
+                  window.location.reload();
+                }
+              }, true);
+              window.addEventListener('unhandledrejection', (e) => {
+                if (e.reason && e.reason.name === 'ChunkLoadError') {
+                  console.warn('Chunk load failed, reloading...');
+                  window.location.reload();
+                }
+              });
+            `,
+          }}
+        />
+      </head>
       <body className="min-h-screen">
         <ToastProvider>{children}</ToastProvider>
       </body>
