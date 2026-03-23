@@ -38,21 +38,26 @@ export default function PurchaseOrderFinancialsPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any>(`/purchase-orders/${poId}`);
-    setPo(data);
-    const chain = await apiFetch<any[]>(`/purchase-orders/${poId}/amendments`);
-    const chainIds = new Set((chain || []).map((c) => c.poId).filter(Boolean));
-    chainIds.add(poId);
-    const invLists = await apiFetch<any[]>(`/invoices?poId=${poId}`);
-    setInvoices(invLists || []);
-    const travelInv = await apiFetch<any[]>(`/travel-invoices`);
-    setTravelInvoices((travelInv || []).filter((t) => chainIds.has(t.poId)));
-    const advLists = await Promise.all(
-      Array.from(chainIds).map((id) => apiFetch<any[]>(`/travel-advances?poId=${id}`))
-    );
-    const allAdv = advLists.flat();
-    setAdvances(allAdv || []);
-    setLoading(false);
+    try {
+      const data = await apiFetch<any>(`/purchase-orders/${poId}`);
+      setPo(data);
+      const chain = await apiFetch<any[]>(`/purchase-orders/${poId}/amendments`).catch(() => []);
+      const chainIds = new Set((chain || []).map((c) => c.poId).filter(Boolean));
+      chainIds.add(poId);
+      const invLists = await apiFetch<any[]>(`/invoices?poId=${poId}`).catch(() => []);
+      setInvoices(invLists || []);
+      const travelInv = await apiFetch<any[]>(`/travel-invoices`).catch(() => []);
+      setTravelInvoices((travelInv || []).filter((t) => chainIds.has(t.poId)));
+      const advLists = await Promise.all(
+        Array.from(chainIds).map((id) => apiFetch<any[]>(`/travel-advances?poId=${id}`).catch(() => []))
+      );
+      const allAdv = advLists.flat();
+      setAdvances(allAdv || []);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to load financial data.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AppIcon } from "./AppIcon";
 import { ProfileMenu } from "./ProfileMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { getToken, setAccessToken } from "../lib/api";
+import { apiFetch, getToken, setAccessToken } from "../lib/api";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -32,23 +32,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     const checkAuth = async () => {
       try {
-        const headers = new Headers();
-        const token = getToken();
-        if (token) headers.set("Authorization", `Bearer ${token}`);
-        const res = await fetch("/api/auth/me", {
-          method: "GET",
-          credentials: "include",
-          headers,
-          cache: "no-store",
-        });
-
+        await apiFetch("/auth/me", { silent: true });
+      } catch (err: any) {
         // Only redirect if explicitly unauthorized
-        if (res.status === 401 && !disposed) {
+        if (err.status === 401 && !disposed) {
           setAccessToken(null);
           router.replace("/login");
         }
-      } catch {
-        // Ignore network errors (like brief disconnects) so we don't erratically hard reload.
       }
     };
 

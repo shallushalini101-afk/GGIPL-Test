@@ -123,47 +123,52 @@ function CreateInvoicePage() {
 
   async function load() {
     setLoading(true);
-    const [poData, serviceData] = await Promise.all([
-      apiFetch<any[]>("/purchase-orders"),
-      apiFetch<any[]>("/services").catch(() => []),
-    ]);
-    const mapped = (poData || [])
-      .filter((po) => hasNonTravelItems(po))
-      .map((po) => {
-        const invoicedAmount = (po.invoices || [])
-          .filter((inv: any) => inv.irnStatus !== "CANCELLED")
-          .reduce((sum: number, inv: any) => sum + Number(inv.subtotal || 0), 0);
-        const poAmount = Number(po.totalAmount || 0);
-        const remainingAmount = Math.max(0, poAmount - invoicedAmount);
-        return { ...po, remainingAmount };
+    try {
+      const [poData, serviceData] = await Promise.all([
+        apiFetch<any[]>("/purchase-orders").catch(() => []),
+        apiFetch<any[]>("/services").catch(() => []),
+      ]);
+      const mapped = (poData || [])
+        .filter((po) => hasNonTravelItems(po))
+        .map((po) => {
+          const invoicedAmount = (po.invoices || [])
+            .filter((inv: any) => inv.irnStatus !== "CANCELLED")
+            .reduce((sum: number, inv: any) => sum + Number(inv.subtotal || 0), 0);
+          const poAmount = Number(po.totalAmount || 0);
+          const remainingAmount = Math.max(0, poAmount - invoicedAmount);
+          return { ...po, remainingAmount };
+        });
+      setPos(mapped);
+      setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
+      const emp = await apiFetch<any[]>("/employees").catch(() => []);
+      setEmployees(emp || []);
+      const noteData = await apiFetch<any[]>("/credit-notes?status=ISSUED").catch(() => []);
+      const debitData = await apiFetch<any[]>("/debit-notes?status=ISSUED").catch(() => []);
+      setCreditNotes(noteData || []);
+      setDebitNotes(debitData || []);
+      setCreditNoteSelections((prev) => {
+        const next: Record<string, { selected: boolean; applyTaxable: number }> = { ...prev };
+        (noteData || []).forEach((note) => {
+          if (!next[note.id]) {
+            next[note.id] = { selected: false, applyTaxable: 0 };
+          }
+        });
+        return next;
       });
-    setPos(mapped);
-    setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
-    const emp = await apiFetch<any[]>("/employees");
-    setEmployees(emp);
-    const noteData = await apiFetch<any[]>("/credit-notes?status=ISSUED");
-    const debitData = await apiFetch<any[]>("/debit-notes?status=ISSUED");
-    setCreditNotes(noteData);
-    setDebitNotes(debitData || []);
-    setCreditNoteSelections((prev) => {
-      const next: Record<string, { selected: boolean; applyTaxable: number }> = { ...prev };
-      noteData.forEach((note) => {
-        if (!next[note.id]) {
-          next[note.id] = { selected: false, applyTaxable: 0 };
-        }
+      setDebitNoteSelections((prev) => {
+        const next: Record<string, { selected: boolean; applyTaxable: number }> = { ...prev };
+        (debitData || []).forEach((note) => {
+          if (!next[note.id]) {
+            next[note.id] = { selected: false, applyTaxable: 0 };
+          }
+        });
+        return next;
       });
-      return next;
-    });
-    setDebitNoteSelections((prev) => {
-      const next: Record<string, { selected: boolean; applyTaxable: number }> = { ...prev };
-      (debitData || []).forEach((note) => {
-        if (!next[note.id]) {
-          next[note.id] = { selected: false, applyTaxable: 0 };
-        }
-      });
-      return next;
-    });
-    setLoading(false);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to load invoice data.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {

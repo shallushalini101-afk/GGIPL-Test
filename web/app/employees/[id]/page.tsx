@@ -26,7 +26,7 @@ export default function EmployeeDetailPage() {
     try {
       const [data, poData] = await Promise.all([
         apiFetch<any>(`/employees/${id}`),
-        apiFetch<any[]>("/purchase-orders"),
+        apiFetch<any[]>("/purchase-orders").catch(() => []),
       ]);
       setEmployee(data);
       setPos(poData || []);

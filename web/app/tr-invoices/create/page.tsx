@@ -172,21 +172,26 @@ export default function CreateTravelInvoicePage() {
 
   async function load() {
     setLoading(true);
-    const [emp, settings, poData, creditData, debitData] = await Promise.all([
-      apiFetch<any[]>("/employees"),
-      apiFetch<any>("/invoice-settings").catch(() => null),
-      apiFetch<any[]>("/purchase-orders"),
-      apiFetch<any[]>("/credit-notes?status=ISSUED"),
-      apiFetch<any[]>("/debit-notes?status=ISSUED"),
-    ]);
-    setEmployees(emp);
-    if (settings) {
-      setInvoiceSettings(settings);
+    try {
+      const [emp, settings, poData, creditData, debitData] = await Promise.all([
+        apiFetch<any[]>("/employees").catch(() => []),
+        apiFetch<any>("/invoice-settings").catch(() => null),
+        apiFetch<any[]>("/purchase-orders").catch(() => []),
+        apiFetch<any[]>("/credit-notes?status=ISSUED").catch(() => []),
+        apiFetch<any[]>("/debit-notes?status=ISSUED").catch(() => []),
+      ]);
+      setEmployees(emp || []);
+      if (settings) {
+        setInvoiceSettings(settings);
+      }
+      setPos((poData || []).filter((po) => hasTravelService(po)));
+      setCreditNotes(creditData || []);
+      setDebitNotes(debitData || []);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to load travel invoice data.", "error");
+    } finally {
+      setLoading(false);
     }
-    setPos((poData || []).filter((po) => hasTravelService(po)));
-    setCreditNotes(creditData || []);
-    setDebitNotes(debitData || []);
-    setLoading(false);
   }
 
   useEffect(() => {

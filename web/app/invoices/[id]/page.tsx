@@ -105,82 +105,87 @@ export default function InvoiceDetailPage() {
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any>(`/invoices/${id}`);
-    const [emp, po, allPos, noteData, debitData, serviceData] = await Promise.all([
-      apiFetch<any[]>("/employees"),
-      apiFetch<any>(`/purchase-orders/${data.poId}`),
-      apiFetch<any[]>("/purchase-orders"),
-      apiFetch<any[]>("/credit-notes"),
-      apiFetch<any[]>("/debit-notes"),
-      apiFetch<any[]>("/services").catch(() => []),
-    ]);
-    setInvoice(data);
-    setEmployees(emp || []);
-    setPos(allPos || []);
-    setCreditNotes(noteData || []);
-    setDebitNotes(debitData || []);
-    setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
-    setPoEmployeeIds(
-      (po?.employees || [])
-        .map((pe: any) => pe.employeeId || pe.employee?.id)
-        .filter(Boolean)
-    );
-    setIsTravel(data?.purchaseOrder?.serviceType === "TRAVEL");
-    const taxType = Number(data?.igst || 0) > 0 ? "IGST" : "CGST_SGST";
-    const items = (data.items || []).map((i: any) => ({
-      serviceId: "",
-      description: i.description,
-      quantity: Number(i.quantity || 0),
-      unit: i.unit || "NOS",
-      rate: Number(i.rate || 0),
-      hsnSac: i.hsnSac,
-      cgstRate: Number(i.cgstRate || 0),
-      sgstRate: Number(i.sgstRate || 0),
-      igstRate: Number(i.igstRate || 0),
-    }));
+    try {
+      const data = await apiFetch<any>(`/invoices/${id}`);
+      const [emp, po, allPos, noteData, debitData, serviceData] = await Promise.all([
+        apiFetch<any[]>("/employees").catch(() => []),
+        apiFetch<any>(`/purchase-orders/${data.poId}`).catch(() => null),
+        apiFetch<any[]>("/purchase-orders").catch(() => []),
+        apiFetch<any[]>("/credit-notes").catch(() => []),
+        apiFetch<any[]>("/debit-notes").catch(() => []),
+        apiFetch<any[]>("/services").catch(() => []),
+      ]);
+      setInvoice(data);
+      setEmployees(emp || []);
+      setPos(allPos || []);
+      setCreditNotes(noteData || []);
+      setDebitNotes(debitData || []);
+      setServices((serviceData || []).filter((s: any) => !String(s?.name || "").toLowerCase().includes("travel")));
+      setPoEmployeeIds(
+        (po?.employees || [])
+          .map((pe: any) => pe.employeeId || pe.employee?.id)
+          .filter(Boolean)
+      );
+      setIsTravel(data?.purchaseOrder?.serviceType === "TRAVEL");
+      const taxType = Number(data?.igst || 0) > 0 ? "IGST" : "CGST_SGST";
+      const items = (data.items || []).map((i: any) => ({
+        serviceId: "",
+        description: i.description,
+        quantity: Number(i.quantity || 0),
+        unit: i.unit || "NOS",
+        rate: Number(i.rate || 0),
+        hsnSac: i.hsnSac,
+        cgstRate: Number(i.cgstRate || 0),
+        sgstRate: Number(i.sgstRate || 0),
+        igstRate: Number(i.igstRate || 0),
+      }));
 
-    // Calculate initial totals
-    const initialItems = items.length > 0 ? items : [createEmptyItem()];
-    const defaults = resolveDefaults(taxType);
-    const mode: TaxCalculationMode = (invoiceSettings.taxCalculationMode || "TAX_EXCLUSIVE") as TaxCalculationMode;
+      // Calculate initial totals
+      const initialItems = items.length > 0 ? items : [createEmptyItem()];
+      const defaults = resolveDefaults(taxType);
+      const mode: TaxCalculationMode = (invoiceSettings.taxCalculationMode || "TAX_EXCLUSIVE") as TaxCalculationMode;
 
-    // We can't trust the stored totals completely if they are 0, OR we just want consistent UI
-    // So let's recalc using the utility.
-    const totals = calculateInvoiceTotals(initialItems, mode, defaults, {
-      applyDefaultsOnZero: true,
-      useItemAmount: false,
-    });
+      // We can't trust the stored totals completely if they are 0, OR we just want consistent UI
+      // So let's recalc using the utility.
+      const totals = calculateInvoiceTotals(initialItems, mode, defaults, {
+        applyDefaultsOnZero: true,
+        useItemAmount: false,
+      });
 
-    setForm({
-      invoiceNumber: data.invoiceNumber || "",
-      invoiceDate: data.invoiceDate?.slice(0, 10),
-      billingMonth: data.billingMonth || "",
-      customPoNumber: data.customPoNumber || data.purchaseOrder?.poNumber || "",
-      employeeId: data.employeeId,
-      poId: data.poId,
-      taxType,
-      items: totals.items,
-      subtotal: totals.subtotal,
-      cgst: totals.cgst,
-      sgst: totals.sgst,
-      igst: totals.igst,
-      total: totals.total,
-    });
-    const nextCredit: Record<string, { selected: boolean; applyTaxable: number }> = {};
-    const nextDebit: Record<string, { selected: boolean; applyTaxable: number }> = {};
-    (data.noteApplications || []).forEach((app: any) => {
-      if (app.creditNoteId) {
-        nextCredit[app.creditNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
-      }
-      if (app.debitNoteId) {
-        nextDebit[app.debitNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
-      }
-    });
-    setCreditNoteSelections(nextCredit);
-    setDebitNoteSelections(nextDebit);
-    setShowNoteDetails((data.noteApplications || []).length > 0);
-    setDirty(false);
-    setLoading(false);
+      setForm({
+        invoiceNumber: data.invoiceNumber || "",
+        invoiceDate: data.invoiceDate?.slice(0, 10),
+        billingMonth: data.billingMonth || "",
+        customPoNumber: data.customPoNumber || data.purchaseOrder?.poNumber || "",
+        employeeId: data.employeeId,
+        poId: data.poId,
+        taxType,
+        items: totals.items,
+        subtotal: totals.subtotal,
+        cgst: totals.cgst,
+        sgst: totals.sgst,
+        igst: totals.igst,
+        total: totals.total,
+      });
+      const nextCredit: Record<string, { selected: boolean; applyTaxable: number }> = {};
+      const nextDebit: Record<string, { selected: boolean; applyTaxable: number }> = {};
+      (data.noteApplications || []).forEach((app: any) => {
+        if (app.creditNoteId) {
+          nextCredit[app.creditNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
+        }
+        if (app.debitNoteId) {
+          nextDebit[app.debitNoteId] = { selected: true, applyTaxable: Number(app.applyTaxable || 0) };
+        }
+      });
+      setCreditNoteSelections(nextCredit);
+      setDebitNoteSelections(nextDebit);
+      setShowNoteDetails((data.noteApplications || []).length > 0);
+      setDirty(false);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to load invoice details.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
