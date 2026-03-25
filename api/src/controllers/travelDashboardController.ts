@@ -103,16 +103,21 @@ export async function travelDashboard(_req: Request, res: Response) {
   }
 
   const rows = Array.from(perPo.values()).map((row) => {
-    const remainingBalance = Number(row.poAmount || 0) - Number(row.invoicesRaised || 0);
+    const poAmount = Number(row.poAmount || 0);
+    const invoicedTotal = Number(row.invoicesRaised || 0);
+    const advancePaid = Number(row.advancePaid || 0);
+    const remainingBalance = poAmount - invoicedTotal; 
+
     return {
       poId: row.poId,
       poNumber: row.poNumber,
       poDate: row.poDate,
-      poAmount: Number(row.poAmount || 0),
+      poAmount,
       amendmentsNeeded: Number(row.amendmentsNeeded || 0),
       invoiceNumbers: Array.from(row.invoiceNumbers),
       employeeNames: Array.from(row.employeeNames),
-      invoicesRaised: Number(row.invoicesRaised || 0),
+      invoicesRaised: invoicedTotal,
+      advancePaid,
       remainingBalance,
       remarks: row.remarks || "",
     };

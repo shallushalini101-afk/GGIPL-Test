@@ -15,6 +15,7 @@ type Row = {
   poDate: string | null;
   amendmentsNeeded: number;
   poAmount: number;
+  advancePaid: number;
   invoiceNumbers: string[];
   employeeNames: string[];
   invoicesRaised: number;
@@ -34,6 +35,7 @@ type SortKey =
   | "poDate"
   | "amendmentsNeeded"
   | "poAmount"
+  | "advancePaid"
   | "invoiceNo"
   | "employeeName"
   | "invoicesRaised"
@@ -108,6 +110,7 @@ export default function TravelDashboardPage() {
         if (sortKey === "poDate") return row.poDate ? new Date(row.poDate).getTime() : 0;
         if (sortKey === "amendmentsNeeded") return Number(row.amendmentsNeeded || 0);
         if (sortKey === "poAmount") return Number(row.poAmount || 0);
+        if (sortKey === "advancePaid") return Number(row.advancePaid || 0);
         if (sortKey === "invoiceNo") return (row.invoiceNumbers || []).join(" ");
         if (sortKey === "employeeName") return (row.employeeNames || []).join(" ");
         if (sortKey === "invoicesRaised") return Number(row.invoicesRaised || 0);
@@ -184,6 +187,7 @@ export default function TravelDashboardPage() {
       "PO Date": row.poDate ? new Date(row.poDate).toLocaleDateString("en-IN") : "-",
       "Amendment Needed": Number(row.amendmentsNeeded || 0),
       "PO Amount": Number(row.poAmount || 0),
+      "Advance Paid": Number(row.advancePaid || 0),
       "Invoice No": (row.invoiceNumbers || []).join(" | ") || "-",
       "Employee Name": (row.employeeNames || []).join(" | ") || "-",
       "Invoice Raised": Number(row.invoicesRaised || 0),
@@ -266,6 +270,7 @@ export default function TravelDashboardPage() {
               <col className="travel-col-sm" />
               <col className="travel-col-sm" />
               <col className="travel-col-lg" />
+              <col className="travel-col-lg" />
               <col className="travel-col-md" />
               <col className="travel-col-xl" />
               <col className="travel-col-lg" />
@@ -292,6 +297,11 @@ export default function TravelDashboardPage() {
                 <th className="text-right">
                   <button className="inline-flex items-center gap-1 ml-auto" type="button" onClick={() => toggleSort("poAmount")}>
                     PO Amount <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th className="text-right">
+                  <button className="inline-flex items-center gap-1 ml-auto" type="button" onClick={() => toggleSort("advancePaid")}>
+                    Advance Paid <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
                   </button>
                 </th>
                 <th>
@@ -392,6 +402,9 @@ export default function TravelDashboardPage() {
                         ) : (
                           formatCurrency(Number(row.poAmount || 0))
                         )}
+                      </td>
+                      <td className="text-right font-medium text-emerald-600">
+                        {formatCurrency(Number(row.advancePaid || 0))}
                       </td>
                       <td className="align-top">
                         {(row.invoiceNumbers || []).length > 0 ? (

@@ -31,6 +31,8 @@ export default function PurchaseOrderFinancialsPage() {
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [advanceEmployeeId, setAdvanceEmployeeId] = useState("");
   const [advanceAmount, setAdvanceAmount] = useState<number | "">("");
+  const [formStatus, setFormStatus] = useState<"OPEN" | "CLOSED">("OPEN");
+  const [advanceReason, setAdvanceReason] = useState("");
   const [advanceError, setAdvanceError] = useState<string | null>(null);
   const [advanceSaving, setAdvanceSaving] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
@@ -89,6 +91,8 @@ export default function PurchaseOrderFinancialsPage() {
           poId,
           employeeId: advanceEmployeeId,
           amount: Number(advanceAmount),
+          status: formStatus,
+          remarks: advanceReason.trim() || undefined,
         }),
       });
       toast.push(isEdit ? "Advance updated." : "Advance recorded.", "success");
@@ -108,6 +112,8 @@ export default function PurchaseOrderFinancialsPage() {
     setEditingAdvanceId(null);
     setAdvanceEmployeeId("");
     setAdvanceAmount("");
+    setFormStatus("OPEN");
+    setAdvanceReason("");
     setAdvanceError(null);
     setShowAdvanceModal(true);
   }
@@ -116,6 +122,8 @@ export default function PurchaseOrderFinancialsPage() {
     setEditingAdvanceId(adv.id);
     setAdvanceEmployeeId(adv.employeeId || "");
     setAdvanceAmount(Number(adv.amount || 0));
+    setFormStatus(adv.status || "OPEN");
+    setAdvanceReason(adv.remarks || "");
     setAdvanceError(null);
     setShowAdvanceModal(true);
   }
@@ -389,6 +397,7 @@ export default function PurchaseOrderFinancialsPage() {
                 <label className="text-sm text-textMuted">Employee</label>
                 <select
                   className="input mt-2"
+                  title="Select Employee"
                   value={advanceEmployeeId}
                   onChange={(e) => setAdvanceEmployeeId(e.target.value)}
                 >
@@ -407,6 +416,13 @@ export default function PurchaseOrderFinancialsPage() {
                   value={advanceAmount}
                   onChange={(e) => setAdvanceAmount(e.target.value === "" ? "" : Number(e.target.value))}
                 />
+              </div>
+              <div>
+                <label className="text-sm text-textMuted">Status</label>
+                <select className="input mt-2" title="Select Status" value={formStatus} onChange={(e) => setFormStatus(e.target.value as any)}>
+                  <option value="OPEN">OPEN</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
               </div>
               {advanceError && <div className="form-error">{advanceError}</div>}
             </div>

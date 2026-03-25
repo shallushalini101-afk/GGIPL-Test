@@ -7,7 +7,7 @@ import { PageShell } from "../../../components/PageShell";
 import { apiFetch } from "../../../lib/api";
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { useToast } from "../../../components/ToastProvider";
-import { Clock, RotateCcw, Wallet, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, CircleDollarSign, Edit2 } from "lucide-react";
+import { Clock, RotateCcw, Wallet, Plane, Laptop, Building2, Wrench, Briefcase, Code2, Truck, Package, CircleDollarSign, Edit2, Pencil, Trash2 } from "lucide-react";
 import { IconButton } from "../../../components/ui/IconButton";
 import { formatDate } from "../../../lib/dateUtils";
 
@@ -39,6 +39,8 @@ export default function PurchaseOrderDetailPage() {
   const [advanceReason, setAdvanceReason] = useState("");
   const [advanceLoading, setAdvanceLoading] = useState(false);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+  const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
+  const [formStatus, setFormStatus] = useState<"OPEN" | "CLOSED">("OPEN");
   const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "claims">("overview");
   const toast = useToast();
 
@@ -112,25 +114,51 @@ export default function PurchaseOrderDetailPage() {
     }
     try {
       setAdvanceLoading(true);
-      await apiFetch(`/travel-advances`, {
-        method: "POST",
+      const isEdit = Boolean(editingAdvanceId);
+      await apiFetch(isEdit ? `/travel-advances/${editingAdvanceId}` : "/travel-advances", {
+        method: isEdit ? "PUT" : "POST",
         body: JSON.stringify({
           poId: po.id,
           employeeId: advanceEmployeeId,
           amount: Number(advanceAmount),
+          status: formStatus,
           reason: advanceReason.trim() || undefined,
         }),
       });
       setShowAdvanceModal(false);
+      setEditingAdvanceId(null);
       setAdvanceEmployeeId("");
       setAdvanceAmount("");
       setAdvanceReason("");
       const advanceData = await apiFetch<any[]>(`/travel-advances?poId=${po.id}`);
       setAdvances(advanceData || []);
+      toast.push(isEdit ? "Advance updated." : "Advance recorded.", "success");
     } catch (err: any) {
-      setAdvanceError(err.message || "Failed to create travel advance.");
+      setAdvanceError(err.message || "Failed to save travel advance.");
     } finally {
       setAdvanceLoading(false);
+    }
+  }
+
+  function openEditAdvance(adv: any) {
+    setEditingAdvanceId(adv.id);
+    setAdvanceEmployeeId(adv.employeeId || "");
+    setAdvanceAmount(Number(adv.amount || 0));
+    setAdvanceReason(adv.remarks || "");
+    setFormStatus(adv.status || "OPEN");
+    setAdvanceError(null);
+    setShowAdvanceModal(true);
+  }
+
+  async function deleteAdvance(adv: any) {
+    if (!confirm(`Delete advance of ${formatCurrency(adv.amount || 0)} for ${adv.employee?.name || "employee"}?`)) return;
+    try {
+      await apiFetch(`/travel-advances/${adv.id}`, { method: "DELETE" });
+      toast.push("Advance deleted.", "success");
+      const advanceData = await apiFetch<any[]>(`/travel-advances?poId=${po.id}`);
+      setAdvances(advanceData || []);
+    } catch (err: any) {
+      toast.push(err.message || "Failed to delete advance.", "error");
     }
   }
 
@@ -348,34 +376,43 @@ export default function PurchaseOrderDetailPage() {
                 <div className="section-card border border-blue-200 bg-blue-50/40">
                   <div className="section-title text-primary">Travel Budget Utilization</div>
                   {(() => {
-                    const allocated = Number(po.poAmount ?? po.totalAmount ?? 0);
-                    const invoiced = Number(po.invoicedAmount ?? 0);
-                    const remaining = Math.max(0, allocated - invoiced);
-                    const utilization = allocated > 0 ? Math.min(100, (invoiced / allocated) * 100) : 0;
+                    const allocated = Number(po.cumulativeAmount ?? po.poAmount ?? po.totalAmount ?? 0);
+                    const esInvoiced = Number(po.cumulativeInvoicedAmount || po.invoicedAmount || 0);
+                    const advPaid = Number(po.cumulativeAdvanceIssued || po.advanceIssued || 0);
+                    const trInvoiced = Number(po.cumulativeTravelInvoicedAmount || po.travelInvoicedAmount || 0);
+                    
+                    const totalUtilized = esInvoiced + advPaid + trInvoiced;
+                    const remaining = Math.max(0, allocated - totalUtilized);
+                    const utilization = allocated > 0 ? Math.min(100, (totalUtilized / allocated) * 100) : 0;
+                    
                     return (
                       <div className="mt-4 space-y-3">
-                        <div className="grid grid-cols-3 gap-4 text-sm">
-                          <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
-                            <div className="text-textMuted text-xs">Allocated</div>
-                            <div className="text-sm font-semibold text-red-600">{formatCurrency(allocated)}</div>
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                          <div className="rounded-md bg-white px-3 py-2 border border-gray-100 shadow-sm">
+                            <div className="text-textMuted text-[10px] uppercase font-bold tracking-tight">Allocated</div>
+                            <div className="text-sm font-bold text-gray-900">{formatCurrency(allocated)}</div>
                           </div>
-                          <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
-                            <div className="text-textMuted text-xs">Invoiced</div>
-                            <div className="text-sm font-semibold text-emerald-600">{formatCurrency(invoiced)}</div>
+                          <div className="rounded-md bg-white px-3 py-2 border border-gray-100 shadow-sm">
+                            <div className="text-textMuted text-[10px] uppercase font-bold tracking-tight">Utilized</div>
+                            <div className="text-sm font-bold text-red-600">{formatCurrency(totalUtilized)}</div>
                           </div>
-                          <div className="rounded-md bg-white px-3 py-2 text-center md:text-left">
-                            <div className="text-textMuted text-xs">Remaining</div>
-                            <div className="text-sm font-semibold text-blue-600">{formatCurrency(remaining)}</div>
+                          <div className="rounded-md bg-white px-3 py-2 border border-gray-100 shadow-sm">
+                            <div className="text-textMuted text-[10px] uppercase font-bold tracking-tight">Advances</div>
+                            <div className="text-sm font-bold text-purple-600">{formatCurrency(advPaid)}</div>
+                          </div>
+                          <div className="rounded-md bg-white px-3 py-2 border border-gray-100 shadow-sm">
+                            <div className="text-textMuted text-[10px] uppercase font-bold tracking-tight">Remaining</div>
+                            <div className="text-sm font-bold text-emerald-600">{formatCurrency(remaining)}</div>
                           </div>
                         </div>
                         <div>
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-textMuted">Utilization</span>
-                            <span className="font-semibold">{utilization.toFixed(1)}%</span>
+                            <span className="text-textMuted font-medium italic">Total Budget Utilization</span>
+                            <span className="font-bold text-primary">{utilization.toFixed(1)}%</span>
                           </div>
-                          <div className="mt-1 h-2 w-full rounded-full bg-gray-100">
+                          <div className="mt-1.5 h-2.5 w-full rounded-full bg-gray-100 overflow-hidden border border-gray-200">
                             <div
-                              className="h-2 rounded-full bg-primary transition-all duration-300"
+                              className="h-full rounded-full bg-primary transition-all duration-500 ease-out shadow-sm"
                               style={{ width: `${utilization}%` }}
                             />
                           </div>
@@ -550,9 +587,10 @@ export default function PurchaseOrderDetailPage() {
                             <tr>
                               <th>Date</th>
                               <th>Employee</th>
-                              <th className="text-right">Amount</th>
+                              <th>Amount</th>
                               <th className="text-right">Used</th>
                               <th className="text-right">Remaining</th>
+                              <th className="text-center w-24">Actions</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -565,6 +603,12 @@ export default function PurchaseOrderDetailPage() {
                                   <td className="text-right font-semibold text-emerald-600">{formatCurrency(adv.amount || 0)}</td>
                                   <td className="text-right text-textMuted">{formatCurrency(adv.usedAmount || 0)}</td>
                                   <td className="text-right font-bold text-red-600">{formatCurrency(remaining)}</td>
+                                  <td>
+                                    <div className="flex items-center justify-center gap-1">
+                                      <IconButton icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openEditAdvance(adv)} tooltip="Edit" ariaLabel="Edit" />
+                                      <IconButton icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => deleteAdvance(adv)} tooltip="Delete" ariaLabel="Delete" />
+                                    </div>
+                                  </td>
                                 </tr>
                               );
                             })}
@@ -579,6 +623,61 @@ export default function PurchaseOrderDetailPage() {
           )}
         </div>
       </PageShell>
+
+      {showAdvanceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => { setShowAdvanceModal(false); setEditingAdvanceId(null); }}>
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="text-xl font-bold flex items-center gap-2 mb-4">
+              <Wallet className="h-6 w-6 text-primary" />
+              {editingAdvanceId ? "Edit Advance" : "Record Advance"}
+            </div>
+            <div className="mt-2 text-sm text-textMuted mb-4">
+              {po?.poNumber} | {po?.account?.companyName}
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-textMuted">Employee *</label>
+                <select className="input mt-1" title="Select Employee" value={advanceEmployeeId} onChange={e => setAdvanceEmployeeId(e.target.value)}>
+                  <option value="">Select employee</option>
+                  {(po?.employees || []).map((pe: any) => (
+                    <option key={pe.employeeId} value={pe.employeeId}>{pe.employee?.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-textMuted">Amount *</label>
+                <input
+                  type="number"
+                  className="input mt-1"
+                  placeholder="e.g. 15000"
+                  value={advanceAmount}
+                  onChange={e => setAdvanceAmount(e.target.value === "" ? "" : Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-textMuted">Status</label>
+                <select className="input mt-1" title="Select Status" value={formStatus} onChange={e => setFormStatus(e.target.value as any)}>
+                  <option value="OPEN">OPEN</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+              </div>
+            </div>
+
+            {advanceError && <div className="mt-4 text-sm text-red-600 bg-red-50 p-2 rounded">{advanceError}</div>}
+
+            <div className="mt-8 flex gap-3">
+              <button className="btn-black flex-1" onClick={() => { setShowAdvanceModal(false); setEditingAdvanceId(null); }} disabled={advanceLoading}>
+                Cancel
+              </button>
+              <button className="btn-icon flex-1" onClick={submitAdvance} disabled={advanceLoading}>
+                {advanceLoading && <div className="spinner" />}
+                <span>{advanceLoading ? "Saving..." : "Save Record"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

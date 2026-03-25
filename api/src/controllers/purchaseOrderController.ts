@@ -236,6 +236,7 @@ export async function getPurchaseOrder(req: Request, res: Response) {
     .filter((inv) => inv.irnStatus !== "CANCELLED")
     .reduce((sum, inv) => sum + Number(inv.subtotal || 0), 0);
   const balanceAmount = Math.max(0, poAmount - invoicedAmount);
+
   let amendmentNumber = 0;
   let currentParent = po.parentPoId;
   while (currentParent) {
@@ -247,6 +248,7 @@ export async function getPurchaseOrder(req: Request, res: Response) {
     if (!parent) break;
     currentParent = parent.parentPoId;
   }
+
   let rootId = po.id;
   currentParent = po.parentPoId;
   while (currentParent) {
@@ -258,11 +260,42 @@ export async function getPurchaseOrder(req: Request, res: Response) {
     if (!parent) break;
     currentParent = parent.parentPoId;
   }
+
   const chain = await prisma.purchaseOrder.findMany({
     where: { OR: [{ id: rootId }, { parentPoId: rootId }] },
     select: { id: true, totalAmount: true },
   });
   const cumulativeAmount = chain.reduce((sum, row) => sum + Number(row.totalAmount || 0), 0);
+
+  const travels = await prisma.travelInvoice.findMany({
+    where: { poId: po.id, internalStatus: { not: "CANCELLED" } },
+    select: { total: true },
+  });
+  const travelInvoicedAmount = travels.reduce((sum, t) => sum + Number(t.total || 0), 0);
+  const advs = await prisma.travelAdvance.findMany({
+    where: { poId: po.id },
+    select: { amount: true },
+  });
+  const advanceIssued = advs.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+
+  // Cumulative for whole chain
+  const chainIds = chain.map(c => c.id);
+  const cTravels = await prisma.travelInvoice.findMany({
+    where: { poId: { in: chainIds }, internalStatus: { not: "CANCELLED" } },
+    select: { total: true },
+  });
+  const cumulativeTravelInvoicedAmount = cTravels.reduce((sum, t) => sum + Number(t.total || 0), 0);
+  const cAdvs = await prisma.travelAdvance.findMany({
+    where: { poId: { in: chainIds } },
+    select: { amount: true },
+  });
+  const cumulativeAdvanceIssued = cAdvs.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+  const cInvoices = await prisma.invoice.findMany({
+    where: { poId: { in: chainIds }, irnStatus: { not: "CANCELLED" } },
+    select: { subtotal: true },
+  });
+  const cumulativeInvoicedAmount = cInvoices.reduce((sum, i) => sum + Number(i.subtotal || 0), 0);
+
   return res.json({
     ...po,
     poAmount,
@@ -273,6 +306,11 @@ export async function getPurchaseOrder(req: Request, res: Response) {
     isAmended: Boolean(po.parentPoId || po.supersededByPoId),
     amendmentNumber,
     hasTravelAdvance: Boolean(advance),
+    advanceIssued,
+    travelInvoicedAmount,
+    cumulativeAdvanceIssued,
+    cumulativeTravelInvoicedAmount,
+    cumulativeInvoicedAmount,
   });
 }
 
