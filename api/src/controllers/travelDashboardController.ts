@@ -106,7 +106,7 @@ export async function travelDashboard(_req: Request, res: Response) {
     const poAmount = Number(row.poAmount || 0);
     const invoicedTotal = Number(row.invoicesRaised || 0);
     const advancePaid = Number(row.advancePaid || 0);
-    const remainingBalance = poAmount - invoicedTotal; 
+    const remainingBalance = poAmount - (invoicedTotal + advancePaid); 
 
     return {
       poId: row.poId,
