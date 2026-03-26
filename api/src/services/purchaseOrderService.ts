@@ -77,8 +77,8 @@ export async function createTravelPOAmendment(params: {
     if (!["ORIGINAL", "AMENDED_ACTIVE"].includes(source.status)) {
       throw new Error("PO must be original or amended active to amend");
     }
-    if (amendmentStartDate <= source.validFrom) {
-      throw new Error("Amendment start date must be after current validFrom");
+    if (amendmentStartDate < source.validFrom) {
+      throw new Error("Amendment start date cannot be before original start date");
     }
 
     await tx.purchaseOrder.update({
