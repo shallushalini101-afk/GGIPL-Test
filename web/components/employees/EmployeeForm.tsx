@@ -211,7 +211,8 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                         />
                         {fieldErrors.uanNumber && <div className="form-error mt-1">{fieldErrors.uanNumber}</div>}
                     </div>
-                    <div>
+                    {/* Hiding ESI Number as per request, but keeping it in the codebase for future use */}
+                    {/* <div>
                         <label className="text-sm text-textMuted text-[13px]">ESI Number (optional)</label>
                         <input
                             className="input mt-2"
@@ -220,7 +221,7 @@ export function EmployeeForm({ initialData = {}, onSubmit, saving, mode, onCance
                             onChange={(e) => setForm({ ...form, esiNumber: e.target.value })}
                         />
                         {fieldErrors.esiNumber && <div className="form-error mt-1">{fieldErrors.esiNumber}</div>}
-                    </div>
+                    </div> */}
                     <div>
                         <label className="text-sm text-textMuted">Status</label>
                         <select
