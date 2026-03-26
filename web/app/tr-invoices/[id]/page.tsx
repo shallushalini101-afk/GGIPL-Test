@@ -291,6 +291,9 @@ export default function TravelInvoiceDetailPage() {
           billsSubmitted: Number(form.billsSubmitted || 0),
           billsPendingSubmission: Number(form.billsPendingSubmission || 0),
           billsNotYetInvoiced: Number(form.billsNotYetInvoiced || 0),
+          poId: form.poId,
+          employeeId: form.employeeId,
+          invoiceDate: form.invoiceDate,
           customPoNumber: form.customPoNumber || null,
         }),
       });
@@ -561,7 +564,7 @@ export default function TravelInvoiceDetailPage() {
                   <select
                     className="input"
                     value={billingMonthParts.month}
-                    disabled={!canEditCoreFields}
+                    disabled={!editMode}
                     onChange={(e) => {
                       const nextMonth = e.target.value;
                       const nextYear = billingMonthParts.year || String(new Date().getFullYear());
@@ -579,7 +582,7 @@ export default function TravelInvoiceDetailPage() {
                   <select
                     className="input"
                     value={billingMonthParts.year}
-                    disabled={!canEditCoreFields || !billingMonthParts.month}
+                    disabled={!editMode || !billingMonthParts.month}
                     onChange={(e) => {
                       const nextYear = e.target.value;
                       setForm({ ...form, billingMonth: combineBillingMonth(nextYear, billingMonthParts.month) });

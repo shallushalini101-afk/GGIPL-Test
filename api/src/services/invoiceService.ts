@@ -230,12 +230,19 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
       return "IMMUTABLE" as const;
     }
 
+    let nextAccountId = existing.accountId;
+    if (data.poId && data.poId !== existing.poId) {
+      const newPo = await prisma.purchaseOrder.findUnique({ where: { id: data.poId }, select: { accountId: true } });
+      if (newPo) nextAccountId = newPo.accountId;
+    }
+
     const updated = await prisma.invoice.update({
       where: { id },
       data: {
         customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
         billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
         poId: data.poId !== undefined ? data.poId : existing.poId,
+        accountId: nextAccountId, // Sync accountId with PO
         employeeId: data.employeeId !== undefined ? data.employeeId : existing.employeeId,
         invoiceDate: data.invoiceDate !== undefined ? new Date(data.invoiceDate) : existing.invoiceDate,
       },
@@ -279,63 +286,71 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
     throw new Error("Invoice must contain at least one item");
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const prevCreditCgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedCgst) : 0), 0);
-    const prevCreditSgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedSgst) : 0), 0);
-    const prevCreditIgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedIgst) : 0), 0);
-    const prevDebitCgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedCgst) : 0), 0);
-    const prevDebitSgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedSgst) : 0), 0);
-    const prevDebitIgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedIgst) : 0), 0);
+    return prisma.$transaction(async (tx) => {
+      const prevCreditCgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedCgst) : 0), 0);
+      const prevCreditSgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedSgst) : 0), 0);
+      const prevCreditIgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.creditNoteId ? toNumber(a.appliedIgst) : 0), 0);
+      const prevDebitCgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedCgst) : 0), 0);
+      const prevDebitSgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedSgst) : 0), 0);
+      const prevDebitIgst = (existing.noteApplications || []).reduce((sum, a) => sum + (a.debitNoteId ? toNumber(a.appliedIgst) : 0), 0);
 
-    const baseSubtotal = totalsOverride?.subtotal ?? toNumber(existing.subtotal);
-    const baseCgst = totalsOverride?.cgst ?? Number((toNumber(existing.cgst) + prevCreditCgst - prevDebitCgst).toFixed(2));
-    const baseSgst = totalsOverride?.sgst ?? Number((toNumber(existing.sgst) + prevCreditSgst - prevDebitSgst).toFixed(2));
-    const baseIgst = totalsOverride?.igst ?? Number((toNumber(existing.igst) + prevCreditIgst - prevDebitIgst).toFixed(2));
-    const targetTaxType = baseIgst > 0 ? "IGST" : "CGST_SGST";
+      const baseSubtotal = totalsOverride?.subtotal ?? toNumber(existing.subtotal);
+      const baseCgst = totalsOverride?.cgst ?? Number((toNumber(existing.cgst) + prevCreditCgst - prevDebitCgst).toFixed(2));
+      const baseSgst = totalsOverride?.sgst ?? Number((toNumber(existing.sgst) + prevCreditSgst - prevDebitSgst).toFixed(2));
+      const baseIgst = totalsOverride?.igst ?? Number((toNumber(existing.igst) + prevCreditIgst - prevDebitIgst).toFixed(2));
+      const targetTaxType = baseIgst > 0 ? "IGST" : "CGST_SGST";
 
-    const adjustmentTotals = await replaceDocumentNoteApplications(tx, {
-      invoiceId: id,
-      poId: existing.poId,
-      targetTaxType,
-      creditNoteApplications: (data.creditNoteApplications || []).map((a: any) => ({
-        noteId: a.creditNoteId,
-        applyTaxable: a.applyTaxable,
-      })),
-      debitNoteApplications: (data.debitNoteApplications || []).map((a: any) => ({
-        noteId: a.debitNoteId,
-        applyTaxable: a.applyTaxable,
-      })),
+      const adjustmentTotals = await replaceDocumentNoteApplications(tx, {
+        invoiceId: id,
+        poId: existing.poId,
+        targetTaxType,
+        creditNoteApplications: (data.creditNoteApplications || []).map((a: any) => ({
+          noteId: a.creditNoteId,
+          applyTaxable: a.applyTaxable,
+        })),
+        debitNoteApplications: (data.debitNoteApplications || []).map((a: any) => ({
+          noteId: a.debitNoteId,
+          applyTaxable: a.applyTaxable,
+        })),
+      });
+
+      const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
+      const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
+      const finalIgst = Number((baseIgst - adjustmentTotals.creditIgst + adjustmentTotals.debitIgst).toFixed(2));
+      if (finalCgst < 0 || finalSgst < 0 || finalIgst < 0) {
+        throw new Error("Adjusted GST cannot be negative");
+      }
+      const finalTotal = Number((baseSubtotal + finalCgst + finalSgst + finalIgst).toFixed(2));
+
+      let nextAccountId = existing.accountId;
+      if (data.poId && data.poId !== existing.poId) {
+        const newPo = await tx.purchaseOrder.findUnique({ where: { id: data.poId }, select: { accountId: true } });
+        if (newPo) nextAccountId = newPo.accountId;
+      }
+
+      const updated = await tx.invoice.update({
+        where: { id },
+        data: {
+          invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
+          invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
+          billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
+          customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
+          employeeId: data.employeeId ?? existing.employeeId,
+          poId: data.poId ?? existing.poId,
+          accountId: nextAccountId,
+          subtotal: baseSubtotal,
+          cgst: finalCgst,
+          sgst: finalSgst,
+          igst: finalIgst,
+          total: finalTotal,
+          status: data.status ?? existing.status,
+          items: data.items ? { deleteMany: {}, create: totalsOverride?.items ?? data.items } : undefined,
+        },
+        include: { items: true },
+      });
+
+      return { before: existing, updated, metadataOnly: false } as const;
     });
-
-    const finalCgst = Number((baseCgst - adjustmentTotals.creditCgst + adjustmentTotals.debitCgst).toFixed(2));
-    const finalSgst = Number((baseSgst - adjustmentTotals.creditSgst + adjustmentTotals.debitSgst).toFixed(2));
-    const finalIgst = Number((baseIgst - adjustmentTotals.creditIgst + adjustmentTotals.debitIgst).toFixed(2));
-    if (finalCgst < 0 || finalSgst < 0 || finalIgst < 0) {
-      throw new Error("Adjusted GST cannot be negative");
-    }
-    const finalTotal = Number((baseSubtotal + finalCgst + finalSgst + finalIgst).toFixed(2));
-
-    return tx.invoice.update({
-      where: { id },
-      data: {
-        invoiceNumber: data.invoiceNumber ?? existing.invoiceNumber,
-        invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
-        billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
-        customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
-        employeeId: data.employeeId ?? existing.employeeId,
-        subtotal: baseSubtotal,
-        cgst: finalCgst,
-        sgst: finalSgst,
-        igst: finalIgst,
-        total: finalTotal,
-        status: data.status ?? existing.status,
-        items: data.items ? { deleteMany: {}, create: totalsOverride?.items ?? data.items } : undefined,
-      },
-      include: { items: true },
-    });
-  });
-
-  return { before: existing, updated, metadataOnly: false } as const;
 }
 
 async function assertTravelInvoiceEditable(invoiceId: string) {

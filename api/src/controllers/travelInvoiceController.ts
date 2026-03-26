@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../config/prisma";
 import { AuditAction, InvoiceInternalStatus, TravelInvoiceIrnStatus, TravelInvoiceStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
-import { applyAdvancePayment, applyTravelBill, applyTravelInvoice, calculatePoTotal, ensureTravelRecordsForPo } from "../services/travelRecordService";
+import { calculatePoTotal, ensureTravelRecordsForPo, syncAdvanceUsage, syncTravelRecord } from "../services/travelRecordService";
 import { generateTravelInvoicePdf } from "../services/travelPdfService";
 import { documentIrnService } from "../services/documentIrnService";
 import { filterTravelItems, hasTravelService } from "../utils/travelService";
@@ -271,20 +271,8 @@ export async function createTravelInvoice(req: Request, res: Response) {
     employeeIds: [data.employeeId],
     totalAllowedAmount: poTotal,
   });
-  const advancePaid = Number(data.advancePaid ?? 0);
-  const billsSubmitted = Number(data.billsSubmitted ?? 0);
-  const invoicesRaised = Number(data.invoicesRaised ?? invoice.total ?? 0);
-  const effectiveBillsSubmitted = billsSubmitted > 0 ? billsSubmitted : invoicesRaised;
-
-  if (advancePaid > 0) {
-    await applyAdvancePayment({ poId: po.id, employeeId: data.employeeId, amount: advancePaid });
-  }
-  if (effectiveBillsSubmitted > 0) {
-    await applyTravelBill({ poId: po.id, employeeId: data.employeeId, amount: effectiveBillsSubmitted });
-  }
-  if (invoicesRaised > 0) {
-    await applyTravelInvoice({ poId: po.id, employeeId: data.employeeId, amount: invoicesRaised });
-  }
+  await syncAdvanceUsage({ poId: po.id, employeeId: data.employeeId });
+  await syncTravelRecord({ poId: po.id, employeeId: data.employeeId });
 
   await logAudit({
     entityType: "TravelInvoice",
@@ -339,7 +327,9 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       include: { items: true },
     });
 
-    // Special Sync for Travel Records if PO/Employee changed
+    // Sync both old and new PO utilization
+    await syncTravelRecord({ poId: existing.poId, employeeId: existing.employeeId });
+    
     const finalPoId = data.poId || existing.poId;
     const finalEmpId = data.employeeId || existing.employeeId;
     if (finalPoId !== existing.poId || finalEmpId !== existing.employeeId) {
@@ -348,8 +338,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         const travelPoItems = filterTravelItems(po.items || [], po.serviceType);
         const poTotal = calculatePoTotal(travelPoItems || []);
         await ensureTravelRecordsForPo({ poId: finalPoId, employeeIds: [finalEmpId], totalAllowedAmount: poTotal });
-        await applyTravelInvoice({ poId: finalPoId, employeeId: finalEmpId, amount: Number(invoice.total || 0) });
-        // NOTE: Cleanup old PO linkage if necessary, but consolidation usually handles it
+        await syncTravelRecord({ poId: finalPoId, employeeId: finalEmpId });
       }
     }
 
@@ -464,13 +453,8 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     });
   });
 
-  // Sync for Draft updates as well
-  if (invoice.poId !== existing.poId || invoice.employeeId !== existing.employeeId) {
-    const travelPoItems = filterTravelItems(po.items || [], po.serviceType);
-    const poTotal = calculatePoTotal(travelPoItems || []);
-    await ensureTravelRecordsForPo({ poId: invoice.poId, employeeIds: [invoice.employeeId], totalAllowedAmount: poTotal });
-    await applyTravelInvoice({ poId: invoice.poId, employeeId: invoice.employeeId, amount: Number(invoice.total || 0) });
-  }
+    await syncTravelRecord({ poId: existing.poId, employeeId: existing.employeeId });
+    await syncTravelRecord({ poId: invoice.poId, employeeId: invoice.employeeId });
 
   await logAudit({
     entityType: "TravelInvoice",
@@ -517,7 +501,8 @@ export async function downloadTravelInvoiceExcel(req: Request, res: Response) {
 export async function issueTravelInvoice(req: Request, res: Response) {
   const { id } = req.params;
   try {
-    const updated = await documentIrnService.submitDocumentForIrn("TRAVEL_INVOICE", id, req.user?.id);
+    const updated = (await documentIrnService.submitDocumentForIrn("TRAVEL_INVOICE", id, req.user?.id)) as any;
+    await syncTravelRecord({ poId: updated.poId, employeeId: updated.employeeId });
 
     await logAudit({
       entityType: "TravelInvoice",
@@ -546,7 +531,8 @@ export async function cancelTravelInvoice(req: Request, res: Response) {
   }
 
   try {
-    const updated = await documentIrnService.cancelDocumentIrn("TRAVEL_INVOICE", id, reasonCode, remark, req.user?.id);
+    const updated = (await documentIrnService.cancelDocumentIrn("TRAVEL_INVOICE", id, reasonCode, remark, req.user?.id)) as any;
+    await syncTravelRecord({ poId: updated.poId, employeeId: updated.employeeId });
 
     await logAudit({
       entityType: "TravelInvoice",
@@ -575,5 +561,6 @@ export async function deleteTravelInvoice(req: Request, res: Response) {
     return res.status(405).json({ message: "Cannot delete travel invoice once IRN is issued or cancelled" });
   }
   await prisma.travelInvoice.delete({ where: { id } });
+  await syncTravelRecord({ poId: invoice.poId, employeeId: invoice.employeeId });
   return res.json({ message: "Travel invoice deleted" });
 }

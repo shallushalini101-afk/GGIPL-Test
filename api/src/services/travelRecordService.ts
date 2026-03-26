@@ -94,3 +94,19 @@ export async function syncAdvanceUsage(params: { poId: string; employeeId: strin
     data: { advancePaid: totalAdvance },
   });
 }
+export async function syncTravelRecord(params: { poId: string; employeeId: string }) {
+  const { poId, employeeId } = params;
+  
+  const aggregate = await prisma.travelInvoice.aggregate({
+    where: { poId, employeeId, internalStatus: { not: "CANCELLED" } },
+    _sum: { total: true, billsSubmitted: true },
+  });
+
+  await prisma.travelRecord.update({
+    where: { poId_employeeId: { poId, employeeId } },
+    data: {
+      totalInvoiced: Number(aggregate._sum.total || 0),
+      totalBillsSubmitted: Number(aggregate._sum.billsSubmitted || 0),
+    },
+  });
+}

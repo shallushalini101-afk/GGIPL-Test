@@ -378,7 +378,7 @@ export default function InvoiceDetailPage() {
   }
 
   async function onSaveDraft() {
-    if (!invoice || invoice.status !== "DRAFT" || invoice.irnRecord) return;
+    if (!invoice || invoice.status === "CANCELLED") return;
     try {
       setSaving(true);
       const items = form.items || [];
@@ -959,10 +959,10 @@ export default function InvoiceDetailPage() {
                 Delete
               </button>
             )}
-            {isEditable && (
+            {invoice?.status !== "CANCELLED" && (
               <button className="btn-action btn-action-save" type="button" onClick={onSaveDraft} disabled={saving}>
                 <Save className="h-4 w-4" />
-                Save
+                {isEditable ? "Save" : "Update Metadata"}
               </button>
             )}
           </div>
