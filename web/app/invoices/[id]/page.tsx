@@ -518,7 +518,7 @@ export default function InvoiceDetailPage() {
                     const selectedPo = pos.find((p) => p.poNumber === val);
                     setForm({
                       ...form,
-                      poId: isEditable ? (selectedPo?.id || val) : form.poId,
+                      poId: selectedPo?.id || val, // Removed isEditable guard
                       customPoNumber: val
                     });
                     setDirty(true);
@@ -540,7 +540,7 @@ export default function InvoiceDetailPage() {
                   className="input rounded-l-none"
                   placeholder="e.g., 2026-001"
                   value={getSuffix(form.invoiceNumber || "")}
-                  disabled={!isEditable}
+                  disabled={Boolean(invoice?.status === "CANCELLED")} // Allow editing except for cancelled
                   onChange={(e) => {
                     setForm({ ...form, invoiceNumber: withSPrefix(e.target.value) });
                     setDirty(true);
@@ -557,7 +557,7 @@ export default function InvoiceDetailPage() {
                   setForm({ ...form, invoiceDate: val });
                   setDirty(true);
                 }}
-                disabled={!isEditable}
+                disabled={Boolean(invoice?.status === "CANCELLED")} // Allow editing except for cancelled
                 error={false} // Add error handling if needed, currently not in original code
               />
             </div>
@@ -567,7 +567,7 @@ export default function InvoiceDetailPage() {
                 <select
                   className="input"
                   value={billingMonthParts.month}
-                  disabled={!isEditable}
+                  disabled={Boolean(invoice?.status === "CANCELLED")}
                   onChange={(e) => {
                     const nextMonth = e.target.value;
                     const nextYear = billingMonthParts.year || String(new Date().getFullYear());
@@ -585,7 +585,7 @@ export default function InvoiceDetailPage() {
                 <select
                   className="input"
                   value={billingMonthParts.year}
-                  disabled={!isEditable || !billingMonthParts.month}
+                  disabled={Boolean(invoice?.status === "CANCELLED") || !billingMonthParts.month}
                   onChange={(e) => {
                     const nextYear = e.target.value;
                     setForm({ ...form, billingMonth: combineBillingMonth(nextYear, billingMonthParts.month) });
@@ -607,7 +607,7 @@ export default function InvoiceDetailPage() {
                 <Autocomplete
                   options={employeeOptions}
                   value={form.employeeId || ""}
-                  disabled={!isEditable}
+                  disabled={Boolean(invoice?.status === "CANCELLED")}
                   onChange={(val) => {
                     setForm({ ...form, employeeId: val });
                     setDirty(true);

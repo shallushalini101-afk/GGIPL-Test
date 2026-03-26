@@ -498,7 +498,7 @@ export default function TravelInvoiceDetailPage() {
                       const selectedPo = pos.find((p) => p.poNumber === val);
                       setForm((prev: any) => ({
                         ...prev,
-                        poId: canEditCoreFields ? (selectedPo?.id || val) : prev.poId,
+                        poId: selectedPo?.id || val, // Removed canEditCoreFields guard
                         customPoNumber: val,
                       }));
                       setDirty(true);
@@ -526,10 +526,10 @@ export default function TravelInvoiceDetailPage() {
                     options={employeeOptions}
                     value={form.employeeId || ""}
                     onChange={(val) => {
-                      setForm({ ...form, employeeId: val });
+                      setForm({ ...form, employeeId: val }); // Removed canEditCoreFields guard
                       setDirty(true);
                     }}
-                    disabled={!canEditCoreFields}
+                    disabled={!editMode} // Only check for editMode, allow even if isIrnLocked
                     placeholder="Search employee..."
                   />
                 </div>
@@ -545,10 +545,10 @@ export default function TravelInvoiceDetailPage() {
                   placeholder="e.g., 11-FEB-2026"
                   value={form.invoiceDate || ""}
                   onChange={(val: string) => {
-                    setForm({ ...form, invoiceDate: val });
+                    setForm({ ...form, invoiceDate: val }); // Removed canEditCoreFields guard
                     setDirty(true);
                   }}
-                    disabled={!canEditCoreFields}
+                  disabled={!editMode} // Only check for editMode, allow even if isIrnLocked
                 />
               ) : (
                 <div className="text-base font-medium mt-1">{formatDate(invoice.invoiceDate)}</div>
