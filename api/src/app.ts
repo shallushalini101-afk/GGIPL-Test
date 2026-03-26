@@ -20,6 +20,7 @@ import accountRoutes from "./routes/accounts";
 import travelDashboardRoutes from "./routes/travelDashboard";
 import ledgerRoutes from "./routes/ledger";
 import reportRoutes from "./routes/reports";
+import employeeDashboardRoutes from "./routes/employeeDashboard";
 import { errorMiddleware } from "./middleware/error";
 
 export function createApp() {
@@ -48,6 +49,7 @@ export function createApp() {
   app.use("/api/travel-dashboard", travelDashboardRoutes);
   app.use("/api/ledger", ledgerRoutes);
   app.use("/api/reports", reportRoutes);
+  app.use("/api/employee-dashboard", employeeDashboardRoutes);
 
   app.use(errorMiddleware);
   return app;

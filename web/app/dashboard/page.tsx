@@ -8,6 +8,7 @@ import {
   BarChart3,
   UserSquare2,
   Settings,
+  Wallet,
 } from "lucide-react";
 
 const cards = [
@@ -15,7 +16,7 @@ const cards = [
   { title: "Purchase Orders", icon: ClipboardList, href: "/purchase-orders", color: "text-[#22C55E]" },
   { title: "TR Invoices", icon: ReceiptText, href: "/tr-invoices", color: "text-[#F59E0B]" },
   { title: "Travel Dashboard", icon: BarChart3, href: "/dashboard/travel-dashboard", color: "text-[#2D9CDB]" },
-  { title: "Employees", icon: UserSquare2, href: "/employees", color: "text-[#2D9CDB]" },
+  { title: "Employee Dashboard", icon: Wallet, href: "/dashboard/employee-dashboard", color: "text-[#8B5CF6]" },
   { title: "Settings", icon: Settings, href: "/settings", color: "text-[#1F2937]" },
 ];
 

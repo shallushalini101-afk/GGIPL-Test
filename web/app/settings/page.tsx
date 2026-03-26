@@ -8,6 +8,7 @@ const cards = [
   { title: "Accounts", desc: "Ledger and accounts overview", icon: LayoutGrid, href: "/settings/accounts", color: "text-[#F59E0B]" },
   { title: "Service Types", desc: "Service catalog setup", icon: Layers3, href: "/settings/services", color: "text-[#E30000]" },
   { title: "Users", desc: "Roles and access control", icon: Users, href: "/settings/users", color: "text-[#E30000]" },
+  { title: "Employees", desc: "Manage employee master data", icon: Users, href: "/employees", color: "text-[#2D9CDB]" },
 ];
 
 export default function SettingsPage() {
