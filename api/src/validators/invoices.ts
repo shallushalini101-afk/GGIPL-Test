@@ -82,7 +82,7 @@ export const invoiceSchema = z.object({
 
 export const invoiceUpdateSchema = invoiceSchema.partial().extend({
   items: z.array(invoiceItemSchema).min(1).optional(),
-}).omit({ poId: true });
+});
 
 export const travelInvoiceItemSchema = z.object({
   category: travelCategoryField,
