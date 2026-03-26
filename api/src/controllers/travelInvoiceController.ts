@@ -316,10 +316,10 @@ export async function updateTravelInvoice(req: Request, res: Response) {
   }
 
   if (existing.irnRecord) {
-    const billsOnlyWhitelist = new Set(["status", "internalStatus", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced", "customPoNumber", "billingMonth"]);
+    const billsOnlyWhitelist = new Set(["status", "internalStatus", "billsSubmitted", "billsPendingSubmission", "billsNotYetInvoiced", "customPoNumber", "billingMonth", "poId", "employeeId", "invoiceDate"]);
     const hasDisallowed = Object.keys(data).some((key) => !billsOnlyWhitelist.has(key));
     if (hasDisallowed) {
-      return res.status(400).json({ message: "Only internalStatus, billsSubmitted, billsPendingSubmission and billsNotYetInvoiced can be edited after IRN generation or cancellation." });
+      return res.status(400).json({ message: "Only internalStatus, billsSubmitted, billsPendingSubmission, billsNotYetInvoiced, PO and Employee can be edited after IRN generation." });
     }
 
     const invoice = await prisma.travelInvoice.update({
@@ -332,9 +332,26 @@ export async function updateTravelInvoice(req: Request, res: Response) {
         billsPendingSubmission: data.billsPendingSubmission ?? existing.billsPendingSubmission,
         billsNotYetInvoiced: data.billsNotYetInvoiced ?? existing.billsNotYetInvoiced,
         customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
+        poId: data.poId !== undefined ? data.poId : existing.poId,
+        employeeId: data.employeeId !== undefined ? data.employeeId : existing.employeeId,
+        invoiceDate: data.invoiceDate ? new Date(data.invoiceDate) : existing.invoiceDate,
       },
       include: { items: true },
     });
+
+    // Special Sync for Travel Records if PO/Employee changed
+    const finalPoId = data.poId || existing.poId;
+    const finalEmpId = data.employeeId || existing.employeeId;
+    if (finalPoId !== existing.poId || finalEmpId !== existing.employeeId) {
+      const po = await prisma.purchaseOrder.findUnique({ where: { id: finalPoId }, include: { items: { include: { service: true } } } });
+      if (po && hasTravelService(po)) {
+        const travelPoItems = filterTravelItems(po.items || [], po.serviceType);
+        const poTotal = calculatePoTotal(travelPoItems || []);
+        await ensureTravelRecordsForPo({ poId: finalPoId, employeeIds: [finalEmpId], totalAllowedAmount: poTotal });
+        await applyTravelInvoice({ poId: finalPoId, employeeId: finalEmpId, amount: Number(invoice.total || 0) });
+        // NOTE: Cleanup old PO linkage if necessary, but consolidation usually handles it
+      }
+    }
 
     await logAudit({
       entityType: "TravelInvoice",
@@ -342,7 +359,7 @@ export async function updateTravelInvoice(req: Request, res: Response) {
       action: AuditAction.UPDATE,
       userId: req.user!.id,
       before: existing,
-      after: { ...invoice, auditReason: "Status/Bills correction after IRN generation/cancellation" },
+      after: { ...invoice, auditReason: "Internal PO/Tracking correction after IRN" },
     });
 
     return res.json(invoice);
@@ -447,13 +464,21 @@ export async function updateTravelInvoice(req: Request, res: Response) {
     });
   });
 
+  // Sync for Draft updates as well
+  if (invoice.poId !== existing.poId || invoice.employeeId !== existing.employeeId) {
+    const travelPoItems = filterTravelItems(po.items || [], po.serviceType);
+    const poTotal = calculatePoTotal(travelPoItems || []);
+    await ensureTravelRecordsForPo({ poId: invoice.poId, employeeIds: [invoice.employeeId], totalAllowedAmount: poTotal });
+    await applyTravelInvoice({ poId: invoice.poId, employeeId: invoice.employeeId, amount: Number(invoice.total || 0) });
+  }
+
   await logAudit({
     entityType: "TravelInvoice",
     entityId: invoice.id,
     action: AuditAction.UPDATE,
     userId: req.user!.id,
     before: existing,
-    after: { ...invoice, auditReason: "Draft travel invoice updated" },
+    after: { ...invoice, auditReason: "Travel invoice updated" },
   });
 
   return res.json(invoice);

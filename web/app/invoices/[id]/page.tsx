@@ -411,6 +411,7 @@ export default function InvoiceDetailPage() {
         invoiceNumber,
         invoiceDate: form.invoiceDate,
         billingMonth: form.billingMonth || null,
+        poId: form.poId, // Added for internal tracking corrections
         customPoNumber: form.customPoNumber || null,
         employeeId: form.employeeId,
         taxType: form.taxType,

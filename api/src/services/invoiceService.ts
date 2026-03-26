@@ -220,14 +220,11 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
   if (existing.status === "CANCELLED" && existing.irnRecord) {
     throw new Error("This document has been cancelled and is legally immutable.");
   }
-  if (data.poId !== undefined) {
-    throw new Error("Invoice PO cannot be changed once created");
-  }
   if (data.status !== undefined) {
     throw new Error("Invoice status can only be changed via system actions");
   }
   if ((existing.status !== "DRAFT" && existing.status !== "CANCELLED") || Boolean(existing.immutableAt && existing.irnRecord)) {
-    const metadataOnlyWhitelist = new Set(["customPoNumber", "billingMonth"]);
+    const metadataOnlyWhitelist = new Set(["customPoNumber", "billingMonth", "poId", "employeeId", "invoiceDate"]);
     const hasDisallowed = Object.keys(data).some((key) => !metadataOnlyWhitelist.has(key));
     if (hasDisallowed) {
       return "IMMUTABLE" as const;
@@ -238,6 +235,9 @@ export async function updateInvoiceWithGuard(id: string, data: any) {
       data: {
         customPoNumber: data.customPoNumber !== undefined ? data.customPoNumber : existing.customPoNumber,
         billingMonth: data.billingMonth !== undefined ? data.billingMonth : existing.billingMonth,
+        poId: data.poId !== undefined ? data.poId : existing.poId,
+        employeeId: data.employeeId !== undefined ? data.employeeId : existing.employeeId,
+        invoiceDate: data.invoiceDate !== undefined ? new Date(data.invoiceDate) : existing.invoiceDate,
       },
       include: { items: true },
     });
