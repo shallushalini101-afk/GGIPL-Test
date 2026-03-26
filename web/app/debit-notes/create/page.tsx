@@ -63,7 +63,7 @@ export default function CreateDebitNotePage() {
   const poLabel = (po: any) => {
     const project = po.projectName || (po.poTitles || [])[0] || "";
     const employees = (po.employees || [])
-      .map((pe: any) => pe.employee?.name)
+      .map((pe: any) => pe.employee?.name || pe.employeeId)
       .filter(Boolean)
       .join(", ");
     const parts = [po.poNumber, project, employees].filter(Boolean);

@@ -407,7 +407,7 @@ export default function TravelInvoiceDetailPage() {
   const poOptions: AutocompleteOption[] = pos.map((p) => {
     const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
     const employeesLabel = (p.employees || [])
-      .map((pe: any) => pe.employee?.name)
+      .map((pe: any) => pe.employee?.name || pe.employeeId)
       .filter(Boolean)
       .join(", ");
     const amendLabel = p.amendmentNumber && Number(p.amendmentNumber) > 0 ? `Amendment ${p.amendmentNumber}` : "Original";
@@ -425,7 +425,7 @@ export default function TravelInvoiceDetailPage() {
   const poNumberSearchOptions: AutocompleteOption[] = pos.map((p) => {
     const project = (p.projectName || (p.poTitles && p.poTitles[0]) || "").trim();
     const employeesLabel = (p.employees || [])
-      .map((pe: any) => pe.employee?.name)
+      .map((pe: any) => pe.employee?.name || pe.employeeId)
       .filter(Boolean)
       .join(", ");
     const parts = [p.poNumber];

@@ -103,7 +103,7 @@ function CreateInvoicePage() {
   const poLabel = (po: any) => {
     const project = (po.projectName || (po.poTitles && po.poTitles[0]) || "").trim();
     const employees = (po.employees || [])
-      .map((pe: any) => pe.employee?.name)
+      .map((pe: any) => pe.employee?.name || pe.employeeId)
       .filter(Boolean)
       .join(", ");
     const amendLabel = po.amendmentNumber && Number(po.amendmentNumber) > 0 ? `Amendment ${po.amendmentNumber}` : "Original";

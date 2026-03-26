@@ -566,6 +566,7 @@ export default function InvoiceDetailPage() {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <select
                   className="input"
+                  title="Select Billing Month"
                   value={billingMonthParts.month}
                   disabled={Boolean(invoice?.status === "CANCELLED")}
                   onChange={(e) => {
@@ -584,6 +585,7 @@ export default function InvoiceDetailPage() {
                 </select>
                 <select
                   className="input"
+                  title="Select Billing Year"
                   value={billingMonthParts.year}
                   disabled={Boolean(invoice?.status === "CANCELLED") || !billingMonthParts.month}
                   onChange={(e) => {
@@ -620,6 +622,7 @@ export default function InvoiceDetailPage() {
               <label className="text-sm text-textMuted">Tax Type</label>
               <select
                 className="input mt-2"
+                title="Select Tax Type"
                 value={form.taxType || "CGST_SGST"}
                 disabled={!isEditable}
                 onChange={(e) => {

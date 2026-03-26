@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -152,7 +152,7 @@ export default function PurchaseOrdersPage() {
                     key: "employees",
                     label: "Employees",
                     sortable: true,
-                    sortBy: (po) => (po.employees || []).map((pe: any) => pe.employee?.name).join(", ") || "",
+                    sortBy: (po) => (po.employees || []).map((pe: any) => pe.employee?.name || pe.employeeId).join(", ") || "",
                     header: (
                       <span className="inline-flex items-center gap-2">
                         <UsersIcon className="h-4 w-4" />
@@ -165,7 +165,7 @@ export default function PurchaseOrdersPage() {
                           {(po.employees || []).length > 0
                             ? (po.employees || []).map((pe: any, idx: number) => (
                               <div key={idx} className="flex flex-col mb-1.5 last:mb-0">
-                                <span className="font-bold text-gray-900">{pe.employee?.name || "Employee"}</span>
+                                <span className="font-bold text-gray-900">{pe.employee?.name || pe.employeeId || "Employee"}</span>
                                 <span className="text-xs text-textMuted">{pe.account?.companyName || po.account?.companyName || "-"}</span>
                               </div>
                             ))

@@ -104,13 +104,13 @@ export default function CreateTravelInvoicePage() {
   const billingYearOptions = buildYearOptions();
   const poLabel = (po: any) => {
     const project = (po.projectName || (po.poTitles && po.poTitles[0]) || "").trim();
-    const employees = (po.employees || [])
-      .map((pe: any) => pe.employee?.name)
+    const employeesLabel = (po.employees || [])
+      .map((pe: any) => pe.employee?.name || pe.employeeId)
       .filter(Boolean)
       .join(", ");
     const parts = [po.poNumber];
     if (project) parts.push(project);
-    if (employees) parts.push(employees);
+    if (employeesLabel) parts.push(employeesLabel);
     return parts.join(" - ");
   };
 
@@ -442,6 +442,7 @@ export default function CreateTravelInvoicePage() {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <select
                   className="input"
+                  title="Select Billing Month"
                   value={billingMonthParts.month}
                   onChange={(e) => {
                     const nextMonth = e.target.value;
@@ -458,6 +459,7 @@ export default function CreateTravelInvoicePage() {
                 </select>
                 <select
                   className="input"
+                  title="Select Billing Year"
                   value={billingMonthParts.year}
                   disabled={!billingMonthParts.month}
                   onChange={(e) => {
@@ -477,7 +479,7 @@ export default function CreateTravelInvoicePage() {
             </div>
             <div>
               <label className="text-sm text-textMuted">Status</label>
-              <select className="input mt-2" value={form.internalStatus || "DRAFT"} onChange={(e) => setForm({ ...form, internalStatus: e.target.value })}>
+              <select className="input mt-2" title="Select Status" value={form.internalStatus || "DRAFT"} onChange={(e) => setForm({ ...form, internalStatus: e.target.value })}>
                 <option value="DRAFT">DRAFT</option>
                 <option value="SUBMITTED">SUBMITTED</option>
                 <option value="PAID">PAID</option>
