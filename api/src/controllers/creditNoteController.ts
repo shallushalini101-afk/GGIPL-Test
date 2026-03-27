@@ -4,7 +4,8 @@ import { AuditAction, CreditNoteStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateCreditNoteNumber } from "../utils/numbering";
 import { env } from "../config/env";
-import { generateCreditNotePdf } from "../services/pdfService";
+import { generateCreditNotePdf, getCreditNoteDto } from "../services/pdfService";
+import { generateDocumentExcel } from "../services/excelService";
 import { createCreditNote, updateCreditNoteWithGuard } from "../services/creditNoteService";
 
 import { documentIrnService } from "../services/documentIrnService";
@@ -113,7 +114,7 @@ export async function createCreditNoteHandler(req: Request, res: Response) {
     return res.status(400).json({ message: "PO number and PO date are required" });
   }
 
-  const creditNoteNumber = await generateCreditNoteNumber(new Date(data.creditNoteDate));
+  const creditNoteNumber = data.creditNoteNumber || await generateCreditNoteNumber(new Date(data.creditNoteDate));
   const note = await createCreditNote({
     creditNoteNumber,
     invoiceId: data.invoiceId,
@@ -230,9 +231,6 @@ export async function downloadCreditNoteExcel(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.creditNote.findUnique({ where: { id } });
   if (!note) return res.status(404).json({ message: "Credit note not found" });
-
-  const { getCreditNoteDto } = require("../services/pdfService");
-  const { generateDocumentExcel } = require("../services/excelService");
 
   const dto = await getCreditNoteDto(id);
   const excelBuffer = await generateDocumentExcel(dto);

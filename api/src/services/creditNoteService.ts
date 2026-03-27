@@ -112,7 +112,7 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
     throw new Error("This document has been cancelled and is legally immutable.");
   }
   const submitted = existing.status === "ISSUED" || existing.status === "ADJUSTED" || Boolean(existing.immutableAt);
-  const metadataWhitelist = new Set(["creditNoteDate", "reason", "poNumber", "poDate"]);
+  const metadataWhitelist = new Set(["creditNoteNumber", "creditNoteDate", "reason", "poNumber", "poDate"]);
   if (submitted) {
     const hasDisallowed = Object.keys(data).some((key) => !metadataWhitelist.has(key));
     if (hasDisallowed) {
@@ -172,6 +172,7 @@ export async function updateCreditNoteWithGuard(id: string, data: any) {
   const updated = await prisma.creditNote.update({
     where: { id },
     data: {
+      creditNoteNumber: data.creditNoteNumber ?? existing.creditNoteNumber,
       invoiceId: data.invoiceId ?? existing.invoiceId,
       poNumber: data.poNumber ?? existing.poNumber,
       poDate: data.poDate ? new Date(data.poDate) : existing.poDate,

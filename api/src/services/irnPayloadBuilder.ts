@@ -223,20 +223,44 @@ export function buildCreditNoteIrnPayload(
   return payload;
 }
 
-export function buildDebitNoteIrnPayload(params: {
-  debitNote: any;
-  referenceInvoiceIrn: string;
-}): DebitNoteIrnPayloadDTO {
-  // Basic implementation for now
-  return {
-    debitNote: {
-      number: params.debitNote.debitNoteNumber,
-      date: formatDate(params.debitNote.createdAt),
-      taxableAmount: Number(params.debitNote.taxableAmount || 0),
-      total: Number(params.debitNote.total || 0),
-    },
-    referenceInvoiceIrn: params.referenceInvoiceIrn
-  } as any;
+export function buildDebitNoteIrnPayload(
+  snapshot: any,
+  debitNote: any,
+  invoice: any,
+  referenceInvoiceIrn: string
+): DebitNoteIrnPayloadDTO {
+  const payload = buildIrnPayload(snapshot, {
+    ...debitNote,
+    invoiceNumber: debitNote.debitNoteNumber,
+    // DebitNote uses createdAt if no specific date field is present
+    invoiceDate: debitNote.createdAt,
+    account: invoice.account,
+    items: [
+      {
+        description: `Debit Note against Inv: ${invoice.invoiceNumber}`,
+        hsnSac: invoice.items[0]?.hsnSac || "998719",
+        quantity: 1,
+        rate: Number(debitNote.taxableAmount || 0),
+        amount: Number(debitNote.taxableAmount || 0),
+        cgstRate: Number(debitNote.taxableAmount) > 0 ? (Number(debitNote.cgst) / Number(debitNote.taxableAmount)) * 100 : 0,
+        sgstRate: Number(debitNote.taxableAmount) > 0 ? (Number(debitNote.sgst) / Number(debitNote.taxableAmount)) * 100 : 0,
+        igstRate: Number(debitNote.taxableAmount) > 0 ? (Number(debitNote.igst) / Number(debitNote.taxableAmount)) * 100 : 0,
+      }
+    ]
+  }) as any;
+
+  payload.DocDtls.Typ = "DBN";
+  payload.RefDtls = {
+    PrecDocDtls: [
+      {
+        InvNo: invoice.invoiceNumber,
+        InvDt: formatDate(invoice.invoiceDate),
+        OthRefNo: referenceInvoiceIrn
+      }
+    ]
+  };
+
+  return payload;
 }
 
 export function buildTravelInvoiceIrnPayload(

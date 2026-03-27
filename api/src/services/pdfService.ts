@@ -179,7 +179,7 @@ export async function getCreditNoteDto(creditNoteId: string): Promise<DocumentPd
       ].find(p => fs.existsSync(p)) || "",
     },
     documentInfoLeft: [
-      { label: "Credit Invoice No", value: dto.creditNoteNumber },
+      { label: "Credit Note No", value: dto.creditNoteNumber },
       { label: "Date", value: dto.creditNoteDate },
       { label: "Reference Type", value: "Purchase Order" },
       { label: "PO Number", value: dto.poNumber },
@@ -285,7 +285,7 @@ export async function getDebitNoteDto(debitNoteId: string): Promise<DocumentPdfD
       logoUrl: dto.company.logoUrl || path.resolve(__dirname, "../../../assets/gg-icon.png"),
     },
     documentInfoLeft: [
-      { label: "Debit Invoice No", value: dto.debitNoteNumber },
+      { label: "Debit Note No", value: dto.debitNoteNumber },
       { label: "Date", value: dto.debitNoteDate },
       { label: "Reference Type", value: "Purchase Order" },
       { label: "PO Number", value: dto.poNumber },

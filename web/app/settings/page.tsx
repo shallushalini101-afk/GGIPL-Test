@@ -1,14 +1,16 @@
 import { AppShell } from "../../components/AppShell";
 import { PageShell } from "../../components/PageShell";
 import { DashboardCard } from "../../components/DashboardCard";
-import { Building2, Users, LayoutGrid, Layers3 } from "lucide-react";
+import { Building2, Users, LayoutGrid, Layers3, Receipt } from "lucide-react";
 
 const cards = [
-  { title: "Company Settings", desc: "Profile, GST, and billing info", icon: Building2, href: "/settings/company-settings", color: "text-[#2D9CDB]" },
-  { title: "Accounts", desc: "Ledger and accounts overview", icon: LayoutGrid, href: "/settings/accounts", color: "text-[#F59E0B]" },
+  { title: "Credit Notes", desc: "Manage credit note adjustments", icon: Receipt, href: "/settings/credit-notes", color: "text-[#2D9CDB]" },
+  { title: "Debit Notes", desc: "Manage debit note adjustments", icon: Receipt, href: "/settings/debit-notes", color: "text-[#F59E0B]" },
+  { title: "Employees", desc: "Manage employee master data", icon: Users, href: "/employees", color: "text-[#6366F1]" },
   { title: "Service Types", desc: "Service catalog setup", icon: Layers3, href: "/settings/services", color: "text-[#E30000]" },
-  { title: "Users", desc: "Roles and access control", icon: Users, href: "/settings/users", color: "text-[#E30000]" },
-  { title: "Employees", desc: "Manage employee master data", icon: Users, href: "/employees", color: "text-[#2D9CDB]" },
+  { title: "Users", desc: "Roles and access control", icon: Users, href: "/settings/users", color: "text-[#10B981]" },
+  { title: "Accounts", desc: "Ledger and accounts overview", icon: LayoutGrid, href: "/settings/accounts", color: "text-[#F59E0B]" },
+  { title: "Company Settings", desc: "Profile, GST, and billing info", icon: Building2, href: "/settings/company-settings", color: "text-[#2D9CDB]" },
 ];
 
 export default function SettingsPage() {

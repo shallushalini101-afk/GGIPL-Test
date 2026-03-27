@@ -4,8 +4,9 @@ import { AuditAction, DebitNoteStatus } from "@prisma/client";
 import { logAudit } from "../utils/audit";
 import { generateDebitNoteNumber } from "../utils/numbering";
 import { createDebitNote, updateDebitNoteWithGuard } from "../services/debitNoteService"; // Removed issueDebitNoteWithIrn as service is now DocumentIrnService
-import { generateDebitNotePdf } from "../services/pdfService";
+import { generateDebitNotePdf, getDebitNoteDto } from "../services/pdfService";
 import { documentIrnService } from "../services/documentIrnService";
+import { generateDocumentExcel } from "../services/excelService";
 
 /**
  * API CONTRACT (FINANCE): Fields are stable. Do not remove or rename response fields.
@@ -56,10 +57,37 @@ export async function getDebitNote(req: Request, res: Response) {
     }
   });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
-  // if (note.status === "CANCELLED") {
-  //   return res.status(400).json({ message: "This debit note is cancelled and cannot be modified or viewed" });
-  // }
-  return res.json(withTotals(note));
+
+  const audits = await prisma.auditLog.findMany({
+    where: { entityType: "DebitNote", entityId: id, action: AuditAction.UPDATE },
+    orderBy: { timestamp: "desc" },
+  });
+
+  const rawAdjustments = audits
+    .map((entry) => ({ entry, after: entry.after as any }))
+    .filter((row) => row.after?.appliedInvoiceId);
+
+  const invoiceIds = Array.from(new Set(rawAdjustments.map((row) => row.after.appliedInvoiceId)));
+  const invoices = invoiceIds.length > 0
+    ? await prisma.invoice.findMany({ where: { id: { in: invoiceIds } }, select: { id: true, invoiceNumber: true, invoiceDate: true } })
+    : [];
+
+  const invoiceMap = new Map(invoices.map((inv) => [inv.id, inv]));
+  const adjustments = rawAdjustments.map((row) => {
+    const invoice = invoiceMap.get(row.after.appliedInvoiceId);
+    return {
+      invoiceId: row.after.appliedInvoiceId,
+      invoiceNumber: invoice?.invoiceNumber || "-",
+      invoiceDate: invoice?.invoiceDate ? invoice.invoiceDate.toISOString().slice(0, 10) : "-",
+      appliedTaxable: Number(row.after.appliedTaxable || 0),
+      appliedCgst: Number(row.after.appliedCgst || 0),
+      appliedSgst: Number(row.after.appliedSgst || 0),
+      appliedIgst: Number(row.after.appliedIgst || 0),
+      timestamp: row.entry.timestamp.toISOString(),
+    };
+  });
+
+  return res.json({ ...withTotals(note), adjustments });
 }
 
 export async function createDebitNoteHandler(req: Request, res: Response) {
@@ -67,7 +95,7 @@ export async function createDebitNoteHandler(req: Request, res: Response) {
   const invoice = await prisma.invoice.findUnique({ where: { id: data.referenceInvoiceId } });
   if (!invoice) return res.status(400).json({ message: "Invoice not found" });
 
-  const debitNoteNumber = await generateDebitNoteNumber(new Date());
+  const debitNoteNumber = data.debitNoteNumber || await generateDebitNoteNumber(new Date());
   const note = await createDebitNote({
     debitNoteNumber,
     referenceInvoiceId: data.referenceInvoiceId,
@@ -174,9 +202,6 @@ export async function downloadDebitNoteExcel(req: Request, res: Response) {
   const { id } = req.params;
   const note = await prisma.debitNote.findUnique({ where: { id } });
   if (!note) return res.status(404).json({ message: "Debit note not found" });
-
-  const { getDebitNoteDto } = require("../services/pdfService");
-  const { generateDocumentExcel } = require("../services/excelService");
 
   const dto = await getDebitNoteDto(id);
   const excelBuffer = await generateDocumentExcel(dto);

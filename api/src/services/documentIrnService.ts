@@ -160,15 +160,7 @@ export type CreditNoteIrnPayloadDTO = {
     gstCommissionerate: string;
 };
 
-export type DebitNoteIrnPayloadDTO = {
-    debitNote: {
-        number: string;
-        date: string;
-        taxableAmount: number;
-        total: number;
-    };
-    referenceInvoiceIrn: string;
-};
+export type DebitNoteIrnPayloadDTO = IrnPayloadDTO;
 
 export class DocumentIrnService {
     private assertIrnGenerationAllowed(document: any, label: string) {
@@ -259,14 +251,27 @@ export class DocumentIrnService {
                 case "DEBIT_NOTE": {
                     document = await tx.debitNote.findUnique({
                         where: { id: docId },
-                        include: { irnRecord: true, referenceInvoice: { include: { irnRecord: true } } },
+                        include: { 
+                            irnRecord: true, 
+                            referenceInvoice: { 
+                                include: { 
+                                    irnRecord: true,
+                                    companySnapshot: true,
+                                    account: true
+                                } 
+                            } 
+                        },
                     });
                     if (!document) throw { status: 404, message: "Debit Note not found" };
                     if (document.status === "CANCELLED") throw { status: 400, message: "Debit Note is cancelled" };
                     this.assertIrnGenerationAllowed(document, "Debit Note");
                     const refInvIrn = document.referenceInvoice?.irnRecord?.irnNumber;
                     if (!refInvIrn) throw { status: 400, message: "Reference invoice IRN missing" };
-                    payload = buildDebitNoteIrnPayload({ debitNote: document, referenceInvoiceIrn: refInvIrn });
+
+                    snapshot = document.referenceInvoice.companySnapshot;
+                    if (!snapshot) throw { status: 400, message: "Snapshot missing" };
+
+                    payload = buildDebitNoteIrnPayload(snapshot, document, document.referenceInvoice, refInvIrn);
                     break;
                 }
 

@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { AppShell } from "../../../../components/AppShell";
-import { apiFetch, API_BASE_URL, getToken } from "../../../../lib/api";
-import { useToast } from "../../../../components/ToastProvider";
+import { AppShell } from "../../../../../components/AppShell";
+import { apiFetch, API_BASE_URL, getToken } from "../../../../../lib/api";
+import { useToast } from "../../../../../components/ToastProvider";
 import { ArrowLeft, Download, FileSpreadsheet, Pencil, Send, Trash2, XCircle } from "lucide-react";
-import { CancellationModal } from "../../../../components/CancellationModal";
+import { CancellationModal } from "../../../../../components/CancellationModal";
 
-export default function DebitNotePreviewPage() {
+export default function CreditNotePreviewPage() {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -21,13 +21,13 @@ export default function DebitNotePreviewPage() {
 
   const buildPdfUrl = () => {
     const token = getToken();
-    const base = `${API_BASE_URL}/debit-notes/${id}/pdf?ts=${Date.now()}`;
+    const base = `${API_BASE_URL}/credit-notes/${id}/pdf?ts=${Date.now()}`;
     return token ? `${base}&token=${encodeURIComponent(token)}` : base;
   };
 
   async function load() {
     setLoading(true);
-    const data = await apiFetch<any>(`/debit-notes/${id}`);
+    const data = await apiFetch<any>(`/credit-notes/${id}`);
     setNote(data);
     setPreviewUrl(buildPdfUrl());
     setLoading(false);
@@ -39,28 +39,28 @@ export default function DebitNotePreviewPage() {
 
   function openPdf() {
     const token = getToken();
-    const url = `${API_BASE_URL}/debit-notes/${id}/pdf`;
+    const url = `${API_BASE_URL}/credit-notes/${id}/pdf`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
   function downloadExcel() {
     const token = getToken();
-    const url = `${API_BASE_URL}/debit-notes/${id}/excel`;
+    const url = `${API_BASE_URL}/credit-notes/${id}/excel`;
     window.open(url + (token ? `?token=${encodeURIComponent(token)}` : ""), "_blank");
   }
 
   async function onDelete() {
     if (note?.status !== "DRAFT") {
-      toast.push("Invoice already issued, cannot delete", "error");
+      toast.push("Cannot delete after IRN submission", "error");
       return;
     }
-    if (!confirm("Delete this debit note?")) return;
+    if (!confirm("Delete this credit note?")) return;
     try {
-      await apiFetch(`/debit-notes/${id}`, { method: "DELETE" });
-      toast.push("Debit note deleted.", "success");
-      router.push("/debit-notes");
+      await apiFetch(`/credit-notes/${id}`, { method: "DELETE" });
+      toast.push("Credit note deleted.", "success");
+      router.push("/settings/credit-notes");
     } catch (err: any) {
-      toast.push(err.message || "Failed to delete debit note.", "error");
+      toast.push(err.message || "Failed to delete credit note.", "error");
     }
   }
 
@@ -69,10 +69,10 @@ export default function DebitNotePreviewPage() {
       toast.push("Only draft notes can be submitted", "error");
       return;
     }
-    if (!confirm("Generate IRN for this debit note?")) return;
+    if (!confirm("Generate IRN for this credit note?")) return;
     try {
       setSaving(true);
-      const updated = await apiFetch(`/debit-notes/${id}/submit-irn`, { method: "POST" });
+      const updated = await apiFetch(`/credit-notes/${id}/submit-irn`, { method: "POST" });
       setNote(updated);
       setPreviewUrl(buildPdfUrl()); // Refresh preview
       toast.push("IRN generated successfully.", "success");
@@ -90,7 +90,7 @@ export default function DebitNotePreviewPage() {
   async function handleCancelSubmit(reason: string) {
     try {
       setSaving(true);
-      await apiFetch(`/debit-notes/${id}/cancel-irn`, {
+      await apiFetch(`/credit-notes/${id}/cancel-irn`, {
         method: "POST",
         body: JSON.stringify({ reasonCode: "1", remark: reason })
       });
@@ -133,8 +133,8 @@ export default function DebitNotePreviewPage() {
         <div className="section-card">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="text-lg font-semibold">Debit Note Preview</div>
-              <div className="text-sm text-textMuted">{note.debitNoteNumber}</div>
+              <div className="text-lg font-semibold">Credit Note Preview</div>
+              <div className="text-sm text-textMuted">{note.creditNoteNumber}</div>
               {(() => {
                 const status = note.status || "-";
                 let cls = "badge badge-muted";
@@ -154,13 +154,13 @@ export default function DebitNotePreviewPage() {
               })()}
             </div>
             <div className="table-actions flex-wrap">
-              <button className="btn-black" type="button" onClick={() => { router.push("/debit-notes"); }}>
+              <button className="btn-black" type="button" onClick={() => { router.push("/settings/credit-notes"); }}>
                 <ArrowLeft className="h-4 w-4" />
                 Back to List
               </button>
-              <button className="btn-action btn-action-edit" type="button" onClick={() => { router.push(`/debit-notes/${id}`); }}>
+              <button className="btn-action btn-action-edit" type="button" onClick={() => { router.push(`/settings/credit-notes/${id}?edit=1`); }}>
                 <Pencil className="h-4 w-4" />
-                Edit Debit Note
+                Edit Credit Note
               </button>
               <button
                 className="btn-action btn-action-irn"
@@ -203,7 +203,7 @@ export default function DebitNotePreviewPage() {
           </div>
           <div className="mt-4">
             <iframe
-              title="Debit Note Preview"
+              title="Credit Note Preview"
               src={previewUrl}
               className="h-[78vh] w-full rounded-md border border-border bg-white"
             />
@@ -215,7 +215,7 @@ export default function DebitNotePreviewPage() {
         onClose={() => setShowCancelModal(false)}
         onSubmit={handleCancelSubmit}
         isProcessing={saving}
-        title="Cancel Debit Note IRN"
+        title="Cancel Credit Note IRN"
         description="Are you sure you want to cancel this e-Invoice? This will mark the IRN as cancelled on the government portal. This action cannot be undone."
       />
     </AppShell>

@@ -151,8 +151,6 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
   const PAGE_HEIGHT = 841.89;
   const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-  const drawBorder = (y: number, height: number) => doc.rect(MARGIN, y, CONTENT_WIDTH, height).stroke();
-  const drawHLine = (y: number) => doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
   const drawVLine = (x: number, y: number, height: number) => doc.moveTo(x, y).lineTo(x, y + height).stroke();
   const drawExtraTablesPage = () => {
     if (!dto.extraTables || dto.extraTables.length === 0) return;
@@ -286,20 +284,21 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const gridHeight = 75;
     const col1Width = 180;
     const col2Width = 180;
-    const col3Width = CONTENT_WIDTH - col1Width - col2Width; // ~175
 
     doc.rect(MARGIN, y, CONTENT_WIDTH, gridHeight).stroke();
     drawVLine(MARGIN + col1Width, y, gridHeight);
     drawVLine(MARGIN + col1Width + col2Width, y, gridHeight);
 
-    const rowH = 15;
-    doc.fontSize(8);
+    const rowH = 14;
+    doc.fontSize(7.5);
 
     // Col 1
     let cy = y + 4;
     const docNoItem = dto.documentInfoLeft.find(i => /Invoice No|Credit Note No|Debit Note No|Credit Invoice No|Debit Invoice No/i.test(i.label))
       || dto.documentInfoLeft.find(i => i.label.includes("No"));
-    const docNoLabel = docNoItem ? docNoItem.label : "Invoice No";
+    let docNoLabel = docNoItem ? docNoItem.label : "Invoice No";
+    if (docNoLabel === "Credit Invoice No") docNoLabel = "Credit Note No";
+    if (docNoLabel === "Debit Invoice No") docNoLabel = "Debit Note No";
     const docNoValue = docNoItem ? docNoItem.value : (dto.invoiceNumber || "-");
 
     const poNoItem =
@@ -311,10 +310,10 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const dcNoLabel = "D.C. No.";
     const dcNoValue = "-"; // Placeholder
 
-    doc.font("Helvetica-Bold").text("GSTIN No", MARGIN + 5, cy).font("Helvetica").text(`: ${text(dto.company.gstin)}`, MARGIN + 60, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text(docNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(docNoValue)}`, MARGIN + 60, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text(poNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(poNoValue)}`, MARGIN + 60, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text(dcNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(dcNoValue)}`, MARGIN + 60, cy);
+    doc.font("Helvetica-Bold").text("GSTIN No", MARGIN + 5, cy).font("Helvetica").text(`: ${text(dto.company.gstin)}`, MARGIN + 95, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text(docNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(docNoValue)}`, MARGIN + 95, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text(poNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(poNoValue)}`, MARGIN + 95, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text(dcNoLabel, MARGIN + 5, cy).font("Helvetica").text(`: ${text(dcNoValue)}`, MARGIN + 95, cy);
 
     // Col 2
     cy = y + 4;
@@ -328,19 +327,19 @@ export async function renderDocumentPdf(dto: DocumentPdfDTO) {
     const poDateItem = dto.documentInfoRight.find(i => /P\.?\s*O\.?\s*Date/i.test(i.label));
     const poDateValue = poDateItem ? poDateItem.value : (dto.poDate || "-");
 
-    doc.font("Helvetica-Bold").text("PAN No", c2x, cy).font("Helvetica").text(`: ${text(dto.company.pan)}`, c2x + 50, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("Date", c2x, cy).font("Helvetica").text(`: ${text(dateValue)}`, c2x + 50, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("P.O. Date", c2x, cy).font("Helvetica").text(`: ${text(poDateValue)}`, c2x + 50, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("D.C. Date", c2x, cy).font("Helvetica").text(`: -`, c2x + 50, cy); // D.C. Date placeholder
+    doc.font("Helvetica-Bold").text("PAN No", c2x, cy).font("Helvetica").text(`: ${text(dto.company.pan)}`, c2x + 70, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Date", c2x, cy).font("Helvetica").text(`: ${text(dateValue)}`, c2x + 70, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("P.O. Date", c2x, cy).font("Helvetica").text(`: ${text(poDateValue)}`, c2x + 70, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("D.C. Date", c2x, cy).font("Helvetica").text(`: -`, c2x + 70, cy); // D.C. Date placeholder
 
     // Col 3
     cy = y + 4;
     const c3x = MARGIN + col1Width + col2Width + 5;
-    doc.font("Helvetica-Bold").text("Range", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstRange)}`, c3x + 80, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("Division", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstDivision)}`, c3x + 80, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("Commissionerate", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstCommissionerate)}`, c3x + 80, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("Vehicle No", c3x, cy).font("Helvetica").text(`: -`, c3x + 80, cy); cy += rowH;
-    doc.font("Helvetica-Bold").text("E Way Bill No", c3x, cy).font("Helvetica").text(`: -`, c3x + 80, cy);
+    doc.font("Helvetica-Bold").text("Range", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstRange)}`, c3x + 90, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Division", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstDivision)}`, c3x + 90, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Commissionerate", c3x, cy).font("Helvetica").text(`: ${text(dto.company.gstCommissionerate)}`, c3x + 90, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("Vehicle No", c3x, cy).font("Helvetica").text(`: -`, c3x + 90, cy); cy += rowH;
+    doc.font("Helvetica-Bold").text("E Way Bill No", c3x, cy).font("Helvetica").text(`: -`, c3x + 90, cy);
 
     y += gridHeight;
 
