@@ -8,14 +8,14 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
         select: { id: true, poNumber: true, parentPoId: true, remarks: true }
       }),
       prisma.travelRecord.findMany({
-        include: { employee: { select: { name: true } } }
+        include: { employee: { select: { name: true, bankName: true } } }
       }),
       prisma.travelAdvance.findMany({
-        include: { employee: { select: { name: true } } }
+        include: { employee: { select: { name: true, bankName: true } } }
       }),
       prisma.travelInvoice.findMany({
         where: { internalStatus: { not: "CANCELLED" } },
-        include: { employee: { select: { name: true } } }
+        include: { employee: { select: { name: true, bankName: true } } }
       }),
     ]);
 
@@ -39,6 +39,7 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
       poId: string;
       employeeId: string;
       employeeName: string;
+      bankName: string;
       poNumber: string;
       remarks: string;
       totalAllowed: number;
@@ -47,7 +48,7 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
       invoicedAmount: number;
     }>();
 
-    const ensureEntry = (poId: string, employeeId: string, employeeName: string) => {
+    const ensureEntry = (poId: string, employeeId: string, employeeName: string, bankName: string) => {
       const rootId = getRootId(poId);
       const rootPo = poMap.get(rootId);
       const key = `${rootId}_${employeeId}`;
@@ -56,6 +57,7 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
           poId: rootId,
           employeeId,
           employeeName,
+          bankName,
           poNumber: rootPo?.poNumber || "-",
           remarks: rootPo?.remarks || "-",
           totalAllowed: 0,
@@ -68,19 +70,19 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
     };
 
     records.forEach(r => {
-      const entry = ensureEntry(r.poId, r.employeeId, r.employee?.name || "-");
+      const entry = ensureEntry(r.poId, r.employeeId, r.employee?.name || "-", r.employee?.bankName || "-");
       entry.totalAllowed += Number(r.totalAllowedAmount || 0);
       // Legacy/Initial data often has totalInvoiced on the record itself
       entry.invoicedAmount += Number(r.totalInvoiced || 0);
     });
 
     advances.forEach(a => {
-      const entry = ensureEntry(a.poId, a.employeeId, a.employee?.name || "-");
+      const entry = ensureEntry(a.poId, a.employeeId, a.employee?.name || "-", a.employee?.bankName || "-");
       entry.advancePaid += Number(a.amount || 0);
     });
 
     invoices.forEach(i => {
-      const entry = ensureEntry(i.poId, i.employeeId, i.employee?.name || "-");
+      const entry = ensureEntry(i.poId, i.employeeId, i.employee?.name || "-", i.employee?.bankName || "-");
       const amt = Number(i.invoicesRaised || i.total || 0);
       entry.invoicedAmount += amt;
       if (i.trNumber) entry.invoiceNumbers.add(i.trNumber);
@@ -99,6 +101,7 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
         id: `${p.poId}_${p.employeeId}`,
         poId: p.poId,
         employeeName: p.employeeName,
+        bankName: p.bankName,
         poNumber: p.poNumber,
         advancePaid: p.advancePaid,
         invoiceNumbers: invoiceNumbers,
@@ -114,3 +117,4 @@ export async function getEmployeeDashboard(_req: Request, res: Response) {
     return res.status(500).json({ message: "Failed to load consolidated employee dashboard." });
   }
 }
+

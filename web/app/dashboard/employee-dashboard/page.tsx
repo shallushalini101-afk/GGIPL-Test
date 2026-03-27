@@ -13,6 +13,7 @@ type Row = {
   id: string;
   poId: string;
   employeeName: string;
+  bankName: string;
   poNumber: string;
   advancePaid: number;
   invoiceNumbers: string[];
@@ -20,7 +21,7 @@ type Row = {
   remarks: string;
 };
 
-type SortKey = "employeeName" | "poNumber" | "advancePaid" | "poBalance" | "remarks" | "invoiceNumbers";
+type SortKey = "employeeName" | "bankName" | "poNumber" | "advancePaid" | "poBalance" | "remarks" | "invoiceNumbers";
 type SortDir = "asc" | "desc";
 
 export default function EmployeeDashboardPage() {
@@ -60,6 +61,7 @@ export default function EmployeeDashboardPage() {
     return rows.filter((r) => {
       const parts = [
         r.employeeName,
+        r.bankName,
         r.poNumber,
         r.remarks,
         ...(Array.isArray(r.invoiceNumbers) ? r.invoiceNumbers : [])
@@ -133,6 +135,7 @@ export default function EmployeeDashboardPage() {
   function exportToExcel() {
     const rowsToExport = filtered.map((row) => ({
       "Employee Name": row.employeeName,
+      "Bank Name": row.bankName,
       "PO Number": row.poNumber,
       "Advances Paid": row.advancePaid,
       "Invoices Raised": (row.invoiceNumbers || []).join(", "),
@@ -187,6 +190,7 @@ export default function EmployeeDashboardPage() {
               <col className="travel-col-lg" />
               <col className="travel-col-lg" />
               <col className="travel-col-lg" />
+              <col className="travel-col-lg" />
               <col />
             </colgroup>
             <thead>
@@ -195,6 +199,11 @@ export default function EmployeeDashboardPage() {
                   <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("employeeName")}>
                     <Users className="h-3.5 w-3.5 text-textMuted" />
                     Employee Name <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
+                  </button>
+                </th>
+                <th>
+                  <button className="inline-flex items-center gap-1" type="button" onClick={() => toggleSort("bankName")}>
+                    Bank <ArrowUpDown className="h-3.5 w-3.5 text-textMuted" />
                   </button>
                 </th>
                 <th>
@@ -231,7 +240,7 @@ export default function EmployeeDashboardPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-20 text-center">
+                  <td colSpan={7} className="py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <div className="spinner h-8 w-8" />
                       <span className="text-textMuted font-medium">Loading Dashboard Data...</span>
@@ -240,7 +249,7 @@ export default function EmployeeDashboardPage() {
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-20 text-center">
+                  <td colSpan={7} className="py-20 text-center">
                     <div className="flex flex-col items-center gap-2 text-textMuted font-medium">
                       No matching employee records found.
                     </div>
@@ -251,6 +260,9 @@ export default function EmployeeDashboardPage() {
                   <tr key={row.id}>
                     <td>
                       <span className="font-semibold text-gray-900">{row.employeeName}</span>
+                    </td>
+                    <td>
+                      <span className="text-gray-700">{row.bankName}</span>
                     </td>
                     <td>
                       <span className="font-semibold">{row.poNumber}</span>
